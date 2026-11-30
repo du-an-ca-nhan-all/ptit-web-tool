@@ -30,6 +30,8 @@ export { checkAndDispatchSlinkAnnouncements } from './telegram-dispatcher/slinkA
 
 export { checkAndDispatchLmsAnnouncements } from './telegram-dispatcher/lmsAnnouncements';
 
+export { checkAndDispatchLmsDailyAssignments } from './telegram-dispatcher/lmsAssignments';
+
 export {
   parseTkbDate,
   parseTkbString,

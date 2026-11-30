@@ -3,6 +3,7 @@ import {
   checkAndDispatchQldtAnnouncements,
   checkAndDispatchSlinkAnnouncements,
   checkAndDispatchLmsAnnouncements,
+  checkAndDispatchLmsDailyAssignments,
   runClassScheduleReminders,
 } from './telegramDispatcher';
 import { ensureTelegramQueueWorkerLiveness } from './telegramQueueServerService';
@@ -78,6 +79,9 @@ export async function runTelegramSchedulerTasks() {
   });
   checkAndDispatchLmsAnnouncements().catch((err) => {
     console.error('[Telegram Scheduler] Periodic LMS announcements check error:', err);
+  });
+  checkAndDispatchLmsDailyAssignments().catch((err) => {
+    console.error('[Telegram Scheduler] Daily LMS assignments check error:', err);
   });
   refreshAllSlinkTokensPeriodic({ minIntervalMinutes: 20 }).catch((err) => {
     console.error('[S-Link Token Scheduler] Periodic S-Link token refresh error:', err);

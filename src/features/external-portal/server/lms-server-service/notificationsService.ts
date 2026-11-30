@@ -8,7 +8,7 @@ function extractSesskeyFromHtml(html: string): string {
   return match ? match[1] : '';
 }
 
-async function resolveLmsSession(account: {
+export async function resolveLmsSession(account: {
   username: string;
   password?: string;
   token?: string | null;

@@ -4,6 +4,7 @@ import {
   checkAndDispatchQldtAnnouncements,
   checkAndDispatchSlinkAnnouncements,
   checkAndDispatchLmsAnnouncements,
+  checkAndDispatchLmsDailyAssignments,
   runClassScheduleReminders,
   dispatchNearestClassScheduleNotification,
 } from '@/src/features/telegram/server/telegramDispatcher';
@@ -77,6 +78,20 @@ export async function handleUserCheckAction({
       username,
       forceCheck: true,
       includeReadIfNotInDb: true,
+    });
+    return NextResponse.json(result);
+  }
+
+  // 2.57 ACTION: CHECK LMS PENDING ASSIGNMENTS NOW (Quét toàn bộ môn học tìm bài tập chưa nộp & gửi Telegram)
+  if (action === 'CHECK_LMS_ASSIGNMENTS') {
+    const lmsAccount = await findLmsAccount(username);
+    if (!isLmsAccountValid(lmsAccount)) {
+      return NextResponse.json({ success: false, error: LMS_INVALID_ERROR }, { status: 400 });
+    }
+
+    const result = await checkAndDispatchLmsDailyAssignments({
+      username,
+      forceCheck: true,
     });
     return NextResponse.json(result);
   }

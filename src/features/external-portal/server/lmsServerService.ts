@@ -30,3 +30,8 @@ export {
   extractLmsNotificationSummary,
   resolveLmsNotificationUrl,
 } from './lms-server-service/notificationsService';
+export type {
+  LmsAssignmentItem,
+  ScanLmsAssignmentsResult,
+} from './lms-server-service/assignmentsScanner';
+export { scanAllLmsPendingAssignments } from './lms-server-service/assignmentsScanner';

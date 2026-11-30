@@ -40,6 +40,9 @@ interface NotificationSchedulePanelsProps {
   isCheckingLms: boolean;
   onCheckLmsNow: () => void;
   lmsCheckMsg: string;
+  isCheckingLmsAssignments: boolean;
+  onCheckLmsAssignmentsNow: () => void;
+  lmsAssignmentsCheckMsg: string;
 }
 
 export default function NotificationSchedulePanels({
@@ -74,6 +77,9 @@ export default function NotificationSchedulePanels({
   isCheckingLms,
   onCheckLmsNow,
   lmsCheckMsg,
+  isCheckingLmsAssignments,
+  onCheckLmsAssignmentsNow,
+  lmsAssignmentsCheckMsg,
 }: NotificationSchedulePanelsProps) {
   return (
     <>
@@ -266,7 +272,7 @@ export default function NotificationSchedulePanels({
               <span>Tần suất kiểm tra thông báo mới từ Cổng LMS (PTTC1):</span>
             </div>
             <div className="text-[11px] text-emerald-700">
-              Hệ thống sẽ quét định kỳ <a href="https://lms.pttc1.edu.vn/message/output/popup/notifications.php" target="_blank" rel="noopener noreferrer" className="underline font-bold text-emerald-800 hover:text-emerald-950">Hộp thông báo LMS</a>, gửi Telegram khi có thông báo chưa đọc mới và <strong>tự động đánh dấu đã đọc</strong>.
+              Hệ thống sẽ quét định kỳ <a href="https://lms.pttc1.edu.vn/message/output/popup/notifications.php" target="_blank" rel="noopener noreferrer" className="underline font-bold text-emerald-800 hover:text-emerald-950">Hộp thông báo LMS</a>, gửi Telegram khi có thông báo chưa đọc mới (tự động đánh dấu đã đọc), và <strong>nhắc định kỳ hằng ngày (7h-10h) các bài tập cần nộp</strong> trong mục Thông tin chung của tất cả các môn.
             </div>
           </div>
 
@@ -293,12 +299,23 @@ export default function NotificationSchedulePanels({
             <button
               type="button"
               onClick={onCheckLmsNow}
-              disabled={isCheckingLms}
+              disabled={isCheckingLms || isCheckingLmsAssignments}
               className="px-3 py-1.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold text-xs rounded-lg transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50 active:scale-95"
               title="Kiểm tra ngay thông báo LMS (bao gồm cả thông báo đã đọc nhưng chưa lưu trong hệ thống)"
             >
               {isCheckingLms ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3" />}
               <span>Kiểm Tra Ngay</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onCheckLmsAssignmentsNow}
+              disabled={isCheckingLmsAssignments || isCheckingLms}
+              className="px-3 py-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs rounded-lg transition-all shadow-xs flex items-center gap-1 cursor-pointer disabled:opacity-50 active:scale-95"
+              title="Quét tất cả các môn trên LMS để tìm các bài tập cần nộp (Bài tập quá trình, Bài tập thu hoạch, Bài tiểu luận...) và gửi Telegram ngay"
+            >
+              {isCheckingLmsAssignments ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />}
+              <span>Quét Bài Tập Ngay</span>
             </button>
           </div>
         </div>
@@ -308,6 +325,13 @@ export default function NotificationSchedulePanels({
         <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium rounded-xl flex items-center gap-2 animate-in fade-in">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{lmsCheckMsg}</span>
+        </div>
+      )}
+
+      {isTelegramReady && lmsAssignmentsCheckMsg && (
+        <div className="p-3 bg-teal-50 border border-teal-200 text-teal-900 text-xs font-medium rounded-xl flex items-center gap-2 animate-in fade-in">
+          <CheckCircle2 className="w-4 h-4 text-teal-600 shrink-0" />
+          <span>{lmsAssignmentsCheckMsg}</span>
         </div>
       )}
     </>

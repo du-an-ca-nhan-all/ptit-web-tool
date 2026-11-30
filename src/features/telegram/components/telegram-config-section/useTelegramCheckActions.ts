@@ -15,6 +15,8 @@ export function useTelegramCheckActions({
   const [slinkCheckMsg, setSlinkCheckMsg] = useState('');
   const [isCheckingLms, setIsCheckingLms] = useState(false);
   const [lmsCheckMsg, setLmsCheckMsg] = useState('');
+  const [isCheckingLmsAssignments, setIsCheckingLmsAssignments] = useState(false);
+  const [lmsAssignmentsCheckMsg, setLmsAssignmentsCheckMsg] = useState('');
   const [isCheckingClassSchedule, setIsCheckingClassSchedule] = useState(false);
   const [classScheduleCheckMsg, setClassScheduleCheckMsg] = useState('');
   const [isCheckingNearestClassSchedule, setIsCheckingNearestClassSchedule] = useState(false);
@@ -115,6 +117,41 @@ export function useTelegramCheckActions({
     }
   };
 
+  // Scan all LMS courses for pending assignments now
+  const handleCheckLmsAssignmentsNow = async () => {
+    setIsCheckingLmsAssignments(true);
+    setLmsAssignmentsCheckMsg('');
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/telegram-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'CHECK_LMS_ASSIGNMENTS',
+          targetUsername: targetUsername || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        if (data.totalPendingAssignments > 0) {
+          setLmsAssignmentsCheckMsg(
+            `Đã quét ${data.totalCoursesScanned || 0} môn trên LMS: Phát hiện ${data.totalPendingAssignments} bài tập chưa nộp và đã gửi danh sách về Telegram!`
+          );
+        } else {
+          setLmsAssignmentsCheckMsg(
+            `Đã quét ${data.totalCoursesScanned || 0} môn trên LMS: Hiện không có bài tập nào chưa nộp!`
+          );
+        }
+      } else {
+        setErrorMsg(data.error || 'Lỗi khi quét bài tập cần nộp trên LMS.');
+      }
+    } catch {
+      setErrorMsg('Không thể kết nối máy chủ để quét bài tập LMS.');
+    } finally {
+      setIsCheckingLmsAssignments(false);
+    }
+  };
+
   // Check Class schedule now
   const handleCheckClassScheduleNow = async () => {
     setIsCheckingClassSchedule(true);
@@ -203,6 +240,9 @@ export function useTelegramCheckActions({
     isCheckingLms,
     lmsCheckMsg,
     handleCheckLmsNow,
+    isCheckingLmsAssignments,
+    lmsAssignmentsCheckMsg,
+    handleCheckLmsAssignmentsNow,
     isCheckingClassSchedule,
     classScheduleCheckMsg,
     handleCheckClassScheduleNow,

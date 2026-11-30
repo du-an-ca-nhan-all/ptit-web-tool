@@ -109,6 +109,9 @@ export default function NotificationSettingsCard({
         isCheckingLms={s.isCheckingLms}
         onCheckLmsNow={s.handleCheckLmsNow}
         lmsCheckMsg={s.lmsCheckMsg}
+        isCheckingLmsAssignments={s.isCheckingLmsAssignments}
+        onCheckLmsAssignmentsNow={s.handleCheckLmsAssignmentsNow}
+        lmsAssignmentsCheckMsg={s.lmsAssignmentsCheckMsg}
       />
     </div>
   );
