@@ -13,6 +13,8 @@ export function useTelegramCheckActions({
   const [qldtCheckMsg, setQldtCheckMsg] = useState('');
   const [isCheckingSlink, setIsCheckingSlink] = useState(false);
   const [slinkCheckMsg, setSlinkCheckMsg] = useState('');
+  const [isCheckingLms, setIsCheckingLms] = useState(false);
+  const [lmsCheckMsg, setLmsCheckMsg] = useState('');
   const [isCheckingClassSchedule, setIsCheckingClassSchedule] = useState(false);
   const [classScheduleCheckMsg, setClassScheduleCheckMsg] = useState('');
   const [isCheckingNearestClassSchedule, setIsCheckingNearestClassSchedule] = useState(false);
@@ -77,6 +79,37 @@ export function useTelegramCheckActions({
       setErrorMsg('Không thể kết nối máy chủ để kiểm tra thông báo PTIT S-Link.');
     } finally {
       setIsCheckingSlink(false);
+    }
+  };
+
+  // Check LMS announcements now
+  const handleCheckLmsNow = async () => {
+    setIsCheckingLms(true);
+    setLmsCheckMsg('');
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/telegram-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'CHECK_LMS_ANNOUNCEMENTS',
+          targetUsername: targetUsername || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setLmsCheckMsg(
+          data.totalAnnouncementsDispatched > 0
+            ? `Đã quét LMS: Phát hiện và đã gửi ${data.totalAnnouncementsDispatched} thông báo mới về Telegram và tự động đánh dấu đã đọc!`
+            : 'Đã quét LMS: Không có thông báo chưa đọc mới nào hoặc đã được gửi trước đó.'
+        );
+      } else {
+        setErrorMsg(data.error || 'Lỗi khi kiểm tra thông báo cổng LMS.');
+      }
+    } catch {
+      setErrorMsg('Không thể kết nối máy chủ để kiểm tra thông báo cổng LMS.');
+    } finally {
+      setIsCheckingLms(false);
     }
   };
 
@@ -165,6 +198,9 @@ export function useTelegramCheckActions({
     isCheckingSlink,
     slinkCheckMsg,
     handleCheckSlinkNow,
+    isCheckingLms,
+    lmsCheckMsg,
+    handleCheckLmsNow,
     isCheckingClassSchedule,
     classScheduleCheckMsg,
     handleCheckClassScheduleNow,

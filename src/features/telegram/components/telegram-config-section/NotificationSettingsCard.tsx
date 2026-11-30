@@ -61,6 +61,8 @@ export default function NotificationSettingsCard({
         isQldttxError={s.isQldttxError}
         isSlinkAvailable={s.isSlinkAvailable}
         isSlinkError={s.isSlinkError}
+        isLmsAvailable={s.isLmsAvailable}
+        isLmsError={s.isLmsError}
         notifyExamSchedule={s.notifyExamSchedule}
         onChangeNotifyExamSchedule={s.setNotifyExamSchedule}
         notifyClassSchedule={s.notifyClassSchedule}
@@ -71,12 +73,15 @@ export default function NotificationSettingsCard({
         onChangeNotifyQldtAnnouncements={s.setNotifyQldtAnnouncements}
         notifySlinkAnnouncements={s.notifySlinkAnnouncements}
         onChangeNotifySlinkAnnouncements={s.setNotifySlinkAnnouncements}
+        notifyLmsAnnouncements={s.notifyLmsAnnouncements}
+        onChangeNotifyLmsAnnouncements={s.setNotifyLmsAnnouncements}
       />
 
       <NotificationSchedulePanels
         isTelegramReady={s.isTelegramReady}
         isQldttxAvailable={s.isQldttxAvailable}
         isSlinkAvailable={s.isSlinkAvailable}
+        isLmsAvailable={s.isLmsAvailable}
         notifyClassSchedule={s.notifyClassSchedule}
         classReminderBefore={s.classReminderBefore}
         onChangeClassReminderBefore={s.setClassReminderBefore}
@@ -98,6 +103,12 @@ export default function NotificationSettingsCard({
         isCheckingSlink={s.isCheckingSlink}
         onCheckSlinkNow={s.handleCheckSlinkNow}
         slinkCheckMsg={s.slinkCheckMsg}
+        notifyLmsAnnouncements={s.notifyLmsAnnouncements}
+        lmsCheckInterval={s.lmsCheckInterval}
+        onChangeLmsCheckInterval={s.setLmsCheckInterval}
+        isCheckingLms={s.isCheckingLms}
+        onCheckLmsNow={s.handleCheckLmsNow}
+        lmsCheckMsg={s.lmsCheckMsg}
       />
     </div>
   );

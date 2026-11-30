@@ -11,6 +11,8 @@ import {
   isQldttxAccountValid,
   findSlinkAccount,
   isSlinkAccountValid,
+  findLmsAccount,
+  isLmsAccountValid,
   resolveEffectiveTokenOrResponse,
 } from './helpers';
 
@@ -116,6 +118,11 @@ export async function handleUserConfigAction({
     const slinkCheckInterval = [1, 2, 5].includes(Number(body.slinkCheckInterval))
       ? Number(body.slinkCheckInterval)
       : 2;
+    const notifyLmsAnnouncements =
+      body.notifyLmsAnnouncements !== undefined ? Boolean(body.notifyLmsAnnouncements) : true;
+    const lmsCheckInterval = [1, 2, 5].includes(Number(body.lmsCheckInterval))
+      ? Number(body.lmsCheckInterval)
+      : 2;
     const notifyClassSchedule = body.notifyClassSchedule !== undefined ? Boolean(body.notifyClassSchedule) : true;
     const classReminderBefore = [0, 30, 60].includes(Number(body.classReminderBefore))
       ? Number(body.classReminderBefore)
@@ -135,6 +142,11 @@ export async function handleUserConfigAction({
     const slinkAccount = await findSlinkAccount(username);
     const isSlinkValid = isSlinkAccountValid(slinkAccount);
     const safeNotifySlinkAnnouncements = isSlinkValid ? notifySlinkAnnouncements : false;
+
+    // Kiểm tra trạng thái tài khoản LMS PTTC1
+    const lmsAccount = await findLmsAccount(username);
+    const isLmsValid = isLmsAccountValid(lmsAccount);
+    const safeNotifyLmsAnnouncements = isLmsValid ? notifyLmsAnnouncements : false;
 
     let botUsername: string | null = null;
     let botFirstName: string | null = null;
@@ -176,6 +188,8 @@ export async function handleUserConfigAction({
         qldtCheckInterval,
         notifySlinkAnnouncements: safeNotifySlinkAnnouncements,
         slinkCheckInterval,
+        notifyLmsAnnouncements: safeNotifyLmsAnnouncements,
+        lmsCheckInterval,
         notifyClassSchedule: safeNotifyClassSchedule,
         classReminderBefore,
         botUsername,
@@ -192,6 +206,8 @@ export async function handleUserConfigAction({
         qldtCheckInterval,
         notifySlinkAnnouncements: safeNotifySlinkAnnouncements,
         slinkCheckInterval,
+        notifyLmsAnnouncements: safeNotifyLmsAnnouncements,
+        lmsCheckInterval,
         notifyClassSchedule: safeNotifyClassSchedule,
         classReminderBefore,
         botUsername: botUsername ?? undefined,
@@ -214,6 +230,7 @@ export async function handleUserConfigAction({
         notifyClassSchedule: safeNotifyClassSchedule,
         notifyQldtAnnouncements: safeNotifyQldtAnnouncements,
         notifySlinkAnnouncements: safeNotifySlinkAnnouncements,
+        notifyLmsAnnouncements: safeNotifyLmsAnnouncements,
       },
     });
 

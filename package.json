@@ -11,6 +11,7 @@
     "db:migrate": "prisma migrate dev",
     "db:migrate:create": "prisma migrate dev --create-only",
     "db:migrate:deploy": "prisma migrate deploy",
+    "db:migrate:deploy:fix": "for dir in prisma/migrations/*/; do\n  npx prisma migrate resolve --applied \"$(basename \"$dir\")\"\ndone",
     "db:migrate:status": "prisma migrate status",
     "db:migrate:from-sqlite": "tsx scripts/migrate-sqlite-to-postgres.ts",
     "db:clone:prod-to-dev": "tsx scripts/clone-prod-to-dev-logic.ts --force ",

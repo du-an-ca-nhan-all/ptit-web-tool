@@ -58,6 +58,28 @@ export function isSlinkAccountValid(
   );
 }
 
+export async function findLmsAccount(username: string) {
+  return prisma.externalAccount.findFirst({
+    where: {
+      username: username.toUpperCase(),
+      OR: [
+        { systemKey: 'LMS_PTTC1' },
+        { systemUrl: { contains: 'lms.pttc1.edu.vn' } },
+      ],
+    },
+  });
+}
+
+export function isLmsAccountValid(
+  lmsAccount: Awaited<ReturnType<typeof findLmsAccount>>
+): boolean {
+  return !!(
+    lmsAccount &&
+    (lmsAccount.token || lmsAccount.extPassword) &&
+    lmsAccount.status !== 'ERROR'
+  );
+}
+
 export async function resolveEffectiveTokenOrResponse(
   customToken: string | null | undefined,
   fallbackError?: string

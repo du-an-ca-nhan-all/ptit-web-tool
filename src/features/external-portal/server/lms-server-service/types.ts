@@ -50,3 +50,32 @@ export interface LmsLoginResult {
   username: string;
   cookieHeader: string;
 }
+
+export interface LmsPopupNotification {
+  id: number;
+  useridfrom?: number;
+  useridto?: number;
+  subject: string;
+  shortenedsubject?: string;
+  text?: string;
+  fullmessage?: string;
+  fullmessagehtml?: string;
+  smallmessage?: string;
+  contexturl?: string | null;
+  contexturlname?: string | null;
+  timecreated: number;
+  timecreatedpretty?: string;
+  timeread?: number | null;
+  read: boolean;
+  deleted?: boolean;
+  component?: string;
+  eventtype?: string;
+}
+
+export interface FetchLmsNotificationsResult {
+  notifications: LmsPopupNotification[];
+  unreadCount: number;
+  sesskey: string;
+  cookieHeader: string;
+  newToken?: string;
+}

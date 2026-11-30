@@ -179,6 +179,11 @@ export default function SubscribersTab({
                           S-Link ({sub.slinkCheckInterval || 2}h)
                         </span>
                       )}
+                      {sub.notifyLmsAnnouncements && (
+                        <span className="px-1.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[10px] font-bold">
+                          LMS ({sub.lmsCheckInterval || 2}h)
+                        </span>
+                      )}
                     </div>
                   </td>
 

@@ -12,6 +12,7 @@ interface NotificationSchedulePanelsProps {
   isTelegramReady: boolean;
   isQldttxAvailable: boolean;
   isSlinkAvailable: boolean;
+  isLmsAvailable: boolean;
   notifyClassSchedule: boolean;
   classReminderBefore: number;
   onChangeClassReminderBefore: (val: number) => void;
@@ -33,12 +34,19 @@ interface NotificationSchedulePanelsProps {
   isCheckingSlink: boolean;
   onCheckSlinkNow: () => void;
   slinkCheckMsg: string;
+  notifyLmsAnnouncements: boolean;
+  lmsCheckInterval: number;
+  onChangeLmsCheckInterval: (val: number) => void;
+  isCheckingLms: boolean;
+  onCheckLmsNow: () => void;
+  lmsCheckMsg: string;
 }
 
 export default function NotificationSchedulePanels({
   isTelegramReady,
   isQldttxAvailable,
   isSlinkAvailable,
+  isLmsAvailable,
   notifyClassSchedule,
   classReminderBefore,
   onChangeClassReminderBefore,
@@ -60,6 +68,12 @@ export default function NotificationSchedulePanels({
   isCheckingSlink,
   onCheckSlinkNow,
   slinkCheckMsg,
+  notifyLmsAnnouncements,
+  lmsCheckInterval,
+  onChangeLmsCheckInterval,
+  isCheckingLms,
+  onCheckLmsNow,
+  lmsCheckMsg,
 }: NotificationSchedulePanelsProps) {
   return (
     <>
@@ -240,6 +254,60 @@ export default function NotificationSchedulePanels({
         <div className="p-3 bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-medium rounded-xl flex items-center gap-2 animate-in fade-in">
           <CheckCircle2 className="w-4 h-4 text-indigo-600 shrink-0" />
           <span>{slinkCheckMsg}</span>
+        </div>
+      )}
+
+      {/* LMS Check Interval Selector */}
+      {isTelegramReady && isLmsAvailable && notifyLmsAnnouncements && (
+        <div className="mt-1 p-3 sm:p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl flex flex-col gap-3 text-xs">
+          <div className="flex flex-col gap-0.5">
+            <div className="font-bold text-emerald-900 flex items-center gap-1.5">
+              <Globe className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span>Tần suất kiểm tra thông báo mới từ Cổng LMS (PTTC1):</span>
+            </div>
+            <div className="text-[11px] text-emerald-700">
+              Hệ thống sẽ quét định kỳ <a href="https://lms.pttc1.edu.vn/message/output/popup/notifications.php" target="_blank" rel="noopener noreferrer" className="underline font-bold text-emerald-800 hover:text-emerald-950">Hộp thông báo LMS</a>, gửi Telegram khi có thông báo chưa đọc mới và <strong>tự động đánh dấu đã đọc</strong>.
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              { value: 1, label: '1 tiếng' },
+              { value: 2, label: '2 tiếng (Khuyên dùng)' },
+              { value: 5, label: '5 tiếng' },
+            ].map((item) => (
+              <button
+                key={item.value}
+                type="button"
+                onClick={() => onChangeLmsCheckInterval(item.value)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer active:scale-95 ${
+                  lmsCheckInterval === item.value
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+
+            <button
+              type="button"
+              onClick={onCheckLmsNow}
+              disabled={isCheckingLms}
+              className="px-3 py-1.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold text-xs rounded-lg transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50 active:scale-95"
+              title="Kiểm tra thông báo LMS ngay lập tức"
+            >
+              {isCheckingLms ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3" />}
+              <span>Kiểm Tra Ngay</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {isTelegramReady && lmsCheckMsg && (
+        <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium rounded-xl flex items-center gap-2 animate-in fade-in">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{lmsCheckMsg}</span>
         </div>
       )}
     </>

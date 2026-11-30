@@ -20,6 +20,9 @@ export interface SubscriberItem {
   notifySlinkAnnouncements?: boolean;
   slinkCheckInterval?: number;
   lastSlinkCheckedAt?: string | null;
+  notifyLmsAnnouncements?: boolean;
+  lmsCheckInterval?: number;
+  lastLmsCheckedAt?: string | null;
   notifyClassSchedule?: boolean;
   classReminderBefore?: number;
   lastTestedAt: string | null;

@@ -240,6 +240,9 @@ model TelegramConfig {
   notifySlinkAnnouncements Boolean  @default(true) // Nhận thông báo mới từ Cổng PTIT S-Link
   slinkCheckInterval      Int       @default(2)    // Tần suất kiểm tra S-Link (1, 2, hoặc 5 tiếng)
   lastSlinkCheckedAt      DateTime? // Thời điểm kiểm tra thông báo S-Link gần nhất
+  notifyLmsAnnouncements  Boolean   @default(true) // Nhận thông báo mới từ Cổng LMS PTTC1
+  lmsCheckInterval        Int       @default(2)    // Tần suất kiểm tra LMS (1, 2, hoặc 5 tiếng)
+  lastLmsCheckedAt        DateTime? // Thời điểm kiểm tra thông báo LMS gần nhất
   notifyClassSchedule     Boolean   @default(true) // Nhận thông báo lịch học (Sáng 7h-10h & trước giờ học)
   classReminderBefore     Int       @default(30)   // Nhắc trước giờ học (30 phút, 60 phút, hoặc 0 = cả hai)
   
@@ -826,4 +829,18 @@ model ExamReviewRegistration {
   @@unique([batchCode, classCode, maSV])
   @@index([batchCode, classCode])
   @@index([batchCode, maSV])
+}
+
+// 34. Bảng LmsAnnouncementLog: Nhật ký lưu các thông báo từ Cổng LMS PTTC1 đã gửi để tránh gửi lặp
+model LmsAnnouncementLog {
+  id             Int      @id @default(autoincrement())
+  username       String   // Mã SV
+  announcementId String   // ID thông báo LMS (Moodle notification id)
+  title          String?  // Tiêu đề thông báo
+  publishDate    String?  // Thời gian tạo thông báo
+  sentAt         DateTime @default(now())
+
+  @@unique([username, announcementId])
+  @@index([username])
+  @@index([announcementId])
 }

@@ -3,6 +3,7 @@ import { logActivity } from '@/src/features/activity-logs/server/activityLogServ
 import {
   checkAndDispatchQldtAnnouncements,
   checkAndDispatchSlinkAnnouncements,
+  checkAndDispatchLmsAnnouncements,
   runClassScheduleReminders,
   dispatchNearestClassScheduleNotification,
 } from '@/src/features/telegram/server/telegramDispatcher';
@@ -11,6 +12,8 @@ import {
   isQldttxAccountValid,
   findSlinkAccount,
   isSlinkAccountValid,
+  findLmsAccount,
+  isLmsAccountValid,
 } from './helpers';
 
 const QLDTTX_INVALID_ERROR =
@@ -18,6 +21,9 @@ const QLDTTX_INVALID_ERROR =
 
 const SLINK_INVALID_ERROR =
   'Chưa cấu hình tài khoản Cổng Thông Tin PTIT S-Link hoặc thông tin đăng nhập không chính xác. Vui lòng kiểm tra lại tài khoản trước khi thực hiện.';
+
+const LMS_INVALID_ERROR =
+  'Chưa cấu hình tài khoản Cổng Học Tập LMS (PTTC1) hoặc thông tin đăng nhập không chính xác. Vui lòng kiểm tra lại tài khoản trước khi thực hiện.';
 
 export interface UserCheckActionParams {
   req: NextRequest;
@@ -54,6 +60,20 @@ export async function handleUserCheckAction({
     }
 
     const result = await checkAndDispatchSlinkAnnouncements({
+      username,
+      forceCheck: true,
+    });
+    return NextResponse.json(result);
+  }
+
+  // 2.56 ACTION: CHECK LMS PTTC1 ANNOUNCEMENTS NOW (Kiểm tra thông báo LMS tức thì và đánh dấu đã đọc)
+  if (action === 'CHECK_LMS_ANNOUNCEMENTS') {
+    const lmsAccount = await findLmsAccount(username);
+    if (!isLmsAccountValid(lmsAccount)) {
+      return NextResponse.json({ success: false, error: LMS_INVALID_ERROR }, { status: 400 });
+    }
+
+    const result = await checkAndDispatchLmsAnnouncements({
       username,
       forceCheck: true,
     });

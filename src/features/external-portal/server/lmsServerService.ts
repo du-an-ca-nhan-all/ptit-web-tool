@@ -12,6 +12,8 @@ export type {
   LmsActivityItem,
   LmsSectionItem,
   LmsLoginResult,
+  LmsPopupNotification,
+  FetchLmsNotificationsResult,
 } from './lms-server-service/types';
 export { CookieJar } from './lms-server-service/cookieJar';
 export {
@@ -22,3 +24,9 @@ export {
 export { fetchLmsDashboardOverview } from './lms-server-service/dashboardFetcher';
 export { getOrFetchStudentLmsOverview } from './lms-server-service/studentOverviewCacheService';
 export { fetchLmsCourseSections } from './lms-server-service/courseSectionsFetcher';
+export {
+  fetchLmsNotifications,
+  markLmsNotificationAsRead,
+  extractLmsNotificationSummary,
+  resolveLmsNotificationUrl,
+} from './lms-server-service/notificationsService';

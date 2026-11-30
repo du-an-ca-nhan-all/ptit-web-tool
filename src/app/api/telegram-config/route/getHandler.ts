@@ -6,7 +6,7 @@ import {
   getTelegramQueueStats,
 } from '@/src/features/telegram/server/telegramServerService';
 import { getTelegramAdminConfig } from '@/src/lib/globalConfig';
-import { getAuthUser, findQldttxAccount, findSlinkAccount } from './helpers';
+import { getAuthUser, findQldttxAccount, findSlinkAccount, findLmsAccount } from './helpers';
 
 export async function handleGetTelegramConfig(req: NextRequest): Promise<NextResponse> {
   try {
@@ -66,6 +66,9 @@ export async function handleGetTelegramConfig(req: NextRequest): Promise<NextRes
           notifySlinkAnnouncements: cfg.notifySlinkAnnouncements,
           slinkCheckInterval: cfg.slinkCheckInterval,
           lastSlinkCheckedAt: cfg.lastSlinkCheckedAt ? cfg.lastSlinkCheckedAt.toISOString() : null,
+          notifyLmsAnnouncements: cfg.notifyLmsAnnouncements,
+          lmsCheckInterval: cfg.lmsCheckInterval,
+          lastLmsCheckedAt: cfg.lastLmsCheckedAt ? cfg.lastLmsCheckedAt.toISOString() : null,
           notifyClassSchedule: cfg.notifyClassSchedule,
           classReminderBefore: cfg.classReminderBefore,
           lastTestedAt: cfg.lastTestedAt ? cfg.lastTestedAt.toISOString() : null,
@@ -130,6 +133,15 @@ export async function handleGetTelegramConfig(req: NextRequest): Promise<NextRes
       lastSyncAt: slinkAccount?.lastSyncAt ? slinkAccount.lastSyncAt.toISOString() : null,
     };
 
+    const lmsAccount = await findLmsAccount(usernameToQuery);
+    const isLmsConfigured = !!(lmsAccount && (lmsAccount.token || lmsAccount.extPassword));
+    const lmsStatus = {
+      isConfigured: isLmsConfigured,
+      status: lmsAccount?.status || 'DISCONNECTED',
+      syncMessage: lmsAccount?.syncMessage || null,
+      lastSyncAt: lmsAccount?.lastSyncAt ? lmsAccount.lastSyncAt.toISOString() : null,
+    };
+
     const systemBotFull = authUser.isAdmin ? await getSystemTelegramBotConfig() : null;
 
     return NextResponse.json({
@@ -138,6 +150,7 @@ export async function handleGetTelegramConfig(req: NextRequest): Promise<NextRes
       systemBotConfig: systemBotFull,
       qldttxStatus,
       slinkStatus,
+      lmsStatus,
       config: config
         ? {
             id: config.id,
@@ -155,6 +168,9 @@ export async function handleGetTelegramConfig(req: NextRequest): Promise<NextRes
             notifySlinkAnnouncements: config.notifySlinkAnnouncements,
             slinkCheckInterval: config.slinkCheckInterval,
             lastSlinkCheckedAt: config.lastSlinkCheckedAt ? config.lastSlinkCheckedAt.toISOString() : null,
+            notifyLmsAnnouncements: config.notifyLmsAnnouncements,
+            lmsCheckInterval: config.lmsCheckInterval,
+            lastLmsCheckedAt: config.lastLmsCheckedAt ? config.lastLmsCheckedAt.toISOString() : null,
             notifyClassSchedule: config.notifyClassSchedule,
             classReminderBefore: config.classReminderBefore,
             lastTestedAt: config.lastTestedAt ? config.lastTestedAt.toISOString() : null,

@@ -33,12 +33,15 @@ export function useTelegramConfig({
   const [qldtCheckInterval, setQldtCheckInterval] = useState<number>(2);
   const [notifySlinkAnnouncements, setNotifySlinkAnnouncements] = useState(true);
   const [slinkCheckInterval, setSlinkCheckInterval] = useState<number>(2);
+  const [notifyLmsAnnouncements, setNotifyLmsAnnouncements] = useState(true);
+  const [lmsCheckInterval, setLmsCheckInterval] = useState<number>(2);
   const [notifyClassSchedule, setNotifyClassSchedule] = useState(true);
   const [classReminderBefore, setClassReminderBefore] = useState<number>(30);
 
   // External Account Statuses & UI helpers
   const [qldttxStatus, setQldttxStatus] = useState<ExternalAccountStatus | null>(null);
   const [slinkStatus, setSlinkStatus] = useState<ExternalAccountStatus | null>(null);
+  const [lmsStatus, setLmsStatus] = useState<ExternalAccountStatus | null>(null);
   const [showToken, setShowToken] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [isAutoDetectModalOpen, setIsAutoDetectModalOpen] = useState(false);
@@ -61,6 +64,10 @@ export function useTelegramConfig({
   const isSlinkError = Boolean(slinkStatus?.isConfigured && slinkStatus?.status === 'ERROR');
   const isSlinkAvailable = isSlinkConnected;
 
+  const isLmsConnected = Boolean(lmsStatus?.isConfigured && lmsStatus?.status === 'CONNECTED');
+  const isLmsError = Boolean(lmsStatus?.isConfigured && lmsStatus?.status === 'ERROR');
+  const isLmsAvailable = isLmsConnected;
+
   const adminBot = useAdminSystemBot({ onSaved: () => fetchConfig() });
 
   // Fetch current user's Telegram config and System Bot info
@@ -81,6 +88,7 @@ export function useTelegramConfig({
         }
         if (data.qldttxStatus) setQldttxStatus(data.qldttxStatus);
         if (data.slinkStatus) setSlinkStatus(data.slinkStatus);
+        if (data.lmsStatus) setLmsStatus(data.lmsStatus);
 
         if (data.config) {
           setConfig(data.config);
@@ -95,6 +103,8 @@ export function useTelegramConfig({
           setQldtCheckInterval(data.config.qldtCheckInterval ?? 2);
           setNotifySlinkAnnouncements(data.config.notifySlinkAnnouncements ?? true);
           setSlinkCheckInterval(data.config.slinkCheckInterval ?? 2);
+          setNotifyLmsAnnouncements(data.config.notifyLmsAnnouncements ?? true);
+          setLmsCheckInterval(data.config.lmsCheckInterval ?? 2);
           setNotifyClassSchedule(data.config.notifyClassSchedule ?? true);
           setClassReminderBefore(data.config.classReminderBefore ?? 30);
           setTestResult(
@@ -146,6 +156,8 @@ export function useTelegramConfig({
     qldtCheckInterval,
     notifySlinkAnnouncements,
     slinkCheckInterval,
+    notifyLmsAnnouncements,
+    lmsCheckInterval,
     notifyClassSchedule,
     classReminderBefore,
     onConfigUpdated,
@@ -201,6 +213,10 @@ export function useTelegramConfig({
     setNotifySlinkAnnouncements,
     slinkCheckInterval,
     setSlinkCheckInterval,
+    notifyLmsAnnouncements,
+    setNotifyLmsAnnouncements,
+    lmsCheckInterval,
+    setLmsCheckInterval,
     notifyClassSchedule,
     setNotifyClassSchedule,
     classReminderBefore,
@@ -222,6 +238,8 @@ export function useTelegramConfig({
     isQldttxAvailable,
     isSlinkError,
     isSlinkAvailable,
+    isLmsError,
+    isLmsAvailable,
     isConnected,
     isTelegramConfigured,
     isTelegramReady,

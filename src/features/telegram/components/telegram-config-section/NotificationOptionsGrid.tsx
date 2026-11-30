@@ -7,6 +7,8 @@ interface NotificationOptionsGridProps {
   isQldttxError: boolean;
   isSlinkAvailable: boolean;
   isSlinkError: boolean;
+  isLmsAvailable: boolean;
+  isLmsError: boolean;
   notifyExamSchedule: boolean;
   onChangeNotifyExamSchedule: (val: boolean) => void;
   notifyClassSchedule: boolean;
@@ -17,6 +19,8 @@ interface NotificationOptionsGridProps {
   onChangeNotifyQldtAnnouncements: (val: boolean) => void;
   notifySlinkAnnouncements: boolean;
   onChangeNotifySlinkAnnouncements: (val: boolean) => void;
+  notifyLmsAnnouncements: boolean;
+  onChangeNotifyLmsAnnouncements: (val: boolean) => void;
 }
 
 export default function NotificationOptionsGrid({
@@ -25,6 +29,8 @@ export default function NotificationOptionsGrid({
   isQldttxError,
   isSlinkAvailable,
   isSlinkError,
+  isLmsAvailable,
+  isLmsError,
   notifyExamSchedule,
   onChangeNotifyExamSchedule,
   notifyClassSchedule,
@@ -35,6 +41,8 @@ export default function NotificationOptionsGrid({
   onChangeNotifyQldtAnnouncements,
   notifySlinkAnnouncements,
   onChangeNotifySlinkAnnouncements,
+  notifyLmsAnnouncements,
+  onChangeNotifyLmsAnnouncements,
 }: NotificationOptionsGridProps) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3 pt-1">
@@ -220,6 +228,51 @@ export default function NotificationOptionsGrid({
                   ? 'Refresh Token S-Link hết hạn hoặc không hợp lệ. Cần cập nhật lại.'
                   : 'Yêu cầu liên kết tài khoản PTIT S-Link.'
                 : 'slink.ptit.edu.vn (Tự động đánh dấu đã đọc sau khi gửi)'}
+            </div>
+          </div>
+        </label>
+      </div>
+
+      {/* Option 7: LMS PTTC1 Portal Notifications (Requires Telegram Ready & LMS) */}
+      <div
+        className={`p-3 rounded-xl border transition-all ${
+          !isTelegramReady || !isLmsAvailable
+            ? 'bg-slate-100/80 border-slate-200 opacity-60 cursor-not-allowed'
+            : 'bg-white border-emerald-300 bg-emerald-50/40 hover:border-emerald-400 cursor-pointer'
+        }`}
+      >
+        <label className={`flex items-start gap-2.5 ${!isTelegramReady || !isLmsAvailable ? 'cursor-not-allowed' : 'cursor-pointer'}`}>
+          <input
+            type="checkbox"
+            disabled={!isTelegramReady || !isLmsAvailable}
+            checked={isTelegramReady && isLmsAvailable && notifyLmsAnnouncements}
+            onChange={(e) => isTelegramReady && isLmsAvailable && onChangeNotifyLmsAnnouncements(e.target.checked)}
+            className="w-4 h-4 mt-0.5 text-emerald-600 rounded focus:ring-emerald-500 cursor-pointer shrink-0 disabled:cursor-not-allowed"
+          />
+          <div className="text-xs flex-1">
+            <div className="font-bold flex items-center justify-between gap-1">
+              <span className={isTelegramReady && isLmsAvailable ? 'text-emerald-900' : 'text-slate-500'}>
+                Thông Báo Cổng LMS
+              </span>
+              {!isTelegramReady ? (
+                <span className="text-[10px] px-1.5 py-0.5 rounded-full font-bold bg-slate-200 text-slate-600 flex items-center gap-0.5">
+                  <Lock className="w-2.5 h-2.5" /> Khóa
+                </span>
+              ) : !isLmsAvailable ? (
+                <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 flex items-center gap-1">
+                  <Lock className="w-2.5 h-2.5" />
+                  {isLmsError ? 'Lỗi xác thực' : 'Chưa liên kết'}
+                </span>
+              ) : null}
+            </div>
+            <div className={`text-[10px] mt-0.5 ${isTelegramReady && isLmsAvailable ? 'text-emerald-700' : 'text-slate-400'}`}>
+              {!isTelegramReady
+                ? 'Yêu cầu cấu hình & test Telegram thành công.'
+                : !isLmsAvailable
+                ? isLmsError
+                  ? 'Mật khẩu LMS sai/hết hạn. Cần cập nhật lại.'
+                  : 'Yêu cầu liên kết tài khoản Cổng LMS PTTC1.'
+                : 'lms.pttc1.edu.vn (Tự động đánh dấu đã đọc sau khi gửi)'}
             </div>
           </div>
         </label>

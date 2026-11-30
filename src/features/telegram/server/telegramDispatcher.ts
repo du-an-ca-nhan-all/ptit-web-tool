@@ -28,6 +28,8 @@ export { checkAndDispatchQldtAnnouncements } from './telegram-dispatcher/qldtAnn
 
 export { checkAndDispatchSlinkAnnouncements } from './telegram-dispatcher/slinkAnnouncements';
 
+export { checkAndDispatchLmsAnnouncements } from './telegram-dispatcher/lmsAnnouncements';
+
 export {
   parseTkbDate,
   parseTkbString,

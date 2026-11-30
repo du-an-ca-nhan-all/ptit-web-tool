@@ -15,6 +15,8 @@ interface UseTelegramConfigActionsParams {
   qldtCheckInterval: number;
   notifySlinkAnnouncements: boolean;
   slinkCheckInterval: number;
+  notifyLmsAnnouncements: boolean;
+  lmsCheckInterval: number;
   notifyClassSchedule: boolean;
   classReminderBefore: number;
   onConfigUpdated?: (config: TelegramConfigItem | null) => void;
@@ -43,6 +45,8 @@ export function useTelegramConfigActions({
   qldtCheckInterval,
   notifySlinkAnnouncements,
   slinkCheckInterval,
+  notifyLmsAnnouncements,
+  lmsCheckInterval,
   notifyClassSchedule,
   classReminderBefore,
   onConfigUpdated,
@@ -94,6 +98,8 @@ export function useTelegramConfigActions({
           qldtCheckInterval,
           notifySlinkAnnouncements,
           slinkCheckInterval,
+          notifyLmsAnnouncements,
+          lmsCheckInterval,
           notifyClassSchedule,
           classReminderBefore,
         }),
