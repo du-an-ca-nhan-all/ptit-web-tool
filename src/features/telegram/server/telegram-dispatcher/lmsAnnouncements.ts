@@ -64,20 +64,23 @@ async function processSingleLmsNotification(params: {
   sesskey: string;
   effectiveToken: string;
   intervalHours: number;
-  forceCheck?: boolean;
+  includeReadIfNotInDb?: boolean;
 }): Promise<{ dispatched: boolean; markedRead: boolean }> {
-  const { sub, notif, cookieHeader, sesskey, effectiveToken, intervalHours, forceCheck } = params;
-  if (notif.read || notif.deleted) return { dispatched: false, markedRead: false };
+  const { sub, notif, cookieHeader, sesskey, effectiveToken, intervalHours, includeReadIfNotInDb } = params;
+  if (notif.deleted) return { dispatched: false, markedRead: false };
+  if (notif.read && !includeReadIfNotInDb) return { dispatched: false, markedRead: false };
 
   const notifId = String(notif.id || '');
   if (!notifId) return { dispatched: false, markedRead: false };
-  if (isOlderThanSevenDays(notif.timecreated)) return { dispatched: false, markedRead: false };
+  if (!includeReadIfNotInDb && isOlderThanSevenDays(notif.timecreated)) {
+    return { dispatched: false, markedRead: false };
+  }
 
   const key = { username: sub.username, announcementId: notifId };
   const alreadyLogged = await prisma.lmsAnnouncementLog.findUnique({
     where: { username_announcementId: key },
   });
-  if (alreadyLogged && !forceCheck) return { dispatched: false, markedRead: false };
+  if (alreadyLogged) return { dispatched: false, markedRead: false };
 
   const studentName = sub.user?.student?.hoTen || sub.username;
   const cleanTitle = (notif.subject || notif.shortenedsubject || 'Thông báo mới từ LMS PTTC1').trim();
@@ -85,8 +88,12 @@ async function processSingleLmsNotification(params: {
   const dateDisplay = formatLmsTimestampVN(notif.timecreated, notif.timecreatedpretty);
   const targetUrl = resolveLmsNotificationUrl(notif);
   const notificationsPageUrl = `${LMS_BASE_URL}/message/output/popup/notifications.php`;
+  const statusBadge = notif.read ? ' 📖 <i>(Đã đọc trên LMS)</i>' : '';
+  const footerNote = notif.read
+    ? `Tự động quét định kỳ: ${intervalHours} tiếng/lần · Đồng bộ từ LMS`
+    : `Tự động quét định kỳ: ${intervalHours} tiếng/lần · Đã đánh dấu đã đọc`;
 
-  const messageHtml = `🔔 <b>THÔNG BÁO MỚI TỪ CỔNG LMS (PTTC1)</b>\n━━━━━━━━━━━━━━━━━━━━━━━━━\n👤 Sinh viên: <b>${escapeTelegramHtml(studentName)}</b> (<code>${escapeTelegramHtml(sub.username)}</code>)\n📌 <b>${escapeTelegramHtml(cleanTitle)}</b>\n\n${cleanSummary ? `📝 <i>${escapeTelegramHtml(cleanSummary)}</i>\n\n` : ''}🗓️ Thời gian: <b>${escapeTelegramHtml(dateDisplay)}</b>\n🔗 <a href="${escapeTelegramHtml(targetUrl)}">Xem chi tiết trên LMS</a> · <a href="${escapeTelegramHtml(notificationsPageUrl)}">Hộp thư thông báo</a>\n━━━━━━━━━━━━━━━━━━━━━━━━━\n⏰ <i>Tự động quét định kỳ: ${intervalHours} tiếng/lần · Đã đánh dấu đã đọc</i>`;
+  const messageHtml = `🔔 <b>THÔNG BÁO TỪ CỔNG LMS (PTTC1)</b>${statusBadge}\n━━━━━━━━━━━━━━━━━━━━━━━━━\n👤 Sinh viên: <b>${escapeTelegramHtml(studentName)}</b> (<code>${escapeTelegramHtml(sub.username)}</code>)\n📌 <b>${escapeTelegramHtml(cleanTitle)}</b>\n\n${cleanSummary ? `📝 <i>${escapeTelegramHtml(cleanSummary)}</i>\n\n` : ''}🗓️ Thời gian: <b>${escapeTelegramHtml(dateDisplay)}</b>\n🔗 <a href="${escapeTelegramHtml(targetUrl)}">Xem chi tiết trên LMS</a> · <a href="${escapeTelegramHtml(notificationsPageUrl)}">Hộp thư thông báo</a>\n━━━━━━━━━━━━━━━━━━━━━━━━━\n⏰ <i>${footerNote}</i>`;
 
   const sendRes = await sendTelegramMessage({
     botToken: effectiveToken,
@@ -107,19 +114,22 @@ async function processSingleLmsNotification(params: {
     update: { sentAt: new Date() },
   });
 
-  const markedRead = await markLmsReadSafely({
-    cookieHeader,
-    sesskey,
-    notificationId: notif.id,
-  });
+  const markedRead = notif.read
+    ? false
+    : await markLmsReadSafely({
+        cookieHeader,
+        sesskey,
+        notificationId: notif.id,
+      });
   return { dispatched: true, markedRead };
 }
 
 async function processLmsSubscriber(params: {
   sub: any;
   forceCheck?: boolean;
+  includeReadIfNotInDb?: boolean;
 }): Promise<{ checked: boolean; dispatched: number; markedRead: number; error?: string }> {
-  const { sub, forceCheck } = params;
+  const { sub, forceCheck, includeReadIfNotInDb } = params;
   const intervalHours = sub.lmsCheckInterval || 2;
   if (!forceCheck && sub.lastLmsCheckedAt) {
     const elapsedHours = (Date.now() - new Date(sub.lastLmsCheckedAt).getTime()) / (1000 * 60 * 60);
@@ -159,8 +169,10 @@ async function processLmsSubscriber(params: {
         .catch((err) => console.warn('[lmsAnnouncements] Non-fatal token update error:', err));
     }
 
-    const unreadNotifications = notifications.filter((n) => !n.read && !n.deleted);
-    if (unreadNotifications.length === 0) {
+    const candidateNotifications = includeReadIfNotInDb
+      ? notifications.filter((n) => !n.deleted)
+      : notifications.filter((n) => !n.read && !n.deleted);
+    if (candidateNotifications.length === 0) {
       await prisma.telegramConfig
         .update({ where: { id: sub.id }, data: { lastLmsCheckedAt: new Date() } })
         .catch((err) => console.warn('[lmsAnnouncements] Non-fatal async error:', err));
@@ -174,7 +186,7 @@ async function processLmsSubscriber(params: {
 
     let dispatched = 0;
     let markedRead = 0;
-    for (const notif of unreadNotifications) {
+    for (const notif of candidateNotifications) {
       const res = await processSingleLmsNotification({
         sub,
         notif,
@@ -182,7 +194,7 @@ async function processLmsSubscriber(params: {
         sesskey,
         effectiveToken,
         intervalHours,
-        forceCheck,
+        includeReadIfNotInDb,
       });
       if (res.dispatched) dispatched++;
       if (res.markedRead) markedRead++;
@@ -206,6 +218,7 @@ async function processLmsSubscriber(params: {
 export async function checkAndDispatchLmsAnnouncements(options: {
   username?: string;
   forceCheck?: boolean;
+  includeReadIfNotInDb?: boolean;
 } = {}) {
   try {
     const whereCond: any = { isEnabled: true, notifyLmsAnnouncements: true };
@@ -222,7 +235,11 @@ export async function checkAndDispatchLmsAnnouncements(options: {
     const errors: string[] = [];
 
     for (const sub of subscribers) {
-      const result = await processLmsSubscriber({ sub, forceCheck: options.forceCheck });
+      const result = await processLmsSubscriber({
+        sub,
+        forceCheck: options.forceCheck,
+        includeReadIfNotInDb: options.includeReadIfNotInDb,
+      });
       if (result.checked) totalChecked++;
       totalAnnouncementsDispatched += result.dispatched;
       totalMarkedRead += result.markedRead;

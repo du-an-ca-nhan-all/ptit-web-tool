@@ -295,7 +295,7 @@ export default function NotificationSchedulePanels({
               onClick={onCheckLmsNow}
               disabled={isCheckingLms}
               className="px-3 py-1.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold text-xs rounded-lg transition-colors flex items-center gap-1 cursor-pointer disabled:opacity-50 active:scale-95"
-              title="Kiểm tra thông báo LMS ngay lập tức"
+              title="Kiểm tra ngay thông báo LMS (bao gồm cả thông báo đã đọc nhưng chưa lưu trong hệ thống)"
             >
               {isCheckingLms ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3" />}
               <span>Kiểm Tra Ngay</span>

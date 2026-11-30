@@ -98,10 +98,12 @@ export function useTelegramCheckActions({
       });
       const data = await res.json();
       if (res.ok && data.success) {
+        const markedNote =
+          data.totalMarkedRead > 0 ? ` và đã đánh dấu đã đọc ${data.totalMarkedRead} thông báo mới` : '';
         setLmsCheckMsg(
           data.totalAnnouncementsDispatched > 0
-            ? `Đã quét LMS: Phát hiện và đã gửi ${data.totalAnnouncementsDispatched} thông báo mới về Telegram và tự động đánh dấu đã đọc!`
-            : 'Đã quét LMS: Không có thông báo chưa đọc mới nào hoặc đã được gửi trước đó.'
+            ? `Đã quét LMS: Phát hiện và đã gửi ${data.totalAnnouncementsDispatched} thông báo chưa lưu về Telegram${markedNote}!`
+            : 'Đã quét LMS: Tất cả thông báo (bao gồm đã đọc) đều đã được lưu trong hệ thống hoặc không có thông báo mới.'
         );
       } else {
         setErrorMsg(data.error || 'Lỗi khi kiểm tra thông báo cổng LMS.');

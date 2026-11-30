@@ -66,7 +66,7 @@ export async function handleUserCheckAction({
     return NextResponse.json(result);
   }
 
-  // 2.56 ACTION: CHECK LMS PTTC1 ANNOUNCEMENTS NOW (Kiểm tra thông báo LMS tức thì và đánh dấu đã đọc)
+  // 2.56 ACTION: CHECK LMS PTTC1 ANNOUNCEMENTS NOW (Kiểm tra cả thông báo chưa đọc & đã đọc chưa lưu DB)
   if (action === 'CHECK_LMS_ANNOUNCEMENTS') {
     const lmsAccount = await findLmsAccount(username);
     if (!isLmsAccountValid(lmsAccount)) {
@@ -76,6 +76,7 @@ export async function handleUserCheckAction({
     const result = await checkAndDispatchLmsAnnouncements({
       username,
       forceCheck: true,
+      includeReadIfNotInDb: true,
     });
     return NextResponse.json(result);
   }
