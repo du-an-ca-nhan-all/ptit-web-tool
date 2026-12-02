@@ -6,6 +6,7 @@ export interface TableStat {
 }
 
 export interface DatabaseStats {
+  schema?: string;
   tables: Record<string, number>;
   tableBreakdown: TableStat[];
   totalRecords: number;

@@ -2,10 +2,18 @@ import fs from 'fs';
 import path from 'path';
 import readline from 'readline';
 import dotenv from 'dotenv';
+import {
+  ensureSchemaInDatabaseUrl,
+  resolveDatabaseSchema,
+} from '../../src/lib/databaseConfig';
 
 export interface ResolvedDatabaseUrls {
   prodUrl: string;
+  prodDirectUrl: string;
+  prodSchema: string;
   devUrl: string;
+  devDirectUrl: string;
+  devSchema: string;
   prodSource: string;
   devSource: string;
 }
@@ -20,22 +28,30 @@ export function readEnvFile(filename: string): Record<string, string> {
   return {};
 }
 
+function parseCliArgValue(arg: string): string {
+  const eqIndex = arg.indexOf('=');
+  if (eqIndex === -1) return '';
+  return arg.slice(eqIndex + 1).replace(/^["']|["']$/g, '').trim();
+}
+
 // Lấy database URL cho PROD và DEV
 export function resolveDatabaseUrls(): ResolvedDatabaseUrls {
   const args = process.argv.slice(2);
   let prodUrl = '';
+  let prodDirectUrl = '';
   let devUrl = '';
+  let devDirectUrl = '';
   let prodSource = '';
   let devSource = '';
 
   // 1. Kiểm tra tham số CLI: --prod=... hoặc --dev=...
   for (const arg of args) {
     if (arg.startsWith('--prod=') || arg.startsWith('--source=')) {
-      prodUrl = arg.split('=')[1]?.replace(/^["']|["']$/g, '');
+      prodUrl = parseCliArgValue(arg);
       prodSource = 'CLI argument (--prod)';
     }
     if (arg.startsWith('--dev=') || arg.startsWith('--target=')) {
-      devUrl = arg.split('=')[1]?.replace(/^["']|["']$/g, '');
+      devUrl = parseCliArgValue(arg);
       devSource = 'CLI argument (--dev)';
     }
   }
@@ -43,10 +59,12 @@ export function resolveDatabaseUrls(): ResolvedDatabaseUrls {
   // 2. Kiểm tra biến môi trường hệ thống
   if (!prodUrl) {
     prodUrl = process.env.PROD_DATABASE_URL || process.env.DATABASE_URL_PROD || '';
+    prodDirectUrl = process.env.PROD_DATABASE_DIRECT_URL || process.env.DATABASE_DIRECT_URL_PROD || '';
     if (prodUrl) prodSource = 'Environment variable (PROD_DATABASE_URL)';
   }
   if (!devUrl) {
     devUrl = process.env.DEV_DATABASE_URL || process.env.DATABASE_URL_DEV || '';
+    devDirectUrl = process.env.DEV_DATABASE_DIRECT_URL || process.env.DATABASE_DIRECT_URL_DEV || '';
     if (devUrl) devSource = 'Environment variable (DEV_DATABASE_URL)';
   }
 
@@ -54,27 +72,52 @@ export function resolveDatabaseUrls(): ResolvedDatabaseUrls {
   const envProd = readEnvFile('.env.prod');
   const envDev = readEnvFile('.env.dev');
 
-  if (!prodUrl && envProd.DATABASE_URL) {
-    prodUrl = envProd.DATABASE_URL;
+  if (!prodUrl && (envProd.DATABASE_URL || envProd.DATABASE_DIRECT_URL)) {
+    prodUrl = envProd.DATABASE_URL || envProd.DATABASE_DIRECT_URL || '';
+    prodDirectUrl = envProd.DATABASE_DIRECT_URL || '';
     prodSource = 'File .env.prod';
   }
-  if (!devUrl && envDev.DATABASE_URL) {
-    devUrl = envDev.DATABASE_URL;
+  if (!devUrl && (envDev.DATABASE_URL || envDev.DATABASE_DIRECT_URL)) {
+    devUrl = envDev.DATABASE_URL || envDev.DATABASE_DIRECT_URL || '';
+    devDirectUrl = envDev.DATABASE_DIRECT_URL || '';
     devSource = 'File .env.dev';
   }
 
-  // 4. Fallback đọc từ .env mặc định nếu có DATABASE_URL
+  // 4. Fallback đọc từ .env mặc định nếu có PROD_DATABASE_URL / DEV_DATABASE_URL
   const envDefault = readEnvFile('.env');
   if (!prodUrl && envDefault.PROD_DATABASE_URL) {
     prodUrl = envDefault.PROD_DATABASE_URL;
+    prodDirectUrl = envDefault.PROD_DATABASE_DIRECT_URL || '';
     prodSource = 'File .env (PROD_DATABASE_URL)';
   }
   if (!devUrl && envDefault.DEV_DATABASE_URL) {
     devUrl = envDefault.DEV_DATABASE_URL;
+    devDirectUrl = envDefault.DEV_DATABASE_DIRECT_URL || '';
     devSource = 'File .env (DEV_DATABASE_URL)';
   }
 
-  return { prodUrl, devUrl, prodSource, devSource };
+  const prodSchema = resolveDatabaseSchema({ databaseUrl: prodUrl, directUrl: prodDirectUrl });
+  const devSchema = resolveDatabaseSchema({ databaseUrl: devUrl, directUrl: devDirectUrl });
+
+  const normalizedProdUrl = prodUrl ? ensureSchemaInDatabaseUrl(prodUrl, prodSchema) : '';
+  const normalizedProdDirectUrl = prodDirectUrl
+    ? ensureSchemaInDatabaseUrl(prodDirectUrl, prodSchema)
+    : normalizedProdUrl;
+  const normalizedDevUrl = devUrl ? ensureSchemaInDatabaseUrl(devUrl, devSchema) : '';
+  const normalizedDevDirectUrl = devDirectUrl
+    ? ensureSchemaInDatabaseUrl(devDirectUrl, devSchema)
+    : normalizedDevUrl;
+
+  return {
+    prodUrl: normalizedProdUrl,
+    prodDirectUrl: normalizedProdDirectUrl,
+    prodSchema,
+    devUrl: normalizedDevUrl,
+    devDirectUrl: normalizedDevDirectUrl,
+    devSchema,
+    prodSource,
+    devSource,
+  };
 }
 
 // Ẩn mật khẩu trong connection string để hiển thị an toàn trên console
@@ -108,7 +151,14 @@ export async function confirmPrompt(message: string): Promise<boolean> {
 }
 
 // Kiểm tra cấu hình URL và in thông tin kết nối an toàn
-export function validateAndLogDatabaseUrls({ prodUrl, devUrl, prodSource, devSource }: ResolvedDatabaseUrls): void {
+export function validateAndLogDatabaseUrls({
+  prodUrl,
+  prodSchema,
+  devUrl,
+  devSchema,
+  prodSource,
+  devSource,
+}: ResolvedDatabaseUrls): void {
   // 1. Kiểm tra cấu hình URL
   if (!prodUrl) {
     console.error('\n❌ [LỖI] Không tìm thấy URL Database PROD!');
@@ -130,7 +180,7 @@ export function validateAndLogDatabaseUrls({ prodUrl, devUrl, prodSource, devSou
 
   // 2. Bảo vệ an toàn: Kiểm tra tránh ghi đè nhầm nếu 2 URL giống nhau
   if (prodUrl.trim() === devUrl.trim()) {
-    console.error('\n⛔ [NGUY HIỂM] Database PROD và DEV đang trỏ đến cùng 1 URL!');
+    console.error('\n⛔ [NGUY HIỂM] Database PROD và DEV đang trỏ đến cùng 1 URL và schema!');
     console.error(`URL: ${maskDbUrl(prodUrl)}`);
     console.error('❌ Thao tác bị huỷ để tránh mất mát dữ liệu. Vui lòng kiểm tra lại file .env.prod và .env.dev.\n');
     process.exit(1);
@@ -138,7 +188,9 @@ export function validateAndLogDatabaseUrls({ prodUrl, devUrl, prodSource, devSou
 
   console.log('\n--- CẤU HÌNH KẾT NỐI ---');
   console.log(`🔹 NGUỒN (PROD): ${maskDbUrl(prodUrl)}`);
-  console.log(`   └─ Nguồn cấu hình: ${prodSource}`);
+  console.log(`   ├─ Nguồn cấu hình: ${prodSource}`);
+  console.log(`   └─ Schema        : ${prodSchema}`);
   console.log(`🔸 ĐÍCH  (DEV) : ${maskDbUrl(devUrl)}`);
-  console.log(`   └─ Nguồn cấu hình: ${devSource}`);
+  console.log(`   ├─ Nguồn cấu hình: ${devSource}`);
+  console.log(`   └─ Schema        : ${devSchema}`);
 }

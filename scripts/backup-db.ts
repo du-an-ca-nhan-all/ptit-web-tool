@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import {
   getDatabaseStats,
   createLocalBackup,
@@ -35,6 +36,7 @@ async function main() {
     const stats = await getDatabaseStats();
 
     console.log(`- Database Engine: PostgreSQL (${stats.dbFileSizeFormatted})`);
+    console.log(`- Active Schema  : ${stats.schema || 'public'}`);
     console.log(`- Total records: ${stats.totalRecords.toLocaleString('vi-VN')}`);
     console.log('\n--- Table Breakdown ---');
     stats.tableBreakdown.forEach((t) => {

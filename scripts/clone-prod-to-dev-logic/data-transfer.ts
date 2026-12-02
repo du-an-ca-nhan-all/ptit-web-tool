@@ -15,6 +15,8 @@ export interface CopyTablesDataParams {
   devPrisma: PrismaClient;
   sortedTables: string[];
   tableCounts: Map<string, number>;
+  prodSchema?: string;
+  devSchema?: string;
 }
 
 function serializeTransferValue(rawValue: any): any {
@@ -26,12 +28,13 @@ function serializeTransferValue(rawValue: any): any {
 
 async function insertDevChunk(params: {
   devPrisma: PrismaClient;
+  safeDevSchema: string;
   safeTableName: string;
   columns: string[];
   quotedCols: string;
   chunk: any[];
 }): Promise<void> {
-  const { devPrisma, safeTableName, columns, quotedCols, chunk } = params;
+  const { devPrisma, safeDevSchema, safeTableName, columns, quotedCols, chunk } = params;
   const placeholders: string[] = [];
   const flatValues: any[] = [];
   let pIndex = 1;
@@ -45,7 +48,7 @@ async function insertDevChunk(params: {
     placeholders.push(`(${rowPlaceholders.join(', ')})`);
   }
 
-  const insertSql = `INSERT INTO "public"."${safeTableName}" (${quotedCols}) VALUES ${placeholders.join(', ')};`;
+  const insertSql = `INSERT INTO "${safeDevSchema}"."${safeTableName}" (${quotedCols}) VALUES ${placeholders.join(', ')};`;
   await devPrisma.$executeRawUnsafe(insertSql, ...flatValues);
 }
 
@@ -57,7 +60,12 @@ export async function copyTablesData({
   devPrisma,
   sortedTables,
   tableCounts,
+  prodSchema = 'public',
+  devSchema = 'public',
 }: CopyTablesDataParams): Promise<number> {
+  const safeProdSchema = assertSafeSqlIdentifier(prodSchema, 'schema name');
+  const safeDevSchema = assertSafeSqlIdentifier(devSchema, 'schema name');
+
   // Tạm thời tắt ràng buộc triggers/foreign keys nếu quyền cho phép
   let replicaRoleSet = false;
   try {
@@ -78,7 +86,7 @@ export async function copyTablesData({
     const safeTableName = assertSafeSqlIdentifier(tableName, 'table name');
 
     // Đọc toàn bộ dữ liệu của bảng từ PROD
-    const rows: any[] = await prodPrisma.$queryRawUnsafe(`SELECT * FROM "public"."${safeTableName}";`);
+    const rows: any[] = await prodPrisma.$queryRawUnsafe(`SELECT * FROM "${safeProdSchema}"."${safeTableName}";`);
     if (!Array.isArray(rows) || rows.length === 0) {
       continue;
     }
@@ -92,7 +100,7 @@ export async function copyTablesData({
     const chunks = chunkArray(rows, batchSize);
 
     for (const chunk of chunks) {
-      await insertDevChunk({ devPrisma, safeTableName, columns, quotedCols, chunk });
+      await insertDevChunk({ devPrisma, safeDevSchema, safeTableName, columns, quotedCols, chunk });
     }
 
     copiedRecords += rows.length;

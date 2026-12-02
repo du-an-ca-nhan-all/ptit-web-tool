@@ -1,4 +1,5 @@
 import { prisma } from '@/src/lib/prisma';
+import { getDatabaseSchema } from '@/src/lib/databaseConfig';
 import { assertSafeSqlIdentifier } from '@/src/lib/sqlSafety';
 import type { DatabaseStats } from './types';
 import { chunkArray, getTableAliases } from './utils';
@@ -22,12 +23,13 @@ function serializeSqlParamValue(rawValue: any): any {
 }
 
 async function insertTableChunk(params: {
+  safeSchema: string;
   safeTableName: string;
   columns: string[];
   quotedCols: string;
   chunk: any[];
 }): Promise<void> {
-  const { safeTableName, columns, quotedCols, chunk } = params;
+  const { safeSchema, safeTableName, columns, quotedCols, chunk } = params;
   const placeholders: string[] = [];
   const flatValues: any[] = [];
   let pIndex = 1;
@@ -41,7 +43,7 @@ async function insertTableChunk(params: {
     placeholders.push(`(${rowPlaceholders.join(', ')})`);
   }
 
-  const insertSql = `INSERT INTO "public"."${safeTableName}" (${quotedCols}) VALUES ${placeholders.join(', ')};`;
+  const insertSql = `INSERT INTO "${safeSchema}"."${safeTableName}" (${quotedCols}) VALUES ${placeholders.join(', ')};`;
   await prisma.$executeRawUnsafe(insertSql, ...flatValues);
 }
 
@@ -73,13 +75,15 @@ export async function restoreFromJsonDump(
     throw new Error('Cấu trúc file JSON sao lưu không đúng định dạng (thiếu trường data)');
   }
 
+  const safeSchema = assertSafeSqlIdentifier(getDatabaseSchema(), 'schema name');
+
   // 1. Tạo bản sao lưu an toàn trước khi phục hồi
   const preRestoreFiles = await createLocalBackup('sql');
   const preRestoreName = preRestoreFiles[0]?.name || 'pre-restore-backup.sql';
 
   // 2. Lấy danh sách bảng trong Database đích và sắp xếp theo quan hệ khoá ngoại
-  const dbTables = await getPublicTables(prisma);
-  const sortedTables = await getTableDependencyOrder(prisma, dbTables);
+  const dbTables = await getPublicTables(prisma, safeSchema);
+  const sortedTables = await getTableDependencyOrder(prisma, dbTables, safeSchema);
 
   // 3. Chuẩn bị map dữ liệu cần nạp cho từng bảng (khớp cả PascalCase, camelCase, alias)
   const tableRowsMap = new Map<string, any[]>();
@@ -105,9 +109,9 @@ export async function restoreFromJsonDump(
   for (const tableName of reverseSorted) {
     const safeTableName = assertSafeSqlIdentifier(tableName, 'table name');
     try {
-      await prisma.$executeRawUnsafe(`DELETE FROM "public"."${safeTableName}";`);
+      await prisma.$executeRawUnsafe(`DELETE FROM "${safeSchema}"."${safeTableName}";`);
     } catch (delErr: any) {
-      console.warn(`[Restore Warning] Không thể xoá bảng "${tableName}":`, delErr.message);
+      console.warn(`[Restore Warning] Không thể xoá bảng "${safeSchema}"."${tableName}":`, delErr.message);
     }
   }
 
@@ -139,7 +143,7 @@ export async function restoreFromJsonDump(
     const chunks = chunkArray(rows, batchSize);
 
     for (const chunk of chunks) {
-      await insertTableChunk({ safeTableName, columns, quotedCols, chunk });
+      await insertTableChunk({ safeSchema, safeTableName, columns, quotedCols, chunk });
     }
 
     totalRestored += rows.length;
@@ -153,13 +157,13 @@ export async function restoreFromJsonDump(
   }
 
   // 6. Tự động đồng bộ toàn bộ sequences ID trên PostgreSQL
-  await syncPostgresSequences().catch((err) => console.warn("[restoreJson] Non-fatal async error:", err));
+  await syncPostgresSequences(prisma, safeSchema).catch((err) => console.warn("[restoreJson] Non-fatal async error:", err));
 
-  const stats = await getDatabaseStats();
+  const stats = await getDatabaseStats(safeSchema);
 
   return {
     success: true,
-    message: `Phục hồi cơ sở dữ liệu từ file JSON thành công! Đã nạp ${totalRestored.toLocaleString('vi-VN')} bản ghi trên ${tableRowsMap.size} bảng.`,
+    message: `Phục hồi cơ sở dữ liệu vào schema "${safeSchema}" từ file JSON thành công! Đã nạp ${totalRestored.toLocaleString('vi-VN')} bản ghi trên ${tableRowsMap.size} bảng.`,
     recordsRestored: totalRestored,
     preRestoreBackupFile: preRestoreName,
     stats,

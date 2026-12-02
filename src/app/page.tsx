@@ -69,15 +69,12 @@ export default function Home() {
           activeBatch={state.activeBatch}
           examBatches={state.examBatches}
           onBatchChange={(batchCode) => {
-            if (batchCode === 'ALL') {
-              state.setActiveBatch(null);
-              state.loadDataFromApi('ALL');
-            } else {
-              const selected = state.examBatches.find((b) => b.code === batchCode);
-              if (selected) {
-                state.setActiveBatch(selected);
-                state.loadDataFromApi(selected.code);
-              }
+            const selected = state.examBatches.find(
+              (b) => b.code === batchCode && b.isActive
+            );
+            if (selected) {
+              state.setActiveBatch(selected);
+              state.loadDataFromApi(selected.code);
             }
           }}
           recordsCount={state.totalRecords || state.records?.length || 0}

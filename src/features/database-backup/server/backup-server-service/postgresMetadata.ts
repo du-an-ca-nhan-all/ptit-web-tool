@@ -1,24 +1,32 @@
 import fs from 'fs';
 import { prisma } from '@/src/lib/prisma';
+import { getDatabaseSchema } from '@/src/lib/databaseConfig';
 import { assertSafeSqlIdentifier } from '@/src/lib/sqlSafety';
 import type { DatabaseStats, TableStat } from './types';
 import { formatBytes, getDatabaseFilePath } from './utils';
 
 /**
- * 1. Tự động lấy danh sách toàn bộ các bảng trong public schema (Ném lỗi ngay nếu thất bại)
+ * 1. Tự động lấy danh sách toàn bộ các bảng trong schema được cấu hình (Ném lỗi ngay nếu thất bại)
  */
-export async function getPublicTables(prismaClient = prisma): Promise<string[]> {
-  const rows: any = await prismaClient.$queryRawUnsafe(`
-    SELECT tablename 
-    FROM pg_tables 
-    WHERE schemaname = 'public'
+export async function getPublicTables(
+  prismaClient = prisma,
+  schema = getDatabaseSchema()
+): Promise<string[]> {
+  const safeSchema = assertSafeSqlIdentifier(schema, 'schema name');
+  const rows: any = await prismaClient.$queryRawUnsafe(
+    `
+    SELECT tablename
+    FROM pg_tables
+    WHERE schemaname = $1
     ORDER BY tablename ASC;
-  `);
+  `,
+    safeSchema
+  );
   if (!Array.isArray(rows)) {
     throw new Error('Không thể truy vấn danh sách bảng từ pg_tables: Định dạng kết quả không hợp lệ');
   }
   if (rows.length === 0) {
-    throw new Error('Không tìm thấy bảng nào trong public schema của cơ sở dữ liệu PostgreSQL');
+    throw new Error(`Không tìm thấy bảng nào trong schema "${safeSchema}" của cơ sở dữ liệu PostgreSQL`);
   }
   return rows.map((r: any) => r.tablename);
 }
@@ -28,16 +36,20 @@ export async function getPublicTables(prismaClient = prisma): Promise<string[]> 
  */
 export async function getTableRecordCounts(
   prismaClient = prisma,
-  tables: string[]
+  tables: string[],
+  schema = getDatabaseSchema()
 ): Promise<Map<string, number>> {
+  const safeSchema = assertSafeSqlIdentifier(schema, 'schema name');
   const counts = new Map<string, number>();
   for (const table of tables) {
     const safeTable = assertSafeSqlIdentifier(table, 'table name');
     try {
-      const res: any = await prismaClient.$queryRawUnsafe(`SELECT COUNT(*)::bigint AS count FROM "public"."${safeTable}";`);
+      const res: any = await prismaClient.$queryRawUnsafe(
+        `SELECT COUNT(*)::bigint AS count FROM "${safeSchema}"."${safeTable}";`
+      );
       counts.set(table, Number(res[0]?.count || 0));
     } catch (err: any) {
-      console.warn(`[BackupService] Lỗi khi đếm số bản ghi bảng "${table}":`, err.message);
+      console.warn(`[BackupService] Lỗi khi đếm số bản ghi bảng "${safeSchema}"."${table}":`, err.message);
       counts.set(table, 0);
     }
   }
@@ -86,19 +98,23 @@ function sortTablesTopologically(tables: string[], fkRows: any[]): string[] {
 
 async function syncSingleSequence(
   prismaClient: typeof prisma,
-  row: { table_name: string; column_name: string; seq_name?: string }
+  row: { table_name: string; column_name: string; seq_name?: string },
+  safeSchema: string
 ): Promise<boolean> {
   if (!row.seq_name) return false;
   const safeTable = assertSafeSqlIdentifier(row.table_name, 'table name');
   const safeColumn = assertSafeSqlIdentifier(row.column_name, 'column name');
   try {
-    await prismaClient.$executeRawUnsafe(`
+    await prismaClient.$executeRawUnsafe(
+      `
       SELECT setval(
-        $1, 
-        COALESCE((SELECT MAX("${safeColumn}") FROM "public"."${safeTable}"), 1), 
-        (SELECT MAX("${safeColumn}") IS NOT NULL FROM "public"."${safeTable}")
+        $1,
+        COALESCE((SELECT MAX("${safeColumn}") FROM "${safeSchema}"."${safeTable}"), 1),
+        (SELECT MAX("${safeColumn}") IS NOT NULL FROM "${safeSchema}"."${safeTable}")
       );
-    `, row.seq_name);
+    `,
+      row.seq_name
+    );
     return true;
   } catch (caughtError) {
     console.warn(`[postgresMetadata] Non-fatal error:`, caughtError);
@@ -112,10 +128,13 @@ async function syncSingleSequence(
  */
 export async function getTableDependencyOrder(
   prismaClient = prisma,
-  tables: string[]
+  tables: string[],
+  schema = getDatabaseSchema()
 ): Promise<string[]> {
+  const safeSchema = assertSafeSqlIdentifier(schema, 'schema name');
   try {
-    const fkRows: any = await prismaClient.$queryRawUnsafe(`
+    const fkRows: any = await prismaClient.$queryRawUnsafe(
+      `
       SELECT
         tc.table_name AS child_table,
         ccu.table_name AS parent_table
@@ -123,10 +142,12 @@ export async function getTableDependencyOrder(
       JOIN information_schema.constraint_column_usage AS ccu
         ON ccu.constraint_name = tc.constraint_name
         AND ccu.table_schema = tc.table_schema
-      WHERE tc.constraint_type = 'FOREIGN KEY' 
-        AND tc.table_schema = 'public'
+      WHERE tc.constraint_type = 'FOREIGN KEY'
+        AND tc.table_schema = $1
         AND tc.table_name != ccu.table_name;
-    `);
+    `,
+      safeSchema
+    );
     return sortTablesTopologically(tables, Array.isArray(fkRows) ? fkRows : []);
   } catch {
     return tables;
@@ -137,22 +158,29 @@ export async function getTableDependencyOrder(
  * 4. Tự động đồng bộ TẤT CẢ auto-increment sequences trên PostgreSQL
  *    (Dò tìm tự động từ pg_get_serial_sequence, không cần hardcode)
  */
-export async function syncPostgresSequences(prismaClient = prisma): Promise<number> {
+export async function syncPostgresSequences(
+  prismaClient = prisma,
+  schema = getDatabaseSchema()
+): Promise<number> {
+  const safeSchema = assertSafeSqlIdentifier(schema, 'schema name');
   try {
-    const seqCols: any = await prismaClient.$queryRawUnsafe(`
-      SELECT 
-        c.table_name, 
-        c.column_name, 
-        pg_get_serial_sequence('"' || c.table_name || '"', c.column_name) AS seq_name
+    const seqCols: any = await prismaClient.$queryRawUnsafe(
+      `
+      SELECT
+        c.table_name,
+        c.column_name,
+        pg_get_serial_sequence('"' || c.table_schema || '"."' || c.table_name || '"', c.column_name) AS seq_name
       FROM information_schema.columns c
-      WHERE c.table_schema = 'public'
-        AND pg_get_serial_sequence('"' || c.table_name || '"', c.column_name) IS NOT NULL;
-    `);
+      WHERE c.table_schema = $1
+        AND pg_get_serial_sequence('"' || c.table_schema || '"."' || c.table_name || '"', c.column_name) IS NOT NULL;
+    `,
+      safeSchema
+    );
 
     if (!Array.isArray(seqCols)) return 0;
     let count = 0;
     for (const row of seqCols) {
-      if (await syncSingleSequence(prismaClient, row)) count++;
+      if (await syncSingleSequence(prismaClient, row, safeSchema)) count++;
     }
     return count;
   } catch {
@@ -163,9 +191,10 @@ export async function syncPostgresSequences(prismaClient = prisma): Promise<numb
 /**
  * 5. Lấy thống kê cơ sở dữ liệu động toàn diện
  */
-export async function getDatabaseStats(): Promise<DatabaseStats> {
-  const tables = await getPublicTables(prisma);
-  const tableCounts = await getTableRecordCounts(prisma, tables);
+export async function getDatabaseStats(schema = getDatabaseSchema()): Promise<DatabaseStats> {
+  const safeSchema = assertSafeSqlIdentifier(schema, 'schema name');
+  const tables = await getPublicTables(prisma, safeSchema);
+  const tableCounts = await getTableRecordCounts(prisma, tables, safeSchema);
 
   let dbFileSize = 0;
   let dbLastModified: string | null = null;
@@ -201,6 +230,7 @@ export async function getDatabaseStats(): Promise<DatabaseStats> {
   }));
 
   return {
+    schema: safeSchema,
     tables: tableStats as any,
     tableBreakdown,
     totalRecords,

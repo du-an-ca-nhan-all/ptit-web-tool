@@ -17,6 +17,7 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
 ENV DATABASE_URL="postgresql://postgres:postgres@localhost:5432/ptit_web_tool?schema=public"
+ENV DATABASE_DIRECT_URL="postgresql://postgres:postgres@localhost:5432/ptit_web_tool?schema=public"
 RUN npm run build
 
 # Stage 4: Runner (Production)

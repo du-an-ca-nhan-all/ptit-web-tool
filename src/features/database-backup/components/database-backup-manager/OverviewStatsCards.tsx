@@ -56,7 +56,7 @@ export function OverviewStatsCards({
           {stats?.tableBreakdown?.length || Object.keys(stats?.tables || {}).length}
         </div>
         <div className="text-[11px] text-slate-400 mt-1">
-          Toàn bộ bảng trong public schema
+          Toàn bộ bảng trong schema &ldquo;{stats?.schema || 'public'}&rdquo;
         </div>
       </div>
 

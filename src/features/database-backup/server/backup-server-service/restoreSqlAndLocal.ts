@@ -2,11 +2,34 @@ import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import { prisma } from '@/src/lib/prisma';
+import { getDatabaseSchema } from '@/src/lib/databaseConfig';
+import { assertSafeSqlIdentifier } from '@/src/lib/sqlSafety';
 import type { DatabaseStats } from './types';
 import { generateTimestampString } from './utils';
 import { getDatabaseStats, syncPostgresSequences } from './postgresMetadata';
 import { createLocalBackup, getSafeBackupFilePath } from './localBackupStorage';
 import { restoreFromJsonDump } from './restoreJson';
+
+function rewriteDumpSchemaIfNeeded(sqlContent: string, targetSchema: string): string {
+  const headerSchemaMatch = sqlContent.match(/^--\s*Schema:\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*$/m);
+  const sourceSchema = headerSchemaMatch?.[1] || (/"public"\."/i.test(sqlContent) ? 'public' : null);
+  if (!sourceSchema || sourceSchema === targetSchema) return sqlContent;
+
+  const escapedSource = sourceSchema.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return sqlContent
+    .replace(
+      new RegExp(`^(TRUNCATE\\s+TABLE\\s+[^\\n;]+)`, 'gim'),
+      (line) => line.replace(new RegExp(`"${escapedSource}"\\."`, 'g'), `"${targetSchema}"."`)
+    )
+    .replace(
+      new RegExp(`(INSERT\\s+INTO\\s+|DELETE\\s+FROM\\s+|FROM\\s+)"${escapedSource}"\\."`, 'gi'),
+      `$1"${targetSchema}"."`
+    )
+    .replace(
+      new RegExp(`(SELECT\\s+setval\\(\\s*')(?:"?${escapedSource}"?\\.)`, 'gi'),
+      `$1"${targetSchema}".`
+    );
+}
 
 /**
  * Phục hồi cơ sở dữ liệu từ file SQL Dump PostgreSQL (.sql)
@@ -19,15 +42,23 @@ export async function restoreFromSqlDump(
   preRestoreBackupFile: string;
   stats: DatabaseStats;
 }> {
+  const safeSchema = assertSafeSqlIdentifier(getDatabaseSchema(), 'schema name');
+
   // 1. Tạo bản sao lưu an toàn trước khi phục hồi
   const preRestoreFiles = await createLocalBackup('sql');
   const preRestoreName = preRestoreFiles[0]?.name || 'pre-restore-backup.sql';
 
+  const normalizedSql = rewriteDumpSchemaIfNeeded(sqlContent, safeSchema);
+
+  await prisma.$executeRawUnsafe(`SET search_path TO "${safeSchema}";`).catch((err) => {
+    console.warn(`[restoreSqlAndLocal] Could not set search_path to "${safeSchema}":`, err);
+  });
+
   try {
-    await prisma.$executeRawUnsafe(sqlContent);
+    await prisma.$executeRawUnsafe(normalizedSql);
   } catch (err: any) {
     // Nếu khối lớn lỗi, tách theo dấu chấm phẩy và thực thi từng lệnh
-    const statements = sqlContent
+    const statements = normalizedSql
       .split(';')
       .map((s) => s.trim())
       .filter((s) => s.length > 0 && !s.startsWith('--'));
@@ -41,12 +72,12 @@ export async function restoreFromSqlDump(
     }
   }
 
-  await syncPostgresSequences().catch((err) => console.warn("[restoreSqlAndLocal] Non-fatal async error:", err));
-  const stats = await getDatabaseStats();
+  await syncPostgresSequences(prisma, safeSchema).catch((err) => console.warn("[restoreSqlAndLocal] Non-fatal async error:", err));
+  const stats = await getDatabaseStats(safeSchema);
 
   return {
     success: true,
-    message: `Phục hồi cơ sở dữ liệu từ file SQL Dump PostgreSQL thành công! Tổng cộng ${stats.totalRecords.toLocaleString('vi-VN')} bản ghi trên ${stats.tableBreakdown.length} bảng.`,
+    message: `Phục hồi cơ sở dữ liệu vào schema "${safeSchema}" từ file SQL Dump PostgreSQL thành công! Tổng cộng ${stats.totalRecords.toLocaleString('vi-VN')} bản ghi trên ${stats.tableBreakdown.length} bảng.`,
     preRestoreBackupFile: preRestoreName,
     stats,
   };

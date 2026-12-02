@@ -1,23 +1,28 @@
+import 'dotenv/config';
 import { prisma } from '../src/lib/prisma';
+import { getDatabaseSchema } from '../src/lib/databaseConfig';
+import { assertSafeSqlIdentifier } from '../src/lib/sqlSafety';
 
 /**
  * Script đảo ngược định dạng cột ngayThi từ M/D/YYYY (hoặc MM/DD/YYYY) sang D/M/YYYY
  * Ví dụ: 7/18/2026 -> 18/7/2026
- * 
+ *
  * Chạy lệnh: npx tsx scripts/fix-exam-dates.ts
  */
 async function main() {
+  const safeSchema = assertSafeSqlIdentifier(getDatabaseSchema(), 'schema name');
   console.log('====================================================');
   console.log('       PTIT WEB TOOL - FIX NGAY THI FORMAT          ');
   console.log('====================================================');
   console.log(`[Bắt đầu]: ${new Date().toLocaleString('vi-VN')}`);
+  console.log(`[Schema]: ${safeSchema}`);
 
   // 1. Kiểm tra các định dạng ngayThi hiện tại trong ExamRecord
   console.log('\n[1/3] Đang quét các giá trị ngayThi hiện tại...');
   const distinctDates: any[] = await prisma.$queryRawUnsafe(`
-    SELECT "ngayThi", COUNT(*)::int as count 
-    FROM "ExamRecord" 
-    GROUP BY "ngayThi" 
+    SELECT "ngayThi", COUNT(*)::int as count
+    FROM "${safeSchema}"."ExamRecord"
+    GROUP BY "ngayThi"
     ORDER BY "ngayThi" ASC;
   `);
 
@@ -27,7 +32,7 @@ async function main() {
   // 2. Chuyển đổi dữ liệu trong ExamRecord
   console.log('\n[2/3] Đang cập nhật lại cột ngayThi trong bảng ExamRecord...');
   const updateExamRes: number = await prisma.$executeRawUnsafe(`
-    UPDATE "ExamRecord"
+    UPDATE "${safeSchema}"."ExamRecord"
     SET "ngayThi" = split_part("ngayThi", '/', 2) || '/' || split_part("ngayThi", '/', 1) || '/' || split_part("ngayThi", '/', 3)
     WHERE "ngayThi" ~ '^[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$';
   `);
@@ -36,18 +41,18 @@ async function main() {
   // 3. Đồng bộ lại bảng RoomEnvelopeConfirmation (nếu có)
   console.log('\n[3/3] Đang đồng bộ bảng RoomEnvelopeConfirmation...');
   const updateEnvDateRes: number = await prisma.$executeRawUnsafe(`
-    UPDATE "RoomEnvelopeConfirmation"
+    UPDATE "${safeSchema}"."RoomEnvelopeConfirmation"
     SET "date" = split_part("date", '/', 2) || '/' || split_part("date", '/', 1) || '/' || split_part("date", '/', 3)
     WHERE "date" ~ '^[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$';
   `);
 
   const updateEnvSessionRes: number = await prisma.$executeRawUnsafe(`
-    UPDATE "RoomEnvelopeConfirmation"
-    SET "sessionId" = split_part("sessionId", '|', 1) || '|' || 
-                      split_part(split_part("sessionId", '|', 2), '/', 2) || '/' || 
-                      split_part(split_part("sessionId", '|', 2), '/', 1) || '/' || 
-                      split_part(split_part("sessionId", '|', 2), '/', 3) || '|' || 
-                      split_part("sessionId", '|', 3) || '|' || 
+    UPDATE "${safeSchema}"."RoomEnvelopeConfirmation"
+    SET "sessionId" = split_part("sessionId", '|', 1) || '|' ||
+                      split_part(split_part("sessionId", '|', 2), '/', 2) || '/' ||
+                      split_part(split_part("sessionId", '|', 2), '/', 1) || '/' ||
+                      split_part(split_part("sessionId", '|', 2), '/', 3) || '|' ||
+                      split_part("sessionId", '|', 3) || '|' ||
                       split_part("sessionId", '|', 4)
     WHERE "sessionId" LIKE '%|%/%/%|%';
   `);
@@ -57,9 +62,9 @@ async function main() {
   // 4. Kiểm tra lại kết quả sau khi chuyển đổi
   console.log('\n--- KẾT QUẢ SAU KHI SỬA ---');
   const newDistinctDates: any[] = await prisma.$queryRawUnsafe(`
-    SELECT "ngayThi", COUNT(*)::int as count 
-    FROM "ExamRecord" 
-    GROUP BY "ngayThi" 
+    SELECT "ngayThi", COUNT(*)::int as count
+    FROM "${safeSchema}"."ExamRecord"
+    GROUP BY "ngayThi"
     ORDER BY count DESC;
   `);
   console.table(newDistinctDates);

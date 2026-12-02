@@ -1,11 +1,14 @@
 import { PrismaClient } from '@prisma/client';
+import { resolvePrismaDatasourceUrl } from './databaseConfig';
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
 function createPrismaClient(): PrismaClient {
+  const datasourceUrl = resolvePrismaDatasourceUrl();
   return new PrismaClient({
+    ...(datasourceUrl ? { datasources: { db: { url: datasourceUrl } } } : {}),
     log: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
   });
 }
