@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, useCallback } from 'react';
+import { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { ExamRecord, LoginUser } from '../../types/class.types';
 import { ActiveTab, GenderFilter, ToastMessage } from './types';
 import { calculateClassStats, exportClassMembersCsv, filterStudents } from './utils';
@@ -10,6 +10,7 @@ interface UseClassMembersDataParams {
   currentUser?: LoginUser | null;
   loginUsers: LoginUser[];
   hasExamSchedule: boolean;
+  activeBatchCode?: string;
 }
 
 export function useClassMembersData({
@@ -19,6 +20,7 @@ export function useClassMembersData({
   currentUser,
   loginUsers,
   hasExamSchedule,
+  activeBatchCode,
 }: UseClassMembersDataParams) {
   const [search, setSearch] = useState('');
   const [genderFilter, setGenderFilter] = useState<GenderFilter>('ALL');
@@ -29,6 +31,7 @@ export function useClassMembersData({
   const [activeStudents, setActiveStudents] = useState<any[]>([]);
   const [excludedStudents, setExcludedStudents] = useState<any[]>([]);
   const [isLoadingList, setIsLoadingList] = useState(false);
+  const fetchRequestIdRef = useRef(0);
 
   const showToast = useCallback((text: string, type: 'success' | 'error' = 'success') => {
     setToastMessage({ text, type });
@@ -59,23 +62,32 @@ export function useClassMembersData({
     return Array.from(set).filter(Boolean).sort();
   }, [allSystemClasses, loginUsers, records, currentUser?.lop, selectedClass]);
 
-  // Load students from database API when selectedClass changes
+  // Load students from database API when selectedClass or activeBatchCode changes
   const fetchClassMembers = useCallback(async () => {
     if (!selectedClass) return;
+    const requestId = ++fetchRequestIdRef.current;
     setIsLoadingList(true);
     try {
-      const res = await fetch(`/api/class-members?classCode=${encodeURIComponent(selectedClass)}`);
+      const params = new URLSearchParams({ classCode: selectedClass });
+      if (activeBatchCode) {
+        params.set('batchCode', activeBatchCode);
+      }
+      const res = await fetch(`/api/class-members?${params.toString()}`);
       if (res.ok) {
         const data = await res.json();
-        setActiveStudents(data.students || []);
-        setExcludedStudents(data.excludedStudents || []);
+        if (requestId === fetchRequestIdRef.current) {
+          setActiveStudents(data.students || []);
+          setExcludedStudents(data.excludedStudents || []);
+        }
       }
     } catch (err) {
       console.error('Failed to fetch class members:', err);
     } finally {
-      setIsLoadingList(false);
+      if (requestId === fetchRequestIdRef.current) {
+        setIsLoadingList(false);
+      }
     }
-  }, [selectedClass]);
+  }, [selectedClass, activeBatchCode]);
 
   useEffect(() => {
     fetchClassMembers();

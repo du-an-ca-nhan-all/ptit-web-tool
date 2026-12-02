@@ -8,6 +8,7 @@ export interface ClassMembersProps {
   loginUsers?: LoginUser[];
   onSelectStudentSchedule?: (studentId: string) => void;
   hasExamSchedule?: boolean;
+  activeBatchCode?: string;
   onImpersonate?: (username: string) => void;
   onTogglePostpone?: (record: ExamRecord, newStatus: boolean) => Promise<void> | void;
   onReloadMonitors?: () => void;

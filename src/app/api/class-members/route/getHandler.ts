@@ -6,10 +6,34 @@ export async function handleGetClassMembers(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const classCode = searchParams.get('classCode');
+    const requestedBatchCode = searchParams.get('batchCode')?.trim() || '';
 
     if (!classCode) {
       return NextResponse.json({ error: 'Mã lớp (classCode) là bắt buộc' }, { status: 400 });
     }
+
+    // Resolve target active exam batch so exam counts/lists only reflect the current open batch
+    let targetBatchCode = '';
+    if (requestedBatchCode && requestedBatchCode !== 'ALL') {
+      const matchedBatch = await prisma.examBatch.findFirst({
+        where: { code: requestedBatchCode, isActive: true },
+        select: { code: true },
+      });
+      targetBatchCode = matchedBatch?.code || '';
+    }
+
+    if (!targetBatchCode) {
+      const activeBatch = await prisma.examBatch.findFirst({
+        where: { isActive: true },
+        orderBy: { createdAt: 'desc' },
+        select: { code: true },
+      });
+      targetBatchCode = activeBatch?.code || '';
+    }
+
+    const examRecordsWhere = targetBatchCode
+      ? { batchCode: targetBatchCode }
+      : { id: -1 };
 
     // 1. Query active students for this class
     const studentsRaw = await prisma.student.findMany({
@@ -20,6 +44,7 @@ export async function handleGetClassMembers(req: NextRequest) {
       include: {
         user: { select: { role: true } },
         examRecords: {
+          where: examRecordsWhere,
           orderBy: [{ ngayThi: 'asc' }, { gioThi: 'asc' }],
         },
       },
@@ -33,7 +58,10 @@ export async function handleGetClassMembers(req: NextRequest) {
         trangThai: { not: 'DANG_HOC' },
       },
       include: {
-        examRecords: { select: { id: true } },
+        examRecords: {
+          where: examRecordsWhere,
+          select: { id: true },
+        },
       },
       orderBy: [{ ten: 'asc' }, { hoLot: 'asc' }],
     });

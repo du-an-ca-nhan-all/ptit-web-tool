@@ -19,6 +19,7 @@ export default function ClassMembers({
   loginUsers = [],
   onSelectStudentSchedule,
   hasExamSchedule = false,
+  activeBatchCode,
   onImpersonate,
   onTogglePostpone,
   onReloadMonitors,
@@ -30,6 +31,7 @@ export default function ClassMembers({
     currentUser,
     loginUsers,
     hasExamSchedule,
+    activeBatchCode,
   });
 
   const monitor = useMonitorAssignment({

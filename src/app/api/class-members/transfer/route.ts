@@ -31,6 +31,15 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'classCode is required' }, { status: 400 });
     }
 
+    const activeBatch = await prisma.examBatch.findFirst({
+      where: { isActive: true },
+      orderBy: { createdAt: 'desc' },
+      select: { code: true },
+    });
+    const examRecordsWhere = activeBatch?.code
+      ? { batchCode: activeBatch.code }
+      : { id: -1 };
+
     const students = await prisma.student.findMany({
       where: {
         maLop: classCode,
@@ -38,6 +47,7 @@ export async function GET(req: NextRequest) {
       },
       include: {
         examRecords: {
+          where: examRecordsWhere,
           select: { id: true },
         },
       },

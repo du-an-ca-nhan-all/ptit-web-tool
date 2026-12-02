@@ -101,6 +101,7 @@ export function renderClassAndMonitorTabs(
         currentUser={effectiveUser}
         loginUsers={loginUsers}
         hasExamSchedule={hasExamSchedule}
+        activeBatchCode={activeBatch?.code}
         onImpersonate={canImpersonate ? handleImpersonate : undefined}
         onTogglePostpone={handleToggleExamPostpone}
         onReloadMonitors={fetchMonitorsData}

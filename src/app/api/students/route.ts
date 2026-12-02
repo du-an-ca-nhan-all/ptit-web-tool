@@ -58,12 +58,34 @@ export async function GET(req: NextRequest) {
       ];
     }
 
+    const requestedBatchCode = searchParams.get('batchCode')?.trim() || '';
+    let targetBatchCode = '';
+    if (requestedBatchCode && requestedBatchCode !== 'ALL') {
+      const matchedBatch = await prisma.examBatch.findFirst({
+        where: { code: requestedBatchCode, isActive: true },
+        select: { code: true },
+      });
+      targetBatchCode = matchedBatch?.code || '';
+    }
+    if (!targetBatchCode) {
+      const activeBatch = await prisma.examBatch.findFirst({
+        where: { isActive: true },
+        orderBy: { createdAt: 'desc' },
+        select: { code: true },
+      });
+      targetBatchCode = activeBatch?.code || '';
+    }
+    const examRecordsWhere = targetBatchCode
+      ? { batchCode: targetBatchCode }
+      : { id: -1 };
+
     const [total, studentsRaw, classesGroup] = await Promise.all([
       prisma.student.count({ where }),
       prisma.student.findMany({
         where,
         include: {
           examRecords: {
+            where: examRecordsWhere,
             select: { id: true },
           },
           user: {

@@ -11,6 +11,15 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ students: [] });
     }
 
+    const activeBatch = await prisma.examBatch.findFirst({
+      where: { isActive: true },
+      orderBy: { createdAt: 'desc' },
+      select: { code: true },
+    });
+    const examRecordsWhere = activeBatch?.code
+      ? { batchCode: activeBatch.code }
+      : { id: -1 };
+
     const studentsRaw = await prisma.student.findMany({
       where: {
         OR: [
@@ -23,6 +32,7 @@ export async function GET(req: NextRequest) {
       },
       include: {
         examRecords: {
+          where: examRecordsWhere,
           select: { id: true },
         },
       },
