@@ -31,6 +31,8 @@ export default function AllMonitorsEnvelopes({
     setPage,
     pageSize,
     setPageSize,
+    hideWaterFund,
+    handleToggleHideWaterFund,
     isPricingModalOpen,
     setIsPricingModalOpen,
     envelopeAssignments,
@@ -109,6 +111,8 @@ export default function AllMonitorsEnvelopes({
         counts={counts}
         isFilterActive={isFilterActive}
         handleResetFilters={handleResetFilters}
+        hideWaterFund={hideWaterFund}
+        onToggleHideWaterFund={handleToggleHideWaterFund}
       />
 
       {/* Summary Cards */}
@@ -153,6 +157,7 @@ export default function AllMonitorsEnvelopes({
               onQuickEditSession={setQuickEditSession}
               onOpenAssignModal={handleOpenAssignModal}
               onCancelClaim={handleCancelClaim}
+              hideWaterFund={hideWaterFund}
             />
 
             <DesktopEnvelopeTable
@@ -167,6 +172,7 @@ export default function AllMonitorsEnvelopes({
               onQuickEditSession={setQuickEditSession}
               onOpenAssignModal={handleOpenAssignModal}
               onCancelClaim={handleCancelClaim}
+              hideWaterFund={hideWaterFund}
             />
 
             <EnvelopePagination

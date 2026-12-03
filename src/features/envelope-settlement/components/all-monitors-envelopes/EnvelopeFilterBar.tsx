@@ -27,6 +27,8 @@ interface EnvelopeFilterBarProps {
   counts: EnvelopeCounts;
   isFilterActive: boolean;
   handleResetFilters: () => void;
+  hideWaterFund: boolean;
+  onToggleHideWaterFund: (hide: boolean) => void;
 }
 
 export default function EnvelopeFilterBar({
@@ -44,6 +46,8 @@ export default function EnvelopeFilterBar({
   counts,
   isFilterActive,
   handleResetFilters,
+  hideWaterFund,
+  onToggleHideWaterFund,
 }: EnvelopeFilterBarProps) {
   return (
     <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col gap-3 shrink-0">
@@ -235,6 +239,23 @@ export default function EnvelopeFilterBar({
             </button>
           </>
         )}
+
+        <label
+          className={`sm:ml-auto inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border text-xs font-bold transition-colors cursor-pointer select-none ${
+            hideWaterFund
+              ? 'bg-amber-50 text-amber-800 border-amber-300'
+              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+          }`}
+          title="Ẩn hoặc hiện cột Kinh phí nước"
+        >
+          <input
+            type="checkbox"
+            checked={hideWaterFund}
+            onChange={(e) => onToggleHideWaterFund(e.target.checked)}
+            className="w-3.5 h-3.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer accent-amber-600"
+          />
+          <span>Ẩn cột Kinh phí nước</span>
+        </label>
       </div>
     </div>
   );

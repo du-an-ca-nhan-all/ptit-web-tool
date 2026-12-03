@@ -17,6 +17,7 @@ interface DesktopEnvelopeTableProps {
   onQuickEditSession: (session: EnhancedExamSession) => void;
   onOpenAssignModal: (session: EnhancedExamSession, initialClass?: string) => void;
   onCancelClaim: (sessionId: string) => void;
+  hideWaterFund?: boolean;
 }
 
 export default function DesktopEnvelopeTable({
@@ -31,22 +32,25 @@ export default function DesktopEnvelopeTable({
   onQuickEditSession,
   onOpenAssignModal,
   onCancelClaim,
+  hideWaterFund = false,
 }: DesktopEnvelopeTableProps) {
   return (
     <div className="hidden md:block overflow-x-auto">
-      <table className="w-full text-left border-collapse min-w-[960px]">
+      <table className={`w-full text-left border-collapse ${hideWaterFund ? 'min-w-[820px]' : 'min-w-[960px]'}`}>
         <thead className="bg-slate-50 border-b border-slate-200 shadow-2xs">
           <tr>
             <th className="px-4 py-3.5 text-xs font-bold text-slate-500 uppercase tracking-wider w-12 text-center align-top">STT</th>
             <th className="px-4 py-3.5 text-xs font-bold text-slate-500 uppercase tracking-wider w-36 align-top">Thời gian</th>
             <th className="px-4 py-3.5 text-xs font-bold text-slate-500 uppercase tracking-wider w-60 align-top">Phòng & Môn</th>
             <th className="px-4 py-3.5 text-xs font-bold text-slate-500 uppercase tracking-wider min-w-[240px] align-top">Cơ cấu sinh viên</th>
-            <th className="px-4 py-3.5 text-xs font-bold text-slate-500 uppercase tracking-wider w-36 whitespace-nowrap align-top">
-              <div className="flex items-center gap-1">
-                <span>Kinh phí nước</span>
-                <span className="text-[10px] text-slate-400 font-normal lowercase">(sửa)</span>
-              </div>
-            </th>
+            {!hideWaterFund && (
+              <th className="px-4 py-3.5 text-xs font-bold text-slate-500 uppercase tracking-wider w-36 whitespace-nowrap align-top">
+                <div className="flex items-center gap-1">
+                  <span>Kinh phí nước</span>
+                  <span className="text-[10px] text-slate-400 font-normal lowercase">(sửa)</span>
+                </div>
+              </th>
+            )}
             <th className="px-4 py-3.5 text-xs font-bold text-slate-500 uppercase tracking-wider w-[360px] min-w-[320px] align-top">Trách nhiệm phụ trách</th>
           </tr>
         </thead>
@@ -146,29 +150,31 @@ export default function DesktopEnvelopeTable({
                 </td>
 
                 {/* Room Price */}
-                <td className="px-4 py-4 align-top">
-                  <div className="flex flex-col items-start gap-1">
-                    <button
-                      type="button"
-                      onClick={() => onQuickEditSession(session)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold border transition-all cursor-pointer shadow-2xs group ${
-                        isCustomPrice
-                          ? 'bg-amber-100/90 text-amber-950 border-amber-300 hover:bg-amber-200'
-                          : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
-                      }`}
-                      title="Bấm để chỉnh sửa mức giá tiền cho phòng này"
-                    >
-                      <span>{formatCurrency(roomPrice)}</span>
-                      <Edit3 className="w-3 h-3 text-amber-600 group-hover:scale-110 transition-transform" />
-                    </button>
-                    {isCustomPrice && (
-                      <div className="flex items-center gap-1 text-[10px] text-amber-700 font-medium">
-                        <Tag className="w-3 h-3 text-amber-600 shrink-0" />
-                        <span>Tùy chỉnh (Chuẩn: {formatCurrency(defaultRoomPrice)})</span>
-                      </div>
-                    )}
-                  </div>
-                </td>
+                {!hideWaterFund && (
+                  <td className="px-4 py-4 align-top">
+                    <div className="flex flex-col items-start gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onQuickEditSession(session)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold border transition-all cursor-pointer shadow-2xs group ${
+                          isCustomPrice
+                            ? 'bg-amber-100/90 text-amber-950 border-amber-300 hover:bg-amber-200'
+                            : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                        }`}
+                        title="Bấm để chỉnh sửa mức giá tiền cho phòng này"
+                      >
+                        <span>{formatCurrency(roomPrice)}</span>
+                        <Edit3 className="w-3 h-3 text-amber-600 group-hover:scale-110 transition-transform" />
+                      </button>
+                      {isCustomPrice && (
+                        <div className="flex items-center gap-1 text-[10px] text-amber-700 font-medium">
+                          <Tag className="w-3 h-3 text-amber-600 shrink-0" />
+                          <span>Tùy chỉnh (Chuẩn: {formatCurrency(defaultRoomPrice)})</span>
+                        </div>
+                      )}
+                    </div>
+                  </td>
+                )}
 
                 {/* RESPONSIBILITY (Desktop Table) */}
                 <DesktopResponsibilityCell

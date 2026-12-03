@@ -17,6 +17,7 @@ interface MobileEnvelopeListProps {
   onQuickEditSession: (session: EnhancedExamSession) => void;
   onOpenAssignModal: (session: EnhancedExamSession, initialClass?: string) => void;
   onCancelClaim: (sessionId: string) => void;
+  hideWaterFund?: boolean;
 }
 
 export default function MobileEnvelopeList({
@@ -31,6 +32,7 @@ export default function MobileEnvelopeList({
   onQuickEditSession,
   onOpenAssignModal,
   onCancelClaim,
+  hideWaterFund = false,
 }: MobileEnvelopeListProps) {
   return (
     <div className="block md:hidden p-3 space-y-3.5">
@@ -119,18 +121,20 @@ export default function MobileEnvelopeList({
 
             {/* Pricing */}
             <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-              <div>
-                <span className="text-[10px] font-bold text-slate-400 block uppercase">Kinh phí nước</span>
-                <button
-                  type="button"
-                  onClick={() => onQuickEditSession(session)}
-                  className="inline-flex items-center gap-1.5 font-extrabold px-2.5 py-1 rounded-lg text-xs border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 transition-all cursor-pointer"
-                >
-                  <span>{formatCurrency(roomPrice)}</span>
-                  <Edit3 className="w-3 h-3 text-amber-600" />
-                </button>
-              </div>
-              <div>
+              {!hideWaterFund && (
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 block uppercase">Kinh phí nước</span>
+                  <button
+                    type="button"
+                    onClick={() => onQuickEditSession(session)}
+                    className="inline-flex items-center gap-1.5 font-extrabold px-2.5 py-1 rounded-lg text-xs border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 transition-all cursor-pointer"
+                  >
+                    <span>{formatCurrency(roomPrice)}</span>
+                    <Edit3 className="w-3 h-3 text-amber-600" />
+                  </button>
+                </div>
+              )}
+              <div className={hideWaterFund ? 'ml-auto' : ''}>
                 {session.isClaimedManual ? (
                   <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-1 rounded-lg">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />

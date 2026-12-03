@@ -12,6 +12,8 @@ interface UseAllMonitorsEnvelopesParams {
   isAdmin?: boolean;
 }
 
+const HIDE_WATER_FUND_STORAGE_KEY = 'envelope_all_hide_water_fund';
+
 export function useAllMonitorsEnvelopes({
   sessions,
   loginUsers,
@@ -23,6 +25,27 @@ export function useAllMonitorsEnvelopes({
   const [filterClass, setFilterClass] = useState<string>('ALL');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [hideWaterFund, setHideWaterFund] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(HIDE_WATER_FUND_STORAGE_KEY);
+      if (saved === 'true') {
+        setHideWaterFund(true);
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+  }, []);
+
+  const handleToggleHideWaterFund = (checked: boolean) => {
+    setHideWaterFund(checked);
+    try {
+      localStorage.setItem(HIDE_WATER_FUND_STORAGE_KEY, String(checked));
+    } catch {
+      // Ignore storage write errors
+    }
+  };
 
   const actions = useEnvelopeActions();
   const { envelopeAssignments, pricingVersion } = actions;
@@ -172,6 +195,8 @@ export function useAllMonitorsEnvelopes({
     setPage,
     pageSize,
     setPageSize,
+    hideWaterFund,
+    handleToggleHideWaterFund,
     userClass,
     effectiveIsAdmin,
     monitorClasses,
