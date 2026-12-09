@@ -160,12 +160,13 @@ export function getEffectiveResponsibleClass(
 ): { responsibleClass: string; isClaimedManual: boolean; assignmentInfo?: EnvelopeAssignment } {
   const assignments = assignmentsMap || getStoredEnvelopeAssignments();
   const roomKey = session.id;
+  const matchedAssignment = assignments?.[roomKey] || assignments?.[roomKey.trim()];
 
-  if (assignments && assignments[roomKey] && assignments[roomKey].assignedClass) {
+  if (matchedAssignment && matchedAssignment.assignedClass) {
     return {
-      responsibleClass: assignments[roomKey].assignedClass,
+      responsibleClass: matchedAssignment.assignedClass,
       isClaimedManual: true,
-      assignmentInfo: assignments[roomKey],
+      assignmentInfo: matchedAssignment,
     };
   }
 

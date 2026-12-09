@@ -18,6 +18,7 @@ export default function Sidebar({
   hasExamSchedule,
   canAccessMonitorTools,
   isAdmin,
+  waterSupportCount = 0,
 }: SidebarProps) {
   const { isInstalled, openInstallModal } = usePWAContext();
 
@@ -42,6 +43,7 @@ export default function Sidebar({
             onTabChange={onTabChange}
             currentUser={currentUser}
             hasExamSchedule={hasExamSchedule}
+            waterSupportCount={waterSupportCount}
           />
 
           {canAccessMonitorTools && (

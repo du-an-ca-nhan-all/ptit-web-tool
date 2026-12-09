@@ -69,8 +69,10 @@ export function useEnvelopeActions() {
           setEnvelopeAssignments(res.assignments);
         }
         setPricingVersion((v) => v + 1);
-      } catch (e) {
+        return { success: res.success, message: res.message };
+      } catch (e: any) {
         console.error('Error confirming envelope assignment:', e);
+        return { success: false, message: e?.message || 'Lỗi khi lưu phân công hỗ trợ nước' };
       } finally {
         setLoadingClaimId(null);
       }

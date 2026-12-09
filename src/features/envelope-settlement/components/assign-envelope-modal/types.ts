@@ -9,6 +9,11 @@ export interface ClassStudentOption {
   inRoom: boolean;
 }
 
+export interface AssignEnvelopeConfirmResult {
+  success: boolean;
+  message?: string;
+}
+
 export interface AssignEnvelopeModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -17,6 +22,10 @@ export interface AssignEnvelopeModalProps {
   records?: ExamRecord[];
   loginUsers?: LoginUser[];
   currentAssignment?: EnvelopeAssignment;
-  onConfirm: (sessionId: string, targetClass: string, options: SaveEnvelopeOptions) => Promise<void>;
+  onConfirm: (
+    sessionId: string,
+    targetClass: string,
+    options: SaveEnvelopeOptions
+  ) => Promise<AssignEnvelopeConfirmResult | void>;
   isLoading?: boolean;
 }

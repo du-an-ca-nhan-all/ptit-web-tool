@@ -45,6 +45,10 @@ export function getHeaderTitle(activeTab: NavigationTab): string {
       return 'Phân Công Nước Uống & Hỗ Trợ';
     case 'settlement':
       return 'Bù Trừ Qũy Nước & Chi Phí';
+    case 'reminders':
+      return 'Lịch Nhắc Hẹn';
+    case 'water_support':
+      return 'Hỗ Trợ Nước Uống';
     case 'profile':
       return 'Hồ Sơ Cá Nhân';
     case 'all_students':

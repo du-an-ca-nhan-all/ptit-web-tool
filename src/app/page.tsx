@@ -52,6 +52,7 @@ export default function Home() {
         hasExamSchedule={state.hasExamSchedule}
         canAccessMonitorTools={state.canAccessMonitorTools}
         isAdmin={state.isAdmin}
+        waterSupportCount={state.waterSupportCount}
       />
 
       <main className="flex-1 flex flex-col h-full overflow-hidden relative">

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { ExamRecord, isUserMonitor } from '../../../../types';
 import { isActiveClassMember } from '../../../../utils/dataModel';
 import { SaveEnvelopeOptions } from '../../../../config/envelopeAssignmentConfig';
@@ -38,6 +38,8 @@ export function useAssignEnvelopeForm({
   const [note, setNote] = useState<string>('');
   const [isCustomPrice, setIsCustomPrice] = useState<boolean>(false);
   const [priceInput, setPriceInput] = useState<string>('600000');
+  const [submitError, setSubmitError] = useState<string>('');
+  const initializedKeyRef = useRef<string | null>(null);
 
   const defaultPrice = useMemo(() => {
     if (!session) return 600000;
@@ -55,12 +57,20 @@ export function useAssignEnvelopeForm({
     return session.classCounts || [];
   }, [session]);
 
-  // Set initial state when modal opens
+  // Set initial state ONLY when modal opens or switches to a different session/class
   useEffect(() => {
-    if (!isOpen || !session) return;
+    if (!isOpen || !session) {
+      initializedKeyRef.current = null;
+      return;
+    }
+
+    const modalKey = `${session.id}__${initialClass || ''}`;
+    if (initializedKeyRef.current === modalKey) return;
+    initializedKeyRef.current = modalKey;
 
     const defaultClass = initialClass || currentAssignment?.assignedClass || roomClasses[0]?.className || '';
     setSelectedClass(defaultClass);
+    setSubmitError('');
 
     if (currentAssignment?.assistantStudentId) {
       setAssigneeType('ASSISTANT');
@@ -156,9 +166,28 @@ export function useAssignEnvelopeForm({
     setIsCustomPrice(false);
   };
 
+  const handleAssistantStudentIdChange = (rawValue: string) => {
+    setAssistantStudentId(rawValue);
+    setSubmitError('');
+    const normalized = rawValue.trim().toUpperCase();
+    if (!normalized) return;
+    const matched = classStudents.find((s) => s.maSV.trim().toUpperCase() === normalized);
+    if (matched) {
+      setAssistantStudentName(matched.name);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!session || !selectedClass) return;
+
+    setSubmitError('');
+
+    const cleanAssistantId = assistantStudentId.trim().toUpperCase();
+    if (assigneeType === 'ASSISTANT' && !cleanAssistantId) {
+      setSubmitError('Vui lòng chọn hoặc nhập mã sinh viên hỗ trợ.');
+      return;
+    }
 
     const options: SaveEnvelopeOptions = {
       room: session.room,
@@ -169,8 +198,8 @@ export function useAssignEnvelopeForm({
       note: note.trim() || undefined,
     };
 
-    if (assigneeType === 'ASSISTANT' && assistantStudentId) {
-      options.assistantStudentId = assistantStudentId.trim();
+    if (assigneeType === 'ASSISTANT' && cleanAssistantId) {
+      options.assistantStudentId = cleanAssistantId;
       options.assistantStudentName = assistantStudentName.trim() || undefined;
     } else {
       options.assistantStudentId = undefined;
@@ -184,7 +213,11 @@ export function useAssignEnvelopeForm({
       options.customPrice = null;
     }
 
-    await onConfirm(session.id, selectedClass, options);
+    const result = await onConfirm(session.id, selectedClass, options);
+    if (result && result.success === false) {
+      setSubmitError(result.message || 'Không thể lưu phân công hỗ trợ nước. Vui lòng thử lại.');
+      return;
+    }
     onClose();
   };
 
@@ -196,13 +229,14 @@ export function useAssignEnvelopeForm({
     assigneeType,
     setAssigneeType,
     assistantStudentId,
-    setAssistantStudentId,
+    setAssistantStudentId: handleAssistantStudentIdChange,
     assistantStudentName,
     setAssistantStudentName,
     studentSearch,
     setStudentSearch,
     note,
     setNote,
+    submitError,
     isCustomPrice,
     defaultPrice,
     roomClasses,

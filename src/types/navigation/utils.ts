@@ -65,6 +65,9 @@ export const getNavigationPath = (
     case 'reminders':
       basePath = '/reminders';
       break;
+    case 'water_support':
+      basePath = '/water-support';
+      break;
     case 'course_registration':
       basePath = '/course-registration';
       break;

@@ -61,10 +61,21 @@ export default function MobileResponsibilitySection({
                 </div>
               </div>
 
-              {session.assignmentInfo?.assistantStudentName ? (
+              {session.assignmentInfo?.assistantStudentId || session.assignmentInfo?.assistantStudentName ? (
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-800 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-lg">
                   <Users className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                  <span>SV hỗ trợ: <strong>{session.assignmentInfo.assistantStudentName}</strong> ({session.assignmentInfo.assistantStudentId})</span>
+                  <span>
+                    SV hỗ trợ:{' '}
+                    <strong>
+                      {session.assignmentInfo.assistantStudentName ||
+                        session.assignmentInfo.assistantStudentId}
+                    </strong>
+                    {session.assignmentInfo.assistantStudentId &&
+                      session.assignmentInfo.assistantStudentName !==
+                        session.assignmentInfo.assistantStudentId && (
+                        <> ({session.assignmentInfo.assistantStudentId})</>
+                      )}
+                  </span>
                 </div>
               ) : (
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800 bg-white border border-emerald-200 px-2.5 py-1 rounded-lg">

@@ -54,12 +54,20 @@ export default function DesktopResponsibilityCell({
                 </div>
 
                 <div className="flex flex-col w-full gap-1 pt-1.5 border-t border-emerald-200">
-                  {session.assignmentInfo?.assistantStudentName ? (
+                  {session.assignmentInfo?.assistantStudentId || session.assignmentInfo?.assistantStudentName ? (
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-800 bg-indigo-50 border border-indigo-200 px-2 py-1 rounded-lg">
                       <Users className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                       <span>
-                        SV hỗ trợ: <strong>{session.assignmentInfo.assistantStudentName}</strong> (
-                        {session.assignmentInfo.assistantStudentId})
+                        SV hỗ trợ:{' '}
+                        <strong>
+                          {session.assignmentInfo.assistantStudentName ||
+                            session.assignmentInfo.assistantStudentId}
+                        </strong>
+                        {session.assignmentInfo.assistantStudentId &&
+                          session.assignmentInfo.assistantStudentName !==
+                            session.assignmentInfo.assistantStudentId && (
+                            <> ({session.assignmentInfo.assistantStudentId})</>
+                          )}
                       </span>
                     </div>
                   ) : (

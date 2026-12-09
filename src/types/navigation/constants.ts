@@ -28,6 +28,7 @@ export const VALID_NAVIGATION_TABS: NavigationTab[] = [
   'room_analysis',
   'global_jobs',
   'reminders',
+  'water_support',
 ];
 
 export const PROFILE_SUBTAB_MAP: Record<string, ProfileSubTab> = {
@@ -114,6 +115,10 @@ export const PATH_TO_TAB_MAP: Record<string, NavigationTab> = {
   reminders: 'reminders',
   nhachen: 'reminders',
   'nhac-hen': 'reminders',
+  'water-support': 'water_support',
+  water_support: 'water_support',
+  'ho-tro-nuoc': 'water_support',
+  hotronuoc: 'water_support',
 };
 
 export const MONITOR_SUBPATH_MAP: Record<string, NavigationTab> = {

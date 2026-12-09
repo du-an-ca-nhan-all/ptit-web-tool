@@ -11,6 +11,7 @@ export interface SidebarProps {
   hasExamSchedule: boolean;
   canAccessMonitorTools: boolean;
   isAdmin: boolean;
+  waterSupportCount?: number;
 }
 
 export interface SidebarNavButtonProps {

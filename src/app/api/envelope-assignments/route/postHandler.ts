@@ -73,19 +73,28 @@ export async function handlePostEnvelopeAssignment(req: NextRequest) {
     }
 
     // Resolve assistant student name if assistantStudentId provided
+    const finalAssistantId = assistantStudentId ? String(assistantStudentId).trim().toUpperCase() : null;
     let finalAssistantName = assistantStudentName ? String(assistantStudentName).trim() : null;
-    const finalAssistantId = assistantStudentId ? String(assistantStudentId).trim() : null;
 
-    if (finalAssistantId && !finalAssistantName) {
+    if (finalAssistantId && (!finalAssistantName || finalAssistantName.toUpperCase() === finalAssistantId)) {
       try {
         const asstStudent = await prisma.student.findUnique({
           where: { maSV: finalAssistantId },
-          select: { hoTen: true },
+          select: { hoTen: true, hoLot: true, ten: true },
         });
-        finalAssistantName = asstStudent?.hoTen || finalAssistantName;
+        const resolvedName =
+          asstStudent?.hoTen?.trim() ||
+          `${asstStudent?.hoLot || ''} ${asstStudent?.ten || ''}`.trim();
+        if (resolvedName) {
+          finalAssistantName = resolvedName;
+        }
       } catch (caughtError) {
         console.warn(`[postHandler] Non-fatal error:`, caughtError);
       }
+    }
+
+    if (finalAssistantId && !finalAssistantName) {
+      finalAssistantName = finalAssistantId;
     }
 
     // Process customPrice

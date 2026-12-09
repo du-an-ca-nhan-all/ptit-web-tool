@@ -9,6 +9,7 @@ import { useExamBatches } from '../features/exam-schedule/hooks/useExamBatches';
 import { useClassMonitor } from '../features/classes-monitor/hooks/useClassMonitor';
 import { useExternalPortalData } from '../features/external-portal/hooks/useExternalPortalData';
 import { useAnnouncements } from '../features/announcements/hooks/useAnnouncements';
+import { useMyWaterSupportCount } from '../features/envelope-settlement/hooks/useMyWaterSupportCount';
 import { useHomeNavigation } from './use-home-state/useHomeNavigation';
 import { useHomeExamRecords } from './use-home-state/useHomeExamRecords';
 import { useHomeAuthActions } from './use-home-state/useHomeAuthActions';
@@ -22,6 +23,7 @@ export function useHomeState() {
   const monitor = useClassMonitor(initialState.monitorClass);
   const externalPortal = useExternalPortalData();
   const { announcements } = useAnnouncements();
+  const waterSupportCount = useMyWaterSupportCount(auth.currentUser, monitor.loginUsers);
 
   const { currentUser, setCurrentUser } = auth;
   const { setExamBatches, activeBatch, setActiveBatch } = batches;
@@ -189,5 +191,8 @@ export function useHomeState() {
 
     // Announcements
     announcements,
+
+    // Personal Water Support
+    waterSupportCount,
   };
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Coffee, Hand } from 'lucide-react';
+import { AlertCircle, X, Coffee, Hand } from 'lucide-react';
 import { AssignEnvelopeModalProps } from './assign-envelope-modal/types';
 import { useAssignEnvelopeForm } from './assign-envelope-modal/useAssignEnvelopeForm';
 import { ClassSelectorSection } from './assign-envelope-modal/ClassSelectorSection';
@@ -30,6 +30,7 @@ export default function AssignEnvelopeModal({
     setStudentSearch,
     note,
     setNote,
+    submitError,
     isCustomPrice,
     defaultPrice,
     roomClasses,
@@ -135,6 +136,13 @@ export default function AssignEnvelopeModal({
               className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl outline-none focus:border-blue-500 font-medium text-slate-700"
             />
           </div>
+
+          {submitError && (
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs font-semibold text-rose-700 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <span>{submitError}</span>
+            </div>
+          )}
         </form>
 
         {/* Modal Footer */}
@@ -150,7 +158,7 @@ export default function AssignEnvelopeModal({
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={isLoading || !selectedClass || (assigneeType === 'ASSISTANT' && !assistantStudentId)}
+            disabled={isLoading || !selectedClass || (assigneeType === 'ASSISTANT' && !assistantStudentId.trim())}
             className="flex items-center gap-1.5 px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 active:scale-95 rounded-xl transition-all shadow-md shadow-blue-500/20 disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
           >
             <Hand className="w-3.5 h-3.5" />

@@ -5,6 +5,7 @@ import {
   Bell,
   BookOpen,
   CalendarDays,
+  Coffee,
   Crown,
   GraduationCap,
   LayoutDashboard,
@@ -20,6 +21,7 @@ interface StudentNavSectionProps {
   onTabChange: (tab: NavigationTab) => void;
   currentUser: LoginUser | null;
   hasExamSchedule: boolean;
+  waterSupportCount?: number;
 }
 
 const BLUE_ACTIVE = 'bg-blue-600/20 text-blue-400 border border-blue-500/30 font-bold';
@@ -29,6 +31,7 @@ export function StudentNavSection({
   onTabChange,
   currentUser,
   hasExamSchedule,
+  waterSupportCount = 0,
 }: StudentNavSectionProps) {
   return (
     <div className="flex flex-col gap-1">
@@ -67,6 +70,23 @@ export function StudentNavSection({
           onClick={() => onTabChange('personal_schedule')}
         >
           <User className="w-4 h-4 text-sky-400" /> Lịch Thi Cá Nhân
+        </SidebarNavButton>
+      )}
+
+      {/* Hỗ Trợ Nước (Hiển thị khi user — SV hoặc Lớp trưởng — được phân công hỗ trợ nước) */}
+      {currentUser && (waterSupportCount > 0 || activeTab === 'water_support') && (
+        <SidebarNavButton
+          isActive={activeTab === 'water_support'}
+          activeClassName="bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold shadow-xs shadow-cyan-500/10"
+          onClick={() => onTabChange('water_support')}
+        >
+          <Coffee className="w-4 h-4 text-cyan-400 shrink-0" />
+          <span className="flex-1 text-left">Hỗ Trợ Nước</span>
+          {waterSupportCount > 0 && (
+            <span className="px-1.5 py-0.5 text-[10px] font-black rounded-full bg-cyan-500/25 text-cyan-200 border border-cyan-400/30 leading-none">
+              {waterSupportCount}
+            </span>
+          )}
         </SidebarNavButton>
       )}
 

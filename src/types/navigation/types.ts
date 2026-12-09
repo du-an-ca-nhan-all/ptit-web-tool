@@ -27,7 +27,8 @@ export type NavigationTab =
   | 'exam_review'
   | 'room_analysis'
   | 'global_jobs'
-  | 'reminders';
+  | 'reminders'
+  | 'water_support';
 
 export type ProfileSubTab =
   | 'OVERVIEW'

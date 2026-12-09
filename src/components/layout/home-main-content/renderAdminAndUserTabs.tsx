@@ -16,6 +16,7 @@ import { AdminAnnouncementsManager } from '../../../features/announcements';
 import { ActivityLogsManager } from '../../../features/activity-logs';
 import { DatabaseBackupManager } from '../../../features/database-backup';
 import { RemindersManager } from '../../../features/reminders';
+import { MyWaterSupportView } from '../../../features/envelope-settlement';
 import type { NavigationTab, ProfileSubTab } from '../../../types/navigation';
 import type { HomeMainContentProps } from './types';
 
@@ -109,6 +110,10 @@ export function renderAdminAndUserTabs(
         onNavigateToCalendar={() => handleTabChange('profile', 'SCHEDULE')}
       />
     );
+  }
+
+  if (activeTab === 'water_support' && currentUser) {
+    return <MyWaterSupportView currentUser={currentUser} />;
   }
 
   if (activeTab === 'external_accounts_admin' && isAdmin) {

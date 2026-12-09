@@ -186,9 +186,18 @@ export function SettlementDetailModal({
                               <span className="text-emerald-700 text-xs font-bold flex items-center gap-1">
                                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Lớp có Lớp Trưởng
                               </span>
-                              {isResponsible && selectedDetail.session?.assignmentInfo?.assistantStudentName ? (
+                              {isResponsible &&
+                              (selectedDetail.session?.assignmentInfo?.assistantStudentId ||
+                                selectedDetail.session?.assignmentInfo?.assistantStudentName) ? (
                                 <span className="text-indigo-700 text-[11px] font-semibold">
-                                  SV hỗ trợ đi PB: <strong>{selectedDetail.session.assignmentInfo.assistantStudentName}</strong> ({selectedDetail.session.assignmentInfo.assistantStudentId})
+                                  SV hỗ trợ đi PB:{' '}
+                                  <strong>
+                                    {selectedDetail.session.assignmentInfo.assistantStudentName ||
+                                      selectedDetail.session.assignmentInfo.assistantStudentId}
+                                  </strong>
+                                  {selectedDetail.session.assignmentInfo.assistantStudentId && (
+                                    <> ({selectedDetail.session.assignmentInfo.assistantStudentId})</>
+                                  )}
                                 </span>
                               ) : (
                                 <span className="text-slate-500 text-[11px] font-medium">
@@ -199,9 +208,18 @@ export function SettlementDetailModal({
                           ) : (
                             <div className="flex flex-col">
                               <span className="text-slate-500 text-xs">
-                                {isResponsible && selectedDetail.session?.assignmentInfo?.assistantStudentName ? (
+                                {isResponsible &&
+                                (selectedDetail.session?.assignmentInfo?.assistantStudentId ||
+                                  selectedDetail.session?.assignmentInfo?.assistantStudentName) ? (
                                   <span className="text-indigo-700 text-[11px] font-semibold">
-                                    SV hỗ trợ đi PB: <strong>{selectedDetail.session.assignmentInfo.assistantStudentName}</strong> ({selectedDetail.session.assignmentInfo.assistantStudentId})
+                                    SV hỗ trợ đi PB:{' '}
+                                    <strong>
+                                      {selectedDetail.session.assignmentInfo.assistantStudentName ||
+                                        selectedDetail.session.assignmentInfo.assistantStudentId}
+                                    </strong>
+                                    {selectedDetail.session.assignmentInfo.assistantStudentId && (
+                                      <> ({selectedDetail.session.assignmentInfo.assistantStudentId})</>
+                                    )}
                                   </span>
                                 ) : (
                                   'Chưa có LT đăng ký'

@@ -194,7 +194,12 @@ export default function AllMonitorsEnvelopes({
         initialClass={assigningInitialClass}
         records={records}
         loginUsers={loginUsers}
-        currentAssignment={assigningSession ? envelopeAssignments[assigningSession.id] : undefined}
+        currentAssignment={
+          assigningSession
+            ? envelopeAssignments[assigningSession.id] ||
+              envelopeAssignments[assigningSession.id.trim()]
+            : undefined
+        }
         onConfirm={handleConfirmAssign}
         isLoading={loadingClaimId === assigningSession?.id}
       />
