@@ -23,7 +23,10 @@ export function useHomeState() {
   const monitor = useClassMonitor(initialState.monitorClass);
   const externalPortal = useExternalPortalData();
   const { announcements } = useAnnouncements();
-  const waterSupportCount = useMyWaterSupportCount(auth.currentUser, monitor.loginUsers);
+  const waterSupportCount = useMyWaterSupportCount(
+    auth.currentUser,
+    batches.activeBatch?.code
+  );
 
   const { currentUser, setCurrentUser } = auth;
   const { setExamBatches, activeBatch, setActiveBatch } = batches;

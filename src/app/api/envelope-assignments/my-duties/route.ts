@@ -15,9 +15,18 @@ export async function GET(req: NextRequest) {
     }
 
     const normUsername = authUser.username.trim().toUpperCase();
+    const { searchParams } = new URL(req.url);
+    const requestedBatchCode = (searchParams.get('batchCode') || '').trim();
+    const countOnly = searchParams.get('countOnly') === 'true';
+
+    // Xác định đợt thi mục tiêu: ưu tiên batchCode đang chọn từ client, fallback đợt thi đang active
+    let targetBatchCode =
+      requestedBatchCode && requestedBatchCode.toUpperCase() !== 'ALL'
+        ? requestedBatchCode
+        : '';
 
     // Lấy thông tin User + Student từ DB để đảm bảo có role & lớp chính xác nhất
-    const [dbUser, dbStudent, allConfirmations] = await Promise.all([
+    const [dbUser, dbStudent, allConfirmations, fallbackActiveBatch] = await Promise.all([
       prisma.user.findUnique({
         where: { username: normUsername },
         select: { username: true, role: true },
@@ -36,7 +45,18 @@ export async function GET(req: NextRequest) {
       prisma.roomEnvelopeConfirmation.findMany({
         orderBy: { updatedAt: 'desc' },
       }),
+      targetBatchCode
+        ? Promise.resolve(null)
+        : prisma.examBatch.findFirst({
+            where: { isActive: true },
+            orderBy: { createdAt: 'desc' },
+            select: { code: true },
+          }),
     ]);
+
+    if (!targetBatchCode && fallbackActiveBatch?.code) {
+      targetBatchCode = fallbackActiveBatch.code;
+    }
 
     const userFullName =
       dbStudent?.hoTen ||
@@ -55,15 +75,140 @@ export async function GET(req: NextRequest) {
       fullName: userFullName,
     });
 
-    if (matchedDuties.length === 0) {
+    const studentProfile = {
+      maSV: normUsername,
+      hoTen: userFullName,
+      maLop: userClass,
+      soDienThoai: dbStudent?.soDienThoai || null,
+    };
+
+    if (!targetBatchCode || matchedDuties.length === 0) {
       return NextResponse.json({
         success: true,
-        student: {
-          maSV: normUsername,
-          hoTen: userFullName,
-          maLop: userClass,
-          soDienThoai: dbStudent?.soDienThoai || null,
-        },
+        batchCode: targetBatchCode || null,
+        count: 0,
+        ...(countOnly ? {} : { student: studentProfile, duties: [] }),
+      });
+    }
+
+    // Loại trước các phân công đã gắn rõ batchCode khác với đợt thi đang chọn
+    const normTargetBatch = targetBatchCode.trim().toUpperCase();
+    const candidateDuties = matchedDuties.filter((d) => {
+      const dutyBatch = (d.batchCode || '').trim().toUpperCase();
+      return !dutyBatch || dutyBatch === normTargetBatch;
+    });
+
+    if (candidateDuties.length === 0) {
+      return NextResponse.json({
+        success: true,
+        batchCode: targetBatchCode,
+        count: 0,
+        ...(countOnly ? {} : { student: studentProfile, duties: [] }),
+      });
+    }
+
+    // Chế độ chỉ đếm số phòng (dùng cho badge Sidebar): chỉ query ExamRecord nếu có bản ghi cũ chưa lưu batchCode
+    if (countOnly) {
+      const legacyDuties = candidateDuties.filter((d) => !(d.batchCode || '').trim());
+      const sessionKeysInBatch = new Set<string>();
+
+      if (legacyDuties.length > 0) {
+        const legacyRoomKeys = Array.from(
+          new Set(
+            legacyDuties
+              .map((d) => (d.room || d.sessionId?.split('|')[0] || '').trim())
+              .filter(Boolean)
+          )
+        );
+        if (legacyRoomKeys.length > 0) {
+          const batchSessions = await prisma.examRecord.findMany({
+            where: {
+              batchCode: targetBatchCode,
+              mapThi: { in: legacyRoomKeys },
+            },
+            distinct: ['mapThi', 'ngayThi', 'gioThi', 'tenMH'],
+            select: { mapThi: true, ngayThi: true, gioThi: true, tenMH: true },
+          });
+          for (const rec of batchSessions) {
+            sessionKeysInBatch.add(
+              `${rec.mapThi || ''}|${rec.ngayThi || ''}|${rec.gioThi || ''}|${rec.tenMH || ''}`
+            );
+          }
+        }
+      }
+
+      const count = candidateDuties.filter((d) => {
+        const dutyBatch = (d.batchCode || '').trim().toUpperCase();
+        if (dutyBatch === normTargetBatch) return true;
+        return sessionKeysInBatch.has(d.sessionId || d.roomKey);
+      }).length;
+
+      return NextResponse.json({
+        success: true,
+        batchCode: targetBatchCode,
+        count,
+      });
+    }
+
+    // Lấy dữ liệu ExamRecord chỉ thuộc đợt thi đang chọn cho các phòng thi ứng viên
+    const roomKeys = Array.from(
+      new Set(
+        candidateDuties
+          .map((d) => (d.room || d.sessionId?.split('|')[0] || '').trim())
+          .filter(Boolean)
+      )
+    );
+
+    const examRecords = roomKeys.length
+      ? await prisma.examRecord.findMany({
+          where: {
+            batchCode: targetBatchCode,
+            mapThi: { in: roomKeys },
+          },
+          include: {
+            student: {
+              select: {
+                maSV: true,
+                hoTen: true,
+                hoLot: true,
+                ten: true,
+                maLop: true,
+                soDienThoai: true,
+                trangThai: true,
+              },
+            },
+          },
+        })
+      : [];
+
+    // Gom ExamRecord theo sessionId: `${mapThi}|${ngayThi}|${gioThi}|${tenMH}`
+    const sessionKeysInBatch = new Set<string>();
+    const recordsBySession = new Map<string, typeof examRecords>();
+    for (const rec of examRecords) {
+      const key = `${rec.mapThi || ''}|${rec.ngayThi || ''}|${rec.gioThi || ''}|${rec.tenMH || ''}`;
+      sessionKeysInBatch.add(key);
+
+      const status = rec.student?.trangThai;
+      if (status && status !== 'DANG_HOC') continue;
+
+      const list = recordsBySession.get(key) || [];
+      list.push(rec);
+      recordsBySession.set(key, list);
+    }
+
+    // Chỉ giữ lại các phân công thuộc đúng đợt thi đang chọn
+    const batchFilteredDuties = candidateDuties.filter((d) => {
+      const dutyBatch = (d.batchCode || '').trim().toUpperCase();
+      if (dutyBatch === normTargetBatch) return true;
+      return sessionKeysInBatch.has(d.sessionId || d.roomKey);
+    });
+
+    if (batchFilteredDuties.length === 0) {
+      return NextResponse.json({
+        success: true,
+        batchCode: targetBatchCode,
+        count: 0,
+        student: studentProfile,
         duties: [],
       });
     }
@@ -71,7 +216,7 @@ export async function GET(req: NextRequest) {
     // Lấy thông tin liên hệ của các lớp trưởng/người phân công
     const claimerUsernames = Array.from(
       new Set(
-        matchedDuties
+        batchFilteredDuties
           .map((d) => (d.claimedByUsername || '').trim().toUpperCase())
           .filter(Boolean)
       )
@@ -95,49 +240,7 @@ export async function GET(req: NextRequest) {
       ])
     );
 
-    // Lấy dữ liệu ExamRecord cho đúng các phòng thi mà user được yêu cầu hỗ trợ
-    const roomKeys = Array.from(
-      new Set(
-        matchedDuties
-          .map((d) => (d.room || d.sessionId?.split('|')[0] || '').trim())
-          .filter(Boolean)
-      )
-    );
-
-    const examRecords = roomKeys.length
-      ? await prisma.examRecord.findMany({
-          where: {
-            mapThi: { in: roomKeys },
-          },
-          include: {
-            student: {
-              select: {
-                maSV: true,
-                hoTen: true,
-                hoLot: true,
-                ten: true,
-                maLop: true,
-                soDienThoai: true,
-                trangThai: true,
-              },
-            },
-          },
-        })
-      : [];
-
-    // Gom ExamRecord theo sessionId: `${mapThi}|${ngayThi}|${gioThi}|${tenMH}`
-    const recordsBySession = new Map<string, typeof examRecords>();
-    for (const rec of examRecords) {
-      const status = rec.student?.trangThai;
-      if (status && status !== 'DANG_HOC') continue;
-
-      const key = `${rec.mapThi || ''}|${rec.ngayThi || ''}|${rec.gioThi || ''}|${rec.tenMH || ''}`;
-      const list = recordsBySession.get(key) || [];
-      list.push(rec);
-      recordsBySession.set(key, list);
-    }
-
-    const duties = matchedDuties.map((duty) => {
+    const duties = batchFilteredDuties.map((duty) => {
       const sessionKey = duty.sessionId || duty.roomKey;
       const parts = sessionKey.split('|');
       const room = duty.room || parts[0] || '';
@@ -252,12 +355,9 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      student: {
-        maSV: normUsername,
-        hoTen: userFullName,
-        maLop: userClass,
-        soDienThoai: dbStudent?.soDienThoai || null,
-      },
+      batchCode: targetBatchCode,
+      count: duties.length,
+      student: studentProfile,
       duties,
     });
   } catch (error: any) {

@@ -106,6 +106,35 @@ export async function handlePostEnvelopeAssignment(req: NextRequest) {
       }
     }
 
+    // Tự động suy luận batchCode từ ExamRecord nếu client không gửi kèm
+    const sessionParts = targetSessionId.split('|');
+    const resolvedRoom = room ? String(room).trim() : sessionParts[0]?.trim() || '';
+    const resolvedDate = date ? String(date).trim() : sessionParts[1]?.trim() || '';
+    const resolvedTime = time ? String(time).trim() : sessionParts[2]?.trim() || '';
+    const resolvedSubject = subject ? String(subject).trim() : sessionParts[3]?.trim() || '';
+
+    let resolvedBatchCode = batchCode ? String(batchCode).trim() : '';
+    if (!resolvedBatchCode && resolvedRoom && resolvedDate) {
+      try {
+        const matchedExam = await prisma.examRecord.findFirst({
+          where: {
+            mapThi: resolvedRoom,
+            ngayThi: resolvedDate,
+            ...(resolvedTime ? { gioThi: resolvedTime } : {}),
+            ...(resolvedSubject ? { tenMH: resolvedSubject } : {}),
+            batchCode: { not: null },
+          },
+          select: { batchCode: true },
+          orderBy: { id: 'desc' },
+        });
+        if (matchedExam?.batchCode) {
+          resolvedBatchCode = matchedExam.batchCode.trim();
+        }
+      } catch (caughtError) {
+        console.warn(`[postHandler] Non-fatal batchCode lookup error:`, caughtError);
+      }
+    }
+
     const savedRecord = await prisma.$transaction(async (tx) => {
       const existingRows = await tx.roomEnvelopeConfirmation.findMany({
         where: { sessionId: targetSessionId },
@@ -132,7 +161,7 @@ export async function handlePostEnvelopeAssignment(req: NextRequest) {
             assistantStudentName: finalAssistantName,
             customPrice: finalCustomPrice,
             note: note ? String(note).trim() : null,
-            batchCode: batchCode ? String(batchCode).trim() : undefined,
+            batchCode: resolvedBatchCode || undefined,
             room: room ? String(room).trim() : undefined,
             date: date ? String(date).trim() : undefined,
             time: time ? String(time).trim() : undefined,
@@ -145,7 +174,7 @@ export async function handlePostEnvelopeAssignment(req: NextRequest) {
       return tx.roomEnvelopeConfirmation.create({
         data: {
           sessionId: targetSessionId,
-          batchCode: batchCode ? String(batchCode).trim() : null,
+          batchCode: resolvedBatchCode || null,
           room: room ? String(room).trim() : null,
           date: date ? String(date).trim() : null,
           time: time ? String(time).trim() : null,
@@ -187,7 +216,7 @@ export async function handlePostEnvelopeAssignment(req: NextRequest) {
               tenMH: subject ? String(subject).trim() : null,
               ngayThi: date ? String(date).trim() : null,
               gioThi: time ? String(time).trim() : null,
-              batchCode: batchCode ? String(batchCode).trim() : null,
+              batchCode: resolvedBatchCode || null,
               customPrice: finalCustomPrice,
               note: note ? String(note).trim() : null,
               updatedBy: authUser.username,

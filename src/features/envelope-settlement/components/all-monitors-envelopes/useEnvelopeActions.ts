@@ -87,6 +87,7 @@ export function useEnvelopeActions() {
         const existingAssign = envelopeAssignments[sessionId];
         if (existingAssign) {
           const res = await saveEnvelopeAssignment(sessionId, existingAssign.assignedClass, {
+            batchCode: existingAssign.batchCode,
             assistantStudentId: existingAssign.assistantStudentId,
             assistantStudentName: existingAssign.assistantStudentName,
             customPrice: newPrice,

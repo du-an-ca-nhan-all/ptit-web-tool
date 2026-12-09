@@ -189,7 +189,13 @@ export function useAssignEnvelopeForm({
       return;
     }
 
+    const sessionBatchCode =
+      session.records?.find((r) => r.batchCode)?.batchCode ||
+      currentAssignment?.batchCode ||
+      undefined;
+
     const options: SaveEnvelopeOptions = {
+      batchCode: sessionBatchCode,
       room: session.room,
       date: session.date,
       time: session.time,

@@ -1,61 +1,74 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { LoginUser } from '../../../types';
-import {
-  ENVELOPE_ASSIGNMENTS_CHANGED_EVENT,
-  EnvelopeAssignmentsMap,
-  fetchEnvelopeAssignments,
-  getStoredEnvelopeAssignments,
-} from '../../../config/envelopeAssignmentConfig';
-import { getUserWaterSupportAssignments } from '../utils/waterSupportUtils';
+import { ENVELOPE_ASSIGNMENTS_CHANGED_EVENT } from '../../../config/envelopeAssignmentConfig';
 
 /**
- * Theo dõi số phòng hỗ trợ nước của user hiện tại (cập nhật real-time khi có thay đổi phân công)
+ * Theo dõi số phòng hỗ trợ nước của user hiện tại trong đợt thi đang chọn
+ * (cập nhật real-time khi đổi đợt thi hoặc có thay đổi phân công)
  * để hiển thị/ẩn tab "Hỗ Trợ Nước" trong mục Sinh Viên & Tra Cứu.
  */
 export function useMyWaterSupportCount(
   currentUser: LoginUser | null,
-  loginUsers: LoginUser[] = []
+  activeBatchCode?: string | null
 ): number {
-  const [assignments, setAssignments] = useState<EnvelopeAssignmentsMap>(
-    getStoredEnvelopeAssignments
+  const [count, setCount] = useState(0);
+
+  const fetchCount = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!currentUser?.username || !activeBatchCode) {
+        setCount(0);
+        return;
+      }
+
+      try {
+        const params = new URLSearchParams({
+          batchCode: activeBatchCode,
+          countOnly: 'true',
+        });
+        const res = await fetch(
+          `/api/envelope-assignments/my-duties?${params.toString()}`,
+          {
+            cache: 'no-store',
+            signal,
+          }
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!signal?.aborted && data?.success && typeof data.count === 'number') {
+          setCount(data.count);
+        }
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          console.warn('[useMyWaterSupportCount] Non-fatal error:', err);
+        }
+      }
+    },
+    [currentUser?.username, activeBatchCode]
   );
 
   useEffect(() => {
-    if (!currentUser?.username) return;
+    if (!currentUser?.username || !activeBatchCode) {
+      setCount(0);
+      return;
+    }
 
-    let isMounted = true;
-    fetchEnvelopeAssignments()
-      .then((res) => {
-        if (isMounted && res) {
-          setAssignments(res);
-        }
-      })
-      .catch((err) => console.warn('[useMyWaterSupportCount] Non-fatal error:', err));
+    let activeController = new AbortController();
+    fetchCount(activeController.signal);
 
-    const handleChanged = (event: Event) => {
-      const customEvent = event as CustomEvent<EnvelopeAssignmentsMap>;
-      if (customEvent.detail) {
-        setAssignments(customEvent.detail);
-      } else {
-        setAssignments(getStoredEnvelopeAssignments());
-      }
+    const handleChanged = () => {
+      activeController.abort();
+      activeController = new AbortController();
+      fetchCount(activeController.signal);
     };
 
     window.addEventListener(ENVELOPE_ASSIGNMENTS_CHANGED_EVENT, handleChanged);
     return () => {
-      isMounted = false;
+      activeController.abort();
       window.removeEventListener(ENVELOPE_ASSIGNMENTS_CHANGED_EVENT, handleChanged);
     };
-  }, [currentUser?.username]);
+  }, [currentUser?.username, activeBatchCode, fetchCount]);
 
-  return useMemo(() => {
-    if (!currentUser?.username) return 0;
-    return getUserWaterSupportAssignments(
-      Object.values(assignments),
-      currentUser,
-      loginUsers
-    ).length;
-  }, [assignments, currentUser, loginUsers]);
+  return count;
 }

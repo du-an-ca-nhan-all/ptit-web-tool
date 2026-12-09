@@ -36,6 +36,7 @@ export function renderAdminAndUserTabs(
     courseCompareData,
     isAdmin,
     hasExamSchedule,
+    activeBatch,
     setCurrentUser,
     profileSubTab,
     setProfileSubTab,
@@ -113,7 +114,12 @@ export function renderAdminAndUserTabs(
   }
 
   if (activeTab === 'water_support' && currentUser) {
-    return <MyWaterSupportView currentUser={currentUser} />;
+    return (
+      <MyWaterSupportView
+        currentUser={currentUser}
+        activeBatch={activeBatch}
+      />
+    );
   }
 
   if (activeTab === 'external_accounts_admin' && isAdmin) {

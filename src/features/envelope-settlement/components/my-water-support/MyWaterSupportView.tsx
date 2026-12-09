@@ -6,11 +6,12 @@ import {
   CalendarClock,
   CheckCircle2,
   Coffee,
+  Layers,
   RefreshCw,
   Search,
   User,
 } from 'lucide-react';
-import { LoginUser } from '../../../../types';
+import { ExamBatchItem, LoginUser } from '../../../../types';
 import { ENVELOPE_ASSIGNMENTS_CHANGED_EVENT } from '../../../../config/envelopeAssignmentConfig';
 import { getDutyTimingStatus } from '../../utils/waterSupportUtils';
 import {
@@ -22,9 +23,14 @@ import { WaterSupportDutyCard } from './WaterSupportDutyCard';
 
 interface MyWaterSupportViewProps {
   currentUser: LoginUser;
+  activeBatch?: ExamBatchItem | null;
 }
 
-export default function MyWaterSupportView({ currentUser }: MyWaterSupportViewProps) {
+export default function MyWaterSupportView({
+  currentUser,
+  activeBatch,
+}: MyWaterSupportViewProps) {
+  const activeBatchCode = activeBatch?.code || '';
   const [student, setStudent] = useState<WaterSupportProfile>({
     maSV: currentUser.username,
     hoTen: currentUser.fullName || currentUser.username,
@@ -37,34 +43,57 @@ export default function MyWaterSupportView({ currentUser }: MyWaterSupportViewPr
   const [filterMode, setFilterMode] = useState<DutyFilterMode>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const fetchMyDuties = useCallback(async () => {
-    setIsLoading(true);
-    setErrorMsg('');
-    try {
-      const res = await fetch('/api/envelope-assignments/my-duties', {
-        cache: 'no-store',
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        setErrorMsg(data.error || 'Không thể tải danh sách hỗ trợ nước');
+  const fetchMyDuties = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!activeBatchCode) {
+        setDuties([]);
+        setErrorMsg('');
+        setIsLoading(false);
         return;
       }
-      if (data.student) setStudent(data.student);
-      setDuties(data.duties || []);
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Lỗi mạng khi tải danh sách hỗ trợ nước');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [currentUser.username]);
+
+      setIsLoading(true);
+      setErrorMsg('');
+      try {
+        const params = new URLSearchParams({ batchCode: activeBatchCode });
+        const res = await fetch(
+          `/api/envelope-assignments/my-duties?${params.toString()}`,
+          {
+            cache: 'no-store',
+            signal,
+          }
+        );
+        const data = await res.json();
+        if (signal?.aborted) return;
+        if (!res.ok || !data.success) {
+          setErrorMsg(data.error || 'Không thể tải danh sách hỗ trợ nước');
+          return;
+        }
+        if (data.student) setStudent(data.student);
+        setDuties(data.duties || []);
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
+        setErrorMsg(err?.message || 'Lỗi mạng khi tải danh sách hỗ trợ nước');
+      } finally {
+        if (!signal?.aborted) {
+          setIsLoading(false);
+        }
+      }
+    },
+    [currentUser.username, activeBatchCode]
+  );
 
   useEffect(() => {
-    fetchMyDuties();
+    let activeController = new AbortController();
+    fetchMyDuties(activeController.signal);
     const handleChanged = () => {
-      fetchMyDuties();
+      activeController.abort();
+      activeController = new AbortController();
+      fetchMyDuties(activeController.signal);
     };
     window.addEventListener(ENVELOPE_ASSIGNMENTS_CHANGED_EVENT, handleChanged);
     return () => {
+      activeController.abort();
       window.removeEventListener(ENVELOPE_ASSIGNMENTS_CHANGED_EVENT, handleChanged);
     };
   }, [fetchMyDuties]);
@@ -125,14 +154,20 @@ export default function MyWaterSupportView({ currentUser }: MyWaterSupportViewPr
                   Lớp {student.maLop}
                 </span>
               )}
+              {activeBatch && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.2 bg-cyan-500/20 rounded-full text-[11px] font-bold text-cyan-100 border border-cyan-400/30">
+                  <Layers className="w-3 h-3 text-cyan-300" />
+                  {activeBatch.name}
+                </span>
+              )}
             </p>
           </div>
         </div>
 
         <button
           type="button"
-          onClick={fetchMyDuties}
-          disabled={isLoading}
+          onClick={() => fetchMyDuties()}
+          disabled={isLoading || !activeBatchCode}
           className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
@@ -236,8 +271,10 @@ export default function MyWaterSupportView({ currentUser }: MyWaterSupportViewPr
         <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
           <Coffee className="w-10 h-10 text-slate-300 mx-auto" />
           <p className="text-sm font-bold text-slate-700">
-            {duties.length === 0
-              ? 'Bạn hiện chưa có phân công hỗ trợ nước phòng thi nào'
+            {!activeBatchCode
+              ? 'Hiện chưa có đợt thi nào đang mở'
+              : duties.length === 0
+              ? `Bạn hiện chưa có phân công hỗ trợ nước phòng thi nào trong đợt thi "${activeBatch?.name || activeBatchCode}"`
               : 'Không tìm thấy phòng hỗ trợ phù hợp với bộ lọc'}
           </p>
           <p className="text-xs text-slate-400">
