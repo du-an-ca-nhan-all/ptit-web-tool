@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { BookOpen, RefreshCw, Sparkles, UploadCloud } from 'lucide-react';
+import { FlowActionInfoPopover } from './FlowActionInfoPopover';
 
 interface AllCompareKpiBannerProps {
   monitorCoursesCount: number;
@@ -91,34 +92,43 @@ export function AllCompareKpiBanner({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:flex sm:items-center gap-2 w-full sm:w-auto">
-          <button
-            onClick={onOpenSyncAllModal}
-            disabled={isExecuting || activeFollowersCount === 0}
-            className="px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-black rounded-xl sm:rounded-2xl transition-all shadow-md shadow-emerald-900/40 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-          >
-            <BookOpen className="w-4 h-4" />
-            <span>Đồng Bộ Khớp 100% Cả Lớp</span>
-          </button>
+        <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
+          <div className="flex items-center gap-1">
+            <button
+              onClick={onOpenSyncAllModal}
+              disabled={isExecuting || activeFollowersCount === 0}
+              className="flex-1 sm:flex-none px-4 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-black rounded-xl sm:rounded-2xl transition-all shadow-md shadow-emerald-900/40 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>Đồng Bộ Khớp 100% Cả Lớp</span>
+            </button>
+            <FlowActionInfoPopover noteKey="SYNC_ALL" surface="dark" />
+          </div>
 
-          <button
-            onClick={onOpenImportModal}
-            disabled={isLoading}
-            className="px-3.5 py-2.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-bold rounded-xl sm:rounded-2xl transition-all border border-amber-500/30 flex items-center justify-center gap-1.5 cursor-pointer"
-            title="Import danh sách sinh viên được Flow theo Lớp trưởng bằng file CSV hoặc nhập Text"
-          >
-            <UploadCloud className="w-4 h-4 text-amber-400" />
-            <span>Import Flow SV</span>
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={onOpenImportModal}
+              disabled={isLoading}
+              className="flex-1 sm:flex-none px-3.5 py-2.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-bold rounded-xl sm:rounded-2xl transition-all border border-amber-500/30 flex items-center justify-center gap-1.5 cursor-pointer"
+              title="Import danh sách sinh viên được Flow theo Lớp trưởng bằng file CSV hoặc nhập Text"
+            >
+              <UploadCloud className="w-4 h-4 text-amber-400" />
+              <span>Import Flow SV</span>
+            </button>
+            <FlowActionInfoPopover noteKey="IMPORT_FLOW" surface="dark" />
+          </div>
 
-          <button
-            onClick={onPullAllCourses}
-            disabled={isPullingCourses || isLoading}
-            className="px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white text-xs font-bold rounded-xl sm:rounded-2xl transition-all border border-white/20 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${isPullingCourses ? 'animate-spin' : ''}`} />
-            <span>{isPullingCourses ? 'Đang kéo...' : 'Pull QLDTTX'}</span>
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={onPullAllCourses}
+              disabled={isPullingCourses || isLoading}
+              className="flex-1 sm:flex-none px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white text-xs font-bold rounded-xl sm:rounded-2xl transition-all border border-white/20 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isPullingCourses ? 'animate-spin' : ''}`} />
+              <span>{isPullingCourses ? 'Đang kéo...' : 'Pull QLDTTX'}</span>
+            </button>
+            <FlowActionInfoPopover noteKey="PULL_QLDTTX" surface="dark" />
+          </div>
         </div>
       </div>
     </>

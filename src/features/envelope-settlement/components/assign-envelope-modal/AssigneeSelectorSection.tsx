@@ -122,11 +122,13 @@ export function AssigneeSelectorSection({
                       isSelected ? 'bg-indigo-50 text-indigo-900 font-bold' : 'hover:bg-slate-50 text-slate-700'
                     }`}
                   >
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold">{s.name}</span>
-                      <span className="text-[11px] text-slate-400 font-mono">({s.maSV})</span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-semibold truncate">{s.name}</span>
+                      {s.name !== s.maSV && (
+                        <span className="text-[11px] text-slate-400 font-mono shrink-0">({s.maSV})</span>
+                      )}
                       {s.inRoom && (
-                        <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-1 rounded">
+                        <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-1 rounded shrink-0">
                           Thi phòng này
                         </span>
                       )}

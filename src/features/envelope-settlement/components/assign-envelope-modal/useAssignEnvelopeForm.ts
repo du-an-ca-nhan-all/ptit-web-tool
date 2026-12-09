@@ -1,9 +1,19 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { isUserMonitor } from '../../../../types';
+import { ExamRecord, isUserMonitor } from '../../../../types';
 import { isActiveClassMember } from '../../../../utils/dataModel';
 import { SaveEnvelopeOptions } from '../../../../config/envelopeAssignmentConfig';
 import { getDefaultRoomPrice } from '../../../../config/pricingConfig';
 import { AssignEnvelopeModalProps, AssigneeType, ClassStudentOption } from './types';
+
+function getStudentFullName(record: ExamRecord): string {
+  const hoLot = String(record.HoLotSV || record.HoDem || '').trim();
+  const ten = String(record.TenSV || record.Ten || '').trim();
+  const combined = `${hoLot} ${ten}`.trim();
+  if (combined) return combined;
+
+  const fallbackFullName = String(record.HoTen || record.hoTen || '').trim();
+  return fallbackFullName || record.MaSV;
+}
 
 type UseAssignEnvelopeFormParams = Pick<
   AssignEnvelopeModalProps,
@@ -99,7 +109,7 @@ export function useAssignEnvelopeForm({
       session.records.forEach((r) => {
         if (!isActiveClassMember(r)) return;
         if (r.MaLop && r.MaLop.trim().toUpperCase() === cleanCls && r.MaSV) {
-          const name = r.HoDem ? `${r.HoDem} ${r.Ten || ''}`.trim() : (r.Ten || r.MaSV);
+          const name = getStudentFullName(r);
           studentMap.set(r.MaSV, { maSV: r.MaSV, name, inRoom: true });
         }
       });
@@ -109,7 +119,7 @@ export function useAssignEnvelopeForm({
     records.forEach((r) => {
       if (!isActiveClassMember(r)) return;
       if (r.MaLop && r.MaLop.trim().toUpperCase() === cleanCls && r.MaSV && !studentMap.has(r.MaSV)) {
-        const name = r.HoDem ? `${r.HoDem} ${r.Ten || ''}`.trim() : (r.Ten || r.MaSV);
+        const name = getStudentFullName(r);
         studentMap.set(r.MaSV, { maSV: r.MaSV, name, inRoom: false });
       }
     });

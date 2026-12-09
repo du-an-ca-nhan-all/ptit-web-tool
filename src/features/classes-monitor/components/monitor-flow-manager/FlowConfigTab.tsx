@@ -6,6 +6,7 @@ import { FollowerStudentItem } from '../../server/monitorFlowServerService';
 import { UpdateFollowerConfigFn } from './types';
 import { FlowConfigMobileList } from './FlowConfigMobileList';
 import { FlowConfigDesktopTable } from './FlowConfigDesktopTable';
+import { FlowActionInfoPopover } from './FlowActionInfoPopover';
 
 interface FlowConfigTabProps {
   activeFollowersCount: number;
@@ -57,43 +58,55 @@ export function FlowConfigTab({
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center gap-2 w-full lg:w-auto">
-            <button
-              onClick={onOpenSyncAllModal}
-              disabled={isExecuting || activeFollowersCount === 0}
-              className="px-3.5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-black rounded-xl sm:rounded-2xl transition-all shadow-md shadow-emerald-900/40 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <BookOpen className="w-4 h-4" />
-              <span>Đồng Bộ 2 Chiều Cả Lớp</span>
-            </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-center gap-2 w-full lg:w-auto">
+            <div className="flex items-center gap-1">
+              <button
+                onClick={onOpenSyncAllModal}
+                disabled={isExecuting || activeFollowersCount === 0}
+                className="flex-1 lg:flex-none px-3.5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-black rounded-xl sm:rounded-2xl transition-all shadow-md shadow-emerald-900/40 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <BookOpen className="w-4 h-4" />
+                <span>Đồng Bộ 2 Chiều Cả Lớp</span>
+              </button>
+              <FlowActionInfoPopover noteKey="SYNC_ALL" surface="dark" />
+            </div>
 
-            <button
-              onClick={onOpenQuickRegisterModal}
-              disabled={isExecuting || activeFollowersCount === 0}
-              className="px-3.5 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-black rounded-xl sm:rounded-2xl transition-all shadow-md shadow-orange-900/40 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <Zap className="w-4 h-4 fill-current" />
-              <span>Flow Đăng Ký...</span>
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={onOpenQuickRegisterModal}
+                disabled={isExecuting || activeFollowersCount === 0}
+                className="flex-1 lg:flex-none px-3.5 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-black rounded-xl sm:rounded-2xl transition-all shadow-md shadow-orange-900/40 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Zap className="w-4 h-4 fill-current" />
+                <span>Flow Đăng Ký...</span>
+              </button>
+              <FlowActionInfoPopover noteKey="QUICK_REGISTER" surface="dark" />
+            </div>
 
-            <button
-              onClick={onOpenQuickCancelModal}
-              disabled={isExecuting || activeFollowersCount === 0}
-              className="px-3.5 py-2.5 bg-rose-600/80 hover:bg-rose-600 text-white text-xs font-bold rounded-xl sm:rounded-2xl transition-all border border-rose-500/30 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <Trash2 className="w-4 h-4" />
-              <span>Flow Hủy Môn...</span>
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={onOpenQuickCancelModal}
+                disabled={isExecuting || activeFollowersCount === 0}
+                className="flex-1 lg:flex-none px-3.5 py-2.5 bg-rose-600/80 hover:bg-rose-600 text-white text-xs font-bold rounded-xl sm:rounded-2xl transition-all border border-rose-500/30 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>Flow Hủy Môn...</span>
+              </button>
+              <FlowActionInfoPopover noteKey="QUICK_CANCEL" surface="dark" />
+            </div>
 
-            <button
-              onClick={onOpenImportModal}
-              disabled={isLoading}
-              className="px-3.5 py-2.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-bold rounded-xl sm:rounded-2xl transition-all border border-amber-500/30 flex items-center justify-center gap-1.5 cursor-pointer"
-              title="Import danh sách sinh viên Flow từ file hoặc text"
-            >
-              <UploadCloud className="w-4 h-4 text-amber-400" />
-              <span>Import Flow SV...</span>
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={onOpenImportModal}
+                disabled={isLoading}
+                className="flex-1 lg:flex-none px-3.5 py-2.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-bold rounded-xl sm:rounded-2xl transition-all border border-amber-500/30 flex items-center justify-center gap-1.5 cursor-pointer"
+                title="Import danh sách sinh viên Flow từ file hoặc text"
+              >
+                <UploadCloud className="w-4 h-4 text-amber-400" />
+                <span>Import Flow SV...</span>
+              </button>
+              <FlowActionInfoPopover noteKey="IMPORT_FLOW" surface="dark" />
+            </div>
           </div>
         </div>
       </div>

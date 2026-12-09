@@ -5,6 +5,7 @@ import { BookOpen, Calendar, Clock, DollarSign, RefreshCw, Sparkles, Zap } from 
 import { CourseItem, MonitorProfileData } from '../../server/monitorFlowServerService';
 import { ExecuteFlowFn } from './types';
 import { MonitorCoursesMobileList } from './MonitorCoursesMobileList';
+import { FlowActionInfoPopover } from './FlowActionInfoPopover';
 import { sanitizeHtml } from '@/src/lib/htmlSanitizer';
 
 interface MonitorCoursesTabProps {
@@ -83,25 +84,31 @@ export function MonitorCoursesTab({
             <p className="text-xs text-slate-500 mt-0.5">Các môn này làm chuẩn để Flow đồng bộ cho cả lớp</p>
           </div>
 
-          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
-            <button
-              onClick={onPullAllCourses}
-              disabled={isPullingCourses || isLoading}
-              className="px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs rounded-xl sm:rounded-2xl border border-indigo-200 shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
-              title="Kéo danh sách môn học mới nhất từ Cổng QLDTTX"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 text-indigo-600 ${isPullingCourses ? 'animate-spin' : ''}`} />
-              <span>{isPullingCourses ? 'Đang kéo...' : 'Pull QLDTTX'}</span>
-            </button>
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
+            <div className="flex items-center gap-1">
+              <button
+                onClick={onPullAllCourses}
+                disabled={isPullingCourses || isLoading}
+                className="flex-1 sm:flex-none px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs rounded-xl sm:rounded-2xl border border-indigo-200 shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors"
+                title="Kéo danh sách môn học mới nhất từ Cổng QLDTTX"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-indigo-600 ${isPullingCourses ? 'animate-spin' : ''}`} />
+                <span>{isPullingCourses ? 'Đang kéo...' : 'Pull QLDTTX'}</span>
+              </button>
+              <FlowActionInfoPopover noteKey="PULL_QLDTTX" surface="light" />
+            </div>
 
-            <button
-              onClick={onOpenSyncAllModal}
-              disabled={isExecuting || monitorCourses.length === 0}
-              className="px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 text-white font-bold text-xs rounded-xl sm:rounded-2xl shadow-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>Đồng Bộ Cả Lớp</span>
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                onClick={onOpenSyncAllModal}
+                disabled={isExecuting || monitorCourses.length === 0}
+                className="flex-1 sm:flex-none px-3.5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 text-white font-bold text-xs rounded-xl sm:rounded-2xl shadow-sm flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                <span>Đồng Bộ Cả Lớp</span>
+              </button>
+              <FlowActionInfoPopover noteKey="SYNC_ALL" surface="light" />
+            </div>
           </div>
         </div>
 
