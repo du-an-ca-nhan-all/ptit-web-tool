@@ -1,0 +1,256 @@
+'use client';
+
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import {
+  AlertCircle,
+  CalendarClock,
+  CheckCircle2,
+  Coffee,
+  RefreshCw,
+  Search,
+  User,
+} from 'lucide-react';
+import { LoginUser } from '../../../../types';
+import { ENVELOPE_ASSIGNMENTS_CHANGED_EVENT } from '../../../../config/envelopeAssignmentConfig';
+import { getDutyTimingStatus } from '../../utils/waterSupportUtils';
+import {
+  DutyFilterMode,
+  WaterSupportDutyItem,
+  WaterSupportProfile,
+} from './types';
+import { WaterSupportDutyCard } from './WaterSupportDutyCard';
+
+interface MyWaterSupportViewProps {
+  currentUser: LoginUser;
+}
+
+export default function MyWaterSupportView({ currentUser }: MyWaterSupportViewProps) {
+  const [student, setStudent] = useState<WaterSupportProfile>({
+    maSV: currentUser.username,
+    hoTen: currentUser.fullName || currentUser.username,
+    maLop: currentUser.lop || '',
+    soDienThoai: currentUser.phoneNumber || null,
+  });
+  const [duties, setDuties] = useState<WaterSupportDutyItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [filterMode, setFilterMode] = useState<DutyFilterMode>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const fetchMyDuties = useCallback(async () => {
+    setIsLoading(true);
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/envelope-assignments/my-duties', {
+        cache: 'no-store',
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setErrorMsg(data.error || 'Không thể tải danh sách hỗ trợ nước');
+        return;
+      }
+      if (data.student) setStudent(data.student);
+      setDuties(data.duties || []);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Lỗi mạng khi tải danh sách hỗ trợ nước');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [currentUser.username]);
+
+  useEffect(() => {
+    fetchMyDuties();
+    const handleChanged = () => {
+      fetchMyDuties();
+    };
+    window.addEventListener(ENVELOPE_ASSIGNMENTS_CHANGED_EVENT, handleChanged);
+    return () => {
+      window.removeEventListener(ENVELOPE_ASSIGNMENTS_CHANGED_EVENT, handleChanged);
+    };
+  }, [fetchMyDuties]);
+
+  const stats = useMemo(() => {
+    let upcoming = 0;
+    let past = 0;
+    let inRoom = 0;
+    for (const d of duties) {
+      const timing = getDutyTimingStatus(d.date, d.time);
+      if (timing === 'PAST') past++;
+      else upcoming++;
+      if (d.isUserInRoom) inRoom++;
+    }
+    return { total: duties.length, upcoming, past, inRoom };
+  }, [duties]);
+
+  const filteredDuties = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return duties.filter((d) => {
+      const timing = getDutyTimingStatus(d.date, d.time);
+      if (filterMode === 'UPCOMING' && timing === 'PAST') return false;
+      if (filterMode === 'PAST' && timing !== 'PAST') return false;
+
+      if (!q) return true;
+      return (
+        d.room.toLowerCase().includes(q) ||
+        d.subject.toLowerCase().includes(q) ||
+        d.subjectCode.toLowerCase().includes(q) ||
+        d.assignedClass.toLowerCase().includes(q) ||
+        d.date.toLowerCase().includes(q) ||
+        (d.note || '').toLowerCase().includes(q) ||
+        d.claimedByName.toLowerCase().includes(q)
+      );
+    });
+  }, [duties, filterMode, searchQuery]);
+
+  return (
+    <div className="p-3 sm:p-4 md:p-8 max-w-6xl mx-auto w-full space-y-4 sm:space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
+      {/* Header Card */}
+      <div className="bg-gradient-to-r from-slate-900 via-cyan-950 to-slate-900 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 border border-slate-800 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="p-2.5 sm:p-3 rounded-2xl bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 shrink-0">
+            <Coffee className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="text-lg sm:text-xl font-black tracking-tight text-white">
+              Lịch Hỗ Trợ Nước Uống Phòng Thi
+            </h1>
+            <p className="text-xs sm:text-sm text-cyan-100/80 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span className="inline-flex items-center gap-1 font-bold text-white">
+                <User className="w-3.5 h-3.5 text-cyan-300" />
+                {student.hoTen}
+              </span>
+              <span className="font-mono text-cyan-200">({student.maSV})</span>
+              {student.maLop && (
+                <span className="px-2 py-0.2 bg-white/10 rounded-full text-[11px] font-bold text-cyan-100 border border-white/15">
+                  Lớp {student.maLop}
+                </span>
+              )}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={fetchMyDuties}
+          disabled={isLoading}
+          className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+          <span>{isLoading ? 'Đang tải...' : 'Làm mới'}</span>
+        </button>
+      </div>
+
+      {/* KPI Summary */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200 shadow-2xs">
+          <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Tổng Phòng Hỗ Trợ
+          </div>
+          <div className="text-xl sm:text-2xl font-black text-cyan-700 mt-1">
+            {stats.total} <span className="text-xs font-normal text-slate-400">phòng</span>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200 shadow-2xs">
+          <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Hôm Nay & Sắp Tới
+          </div>
+          <div className="text-xl sm:text-2xl font-black text-emerald-700 mt-1 flex items-center gap-1.5">
+            <CalendarClock className="w-5 h-5 text-emerald-500" />
+            <span>{stats.upcoming}</span>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200 shadow-2xs">
+          <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Đã Qua
+          </div>
+          <div className="text-xl sm:text-2xl font-black text-slate-600 mt-1 flex items-center gap-1.5">
+            <CheckCircle2 className="w-5 h-5 text-slate-400" />
+            <span>{stats.past}</span>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200 shadow-2xs">
+          <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Thi Cùng Phòng
+          </div>
+          <div className="text-xl sm:text-2xl font-black text-amber-600 mt-1">
+            {stats.inRoom} <span className="text-xs font-normal text-slate-400">phòng</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter & Search Bar */}
+      <div className="bg-white rounded-2xl p-3 sm:p-4 border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {(
+            [
+              { id: 'ALL', label: `Tất cả (${stats.total})` },
+              { id: 'UPCOMING', label: `Hôm nay & Sắp tới (${stats.upcoming})` },
+              { id: 'PAST', label: `Đã qua (${stats.past})` },
+            ] as { id: DutyFilterMode; label: string }[]
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilterMode(tab.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                filterMode === tab.id
+                  ? 'bg-cyan-600 text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative sm:w-72">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Tìm phòng thi, môn, lớp, ghi chú..."
+            className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-cyan-500 focus:bg-white"
+          />
+        </div>
+      </div>
+
+      {/* Error State */}
+      {errorMsg && (
+        <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-rose-700 text-xs font-bold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {/* Loading / Empty / List */}
+      {isLoading ? (
+        <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-500">
+          <div className="w-8 h-8 border-4 border-cyan-500 border-t-transparent rounded-full animate-spin" />
+          <p className="text-xs font-medium">Đang tải danh sách phòng hỗ trợ nước...</p>
+        </div>
+      ) : filteredDuties.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
+          <Coffee className="w-10 h-10 text-slate-300 mx-auto" />
+          <p className="text-sm font-bold text-slate-700">
+            {duties.length === 0
+              ? 'Bạn hiện chưa có phân công hỗ trợ nước phòng thi nào'
+              : 'Không tìm thấy phòng hỗ trợ phù hợp với bộ lọc'}
+          </p>
+          <p className="text-xs text-slate-400">
+            Khi Lớp trưởng phân công hỗ trợ nước uống cho phòng thi, danh sách chi tiết sẽ tự động hiển thị tại đây.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3.5">
+          {filteredDuties.map((duty) => (
+            <WaterSupportDutyCard key={duty.sessionId} duty={duty} student={student} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
