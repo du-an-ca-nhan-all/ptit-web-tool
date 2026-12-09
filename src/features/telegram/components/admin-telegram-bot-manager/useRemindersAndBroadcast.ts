@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { SubscriberItem } from './types';
+import { WaterReminderTypeOption } from './WaterSupportScannerCard';
 
 interface UseRemindersAndBroadcastParams {
   subscribers: SubscriberItem[];
@@ -22,6 +23,13 @@ export function useRemindersAndBroadcast({
   const [isTriggeringClassReminders, setIsTriggeringClassReminders] = useState(false);
   const [classReminderDays, setClassReminderDays] = useState<number>(10);
   const [classReminderRunResult, setClassReminderRunResult] = useState<any | null>(null);
+
+  // Water Support Reminders state
+  const [waterReminderType, setWaterReminderType] = useState<WaterReminderTypeOption>('ALL');
+  const [waterReminderDate, setWaterReminderDate] = useState('');
+  const [forceAllWaterReminders, setForceAllWaterReminders] = useState(false);
+  const [isTriggeringWaterReminders, setIsTriggeringWaterReminders] = useState(false);
+  const [waterReminderRunResult, setWaterReminderRunResult] = useState<any | null>(null);
 
   // Broadcast state
   const [broadcastTitle, setBroadcastTitle] = useState('');
@@ -104,6 +112,45 @@ export function useRemindersAndBroadcast({
     }
   };
 
+  // Run Water Support Reminders (1 day before, morning, 15 minutes before)
+  const handleRunWaterReminders = async () => {
+    setIsTriggeringWaterReminders(true);
+    setWaterReminderRunResult(null);
+    setErrorMsg('');
+
+    try {
+      const params = new URLSearchParams();
+      if (forceAllWaterReminders) params.append('force', 'true');
+      if (waterReminderDate.trim()) params.append('date', waterReminderDate.trim());
+      if (waterReminderType !== 'ALL') params.append('type', waterReminderType);
+
+      const res = await fetch(`/api/cron/water-support-reminders?${params.toString()}`, {
+        method: 'POST',
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setWaterReminderRunResult(data);
+        setSuccessMsg(
+          `Quét nhắc hỗ trợ nước hoàn tất: Trước 1 ngày (${data.reminders1DaySent}), Đầu ngày (${data.remindersMorningSent}), Trước 15p (${data.reminders15mSent}).`
+        );
+        setTimeout(() => setSuccessMsg(''), 6000);
+      } else {
+        setWaterReminderRunResult({
+          success: false,
+          error: data.error || 'Lỗi khi kích hoạt quét nhắc hỗ trợ nước.',
+        });
+      }
+    } catch {
+      setWaterReminderRunResult({
+        success: false,
+        error: 'Lỗi kết nối máy chủ khi chạy quét nhắc hỗ trợ nước.',
+      });
+    } finally {
+      setIsTriggeringWaterReminders(false);
+    }
+  };
+
   // Send Broadcast Announcement
   const handleBroadcast = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -172,6 +219,14 @@ export function useRemindersAndBroadcast({
     classReminderDays,
     setClassReminderDays,
     classReminderRunResult,
+    waterReminderType,
+    setWaterReminderType,
+    waterReminderDate,
+    setWaterReminderDate,
+    forceAllWaterReminders,
+    setForceAllWaterReminders,
+    isTriggeringWaterReminders,
+    waterReminderRunResult,
     broadcastTitle,
     setBroadcastTitle,
     broadcastContent,
@@ -180,6 +235,7 @@ export function useRemindersAndBroadcast({
     broadcastResult,
     handleRunReminders,
     handleRunClassNearestReminders,
+    handleRunWaterReminders,
     handleBroadcast,
   };
 }

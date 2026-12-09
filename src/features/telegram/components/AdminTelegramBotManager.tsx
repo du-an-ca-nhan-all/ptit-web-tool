@@ -153,6 +153,15 @@ export default function AdminTelegramBotManager({ currentUser }: AdminTelegramBo
           isTriggeringClassReminders={reminders.isTriggeringClassReminders}
           classReminderRunResult={reminders.classReminderRunResult}
           onRunClassNearestReminders={reminders.handleRunClassNearestReminders}
+          waterReminderType={reminders.waterReminderType}
+          setWaterReminderType={reminders.setWaterReminderType}
+          waterReminderDate={reminders.waterReminderDate}
+          setWaterReminderDate={reminders.setWaterReminderDate}
+          forceAllWaterReminders={reminders.forceAllWaterReminders}
+          setForceAllWaterReminders={reminders.setForceAllWaterReminders}
+          isTriggeringWaterReminders={reminders.isTriggeringWaterReminders}
+          waterReminderRunResult={reminders.waterReminderRunResult}
+          onRunWaterReminders={reminders.handleRunWaterReminders}
         />
       )}
 

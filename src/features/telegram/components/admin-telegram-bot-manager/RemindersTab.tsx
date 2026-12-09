@@ -9,6 +9,7 @@ import {
   Sun,
 } from 'lucide-react';
 import ClassScheduleScannerCard from './ClassScheduleScannerCard';
+import WaterSupportScannerCard, { WaterReminderTypeOption } from './WaterSupportScannerCard';
 
 interface RemindersTabProps {
   customReminderDate: string;
@@ -23,6 +24,15 @@ interface RemindersTabProps {
   isTriggeringClassReminders: boolean;
   classReminderRunResult: any | null;
   onRunClassNearestReminders: () => void;
+  waterReminderType: WaterReminderTypeOption;
+  setWaterReminderType: (val: WaterReminderTypeOption) => void;
+  waterReminderDate: string;
+  setWaterReminderDate: (val: string) => void;
+  forceAllWaterReminders: boolean;
+  setForceAllWaterReminders: (val: boolean) => void;
+  isTriggeringWaterReminders: boolean;
+  waterReminderRunResult: any | null;
+  onRunWaterReminders: () => void;
 }
 
 export default function RemindersTab({
@@ -38,6 +48,15 @@ export default function RemindersTab({
   isTriggeringClassReminders,
   classReminderRunResult,
   onRunClassNearestReminders,
+  waterReminderType,
+  setWaterReminderType,
+  waterReminderDate,
+  setWaterReminderDate,
+  forceAllWaterReminders,
+  setForceAllWaterReminders,
+  isTriggeringWaterReminders,
+  waterReminderRunResult,
+  onRunWaterReminders,
 }: RemindersTabProps) {
   return (
     <div className="flex flex-col gap-6">
@@ -201,6 +220,19 @@ export default function RemindersTab({
         isTriggeringClassReminders={isTriggeringClassReminders}
         classReminderRunResult={classReminderRunResult}
         onRunClassNearestReminders={onRunClassNearestReminders}
+      />
+
+      {/* Water Support Reminders Scanner Card */}
+      <WaterSupportScannerCard
+        waterReminderType={waterReminderType}
+        setWaterReminderType={setWaterReminderType}
+        waterReminderDate={waterReminderDate}
+        setWaterReminderDate={setWaterReminderDate}
+        forceAllWaterReminders={forceAllWaterReminders}
+        setForceAllWaterReminders={setForceAllWaterReminders}
+        isTriggeringWaterReminders={isTriggeringWaterReminders}
+        waterReminderRunResult={waterReminderRunResult}
+        onRunWaterReminders={onRunWaterReminders}
       />
     </div>
   );

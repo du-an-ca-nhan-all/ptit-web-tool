@@ -844,3 +844,20 @@ model LmsAnnouncementLog {
   @@index([username])
   @@index([announcementId])
 }
+
+// 35. Bảng WaterSupportReminderLog: Nhật ký nhắc lịch hỗ trợ nước uống phòng thi qua Telegram để tránh gửi trùng
+model WaterSupportReminderLog {
+  id           Int      @id @default(autoincrement())
+  username     String   // Mã SV người nhận thông báo (SV hỗ trợ hoặc Lớp trưởng phụ trách)
+  sessionId    String   // Khóa phòng thi (RoomEnvelopeConfirmation.sessionId)
+  reminderType String   // '1_DAY_BEFORE' | 'SAME_DAY_MORNING' | 'BEFORE_15M'
+  targetDate   String   // Ngày thi (DD/MM/YYYY)
+  roomInfo     String?  // Thông tin phòng/giờ/môn tại thời điểm gửi
+  sentAt       DateTime @default(now())
+
+  @@unique([username, sessionId, reminderType])
+  @@index([username])
+  @@index([sessionId])
+  @@index([targetDate])
+  @@index([reminderType])
+}

@@ -1,5 +1,6 @@
 import {
   runExamScheduleReminders,
+  runWaterSupportReminders,
   checkAndDispatchQldtAnnouncements,
   checkAndDispatchSlinkAnnouncements,
   checkAndDispatchLmsAnnouncements,
@@ -70,6 +71,9 @@ export async function runTelegramSchedulerTasks() {
 
   runExamScheduleReminders().catch((err) => {
     console.error('[Telegram Scheduler] Periodic exam reminders check error:', err);
+  });
+  runWaterSupportReminders().catch((err) => {
+    console.error('[Telegram Scheduler] Periodic water support reminders check error:', err);
   });
   checkAndDispatchQldtAnnouncements().catch((err) => {
     console.error('[Telegram Scheduler] Periodic QLDTTX announcements check error:', err);

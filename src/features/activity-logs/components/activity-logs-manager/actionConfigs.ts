@@ -127,6 +127,7 @@ export const ACTION_CONFIGS: Record<string, ActionConfigItem> = {
   CRON_CLASS_REMINDERS: { label: 'Cron Nhắc Lịch Học', bg: 'bg-sky-50', text: 'text-sky-700', border: 'border-sky-200', icon: Bell, category: 'SYNC' },
   CRON_NEAREST_CLASS_SCHEDULE: { label: 'Cron Quét Tiết Học Gần Nhất', bg: 'bg-teal-50', text: 'text-teal-700', border: 'border-teal-200', icon: Clock, category: 'SYNC' },
   CRON_EXAM_REMINDERS: { label: 'Cron Nhắc Lịch Thi', bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', icon: Bell, category: 'SYNC' },
+  CRON_WATER_SUPPORT_REMINDERS: { label: 'Cron Nhắc Hỗ Trợ Nước', bg: 'bg-cyan-50', text: 'text-cyan-700', border: 'border-cyan-200', icon: Bell, category: 'SYNC' },
 
   // 7. Telegram & Thông báo
   SAVE_SYSTEM_TELEGRAM_BOT: { label: 'Lưu Bot Hệ Thống', bg: 'bg-sky-50', text: 'text-sky-700', border: 'border-sky-200', icon: Send, category: 'TELEGRAM' },

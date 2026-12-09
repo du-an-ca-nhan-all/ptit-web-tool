@@ -24,6 +24,10 @@ export {
 
 export { runExamScheduleReminders } from './telegram-dispatcher/examReminders';
 
+export { runWaterSupportReminders } from './telegram-dispatcher/waterSupportReminders';
+export type { RunWaterSupportRemindersOptions } from './telegram-dispatcher/waterSupportReminders';
+export type { WaterSupportReminderType } from './telegram-dispatcher/waterSupportFormatters';
+
 export { checkAndDispatchQldtAnnouncements } from './telegram-dispatcher/qldtAnnouncements';
 
 export { checkAndDispatchSlinkAnnouncements } from './telegram-dispatcher/slinkAnnouncements';
