@@ -106,64 +106,94 @@ export async function handlePostEnvelopeAssignment(req: NextRequest) {
       }
     }
 
-    const savedRecord = await prisma.roomEnvelopeConfirmation.upsert({
-      where: { sessionId: targetSessionId },
-      create: {
-        sessionId: targetSessionId,
-        batchCode: batchCode ? String(batchCode).trim() : null,
-        room: room ? String(room).trim() : null,
-        date: date ? String(date).trim() : null,
-        time: time ? String(time).trim() : null,
-        subjectCode: subjectCode ? String(subjectCode).trim() : null,
-        subject: subject ? String(subject).trim() : null,
-        assignedClass: cleanClass,
-        claimedByUsername: authUser.username,
-        claimedByName,
-        assistantStudentId: finalAssistantId,
-        assistantStudentName: finalAssistantName,
-        customPrice: finalCustomPrice,
-        note: note ? String(note).trim() : null,
-      },
-      update: {
-        assignedClass: cleanClass,
-        claimedByUsername: authUser.username,
-        claimedByName,
-        assistantStudentId: finalAssistantId,
-        assistantStudentName: finalAssistantName,
-        customPrice: finalCustomPrice,
-        note: note ? String(note).trim() : null,
-        batchCode: batchCode ? String(batchCode).trim() : undefined,
-        room: room ? String(room).trim() : undefined,
-        date: date ? String(date).trim() : undefined,
-        time: time ? String(time).trim() : undefined,
-        subjectCode: subjectCode ? String(subjectCode).trim() : undefined,
-        subject: subject ? String(subject).trim() : undefined,
-      },
+    const savedRecord = await prisma.$transaction(async (tx) => {
+      const existingRows = await tx.roomEnvelopeConfirmation.findMany({
+        where: { sessionId: targetSessionId },
+        orderBy: { updatedAt: 'desc' },
+      });
+
+      if (existingRows.length > 0) {
+        const primary = existingRows[0];
+        // Dọn dẹp bản ghi trùng lặp (nếu DB thiếu unique index trên sessionId)
+        if (existingRows.length > 1) {
+          const duplicateIds = existingRows.slice(1).map((r) => r.id);
+          await tx.roomEnvelopeConfirmation.deleteMany({
+            where: { id: { in: duplicateIds } },
+          });
+        }
+
+        return tx.roomEnvelopeConfirmation.update({
+          where: { id: primary.id },
+          data: {
+            assignedClass: cleanClass,
+            claimedByUsername: authUser.username,
+            claimedByName,
+            assistantStudentId: finalAssistantId,
+            assistantStudentName: finalAssistantName,
+            customPrice: finalCustomPrice,
+            note: note ? String(note).trim() : null,
+            batchCode: batchCode ? String(batchCode).trim() : undefined,
+            room: room ? String(room).trim() : undefined,
+            date: date ? String(date).trim() : undefined,
+            time: time ? String(time).trim() : undefined,
+            subjectCode: subjectCode ? String(subjectCode).trim() : undefined,
+            subject: subject ? String(subject).trim() : undefined,
+          },
+        });
+      }
+
+      return tx.roomEnvelopeConfirmation.create({
+        data: {
+          sessionId: targetSessionId,
+          batchCode: batchCode ? String(batchCode).trim() : null,
+          room: room ? String(room).trim() : null,
+          date: date ? String(date).trim() : null,
+          time: time ? String(time).trim() : null,
+          subjectCode: subjectCode ? String(subjectCode).trim() : null,
+          subject: subject ? String(subject).trim() : null,
+          assignedClass: cleanClass,
+          claimedByUsername: authUser.username,
+          claimedByName,
+          assistantStudentId: finalAssistantId,
+          assistantStudentName: finalAssistantName,
+          customPrice: finalCustomPrice,
+          note: note ? String(note).trim() : null,
+        },
+      });
     });
 
     // Also sync custom price to ExamRoom table for global pricing calculations
     try {
       if (finalCustomPrice !== null && finalCustomPrice > 0) {
-        await prisma.examRoom.upsert({
+        const existingRoom = await prisma.examRoom.findFirst({
           where: { roomKey: targetSessionId },
-          create: {
-            roomKey: targetSessionId,
-            mapThi: room ? String(room).trim() : targetSessionId.split('|')[0] || targetSessionId,
-            maMH: subjectCode ? String(subjectCode).trim() : null,
-            tenMH: subject ? String(subject).trim() : null,
-            ngayThi: date ? String(date).trim() : null,
-            gioThi: time ? String(time).trim() : null,
-            batchCode: batchCode ? String(batchCode).trim() : null,
-            customPrice: finalCustomPrice,
-            note: note ? String(note).trim() : null,
-            updatedBy: authUser.username,
-          },
-          update: {
-            customPrice: finalCustomPrice,
-            note: note ? String(note).trim() : undefined,
-            updatedBy: authUser.username,
-          },
+          select: { id: true },
         });
+        if (existingRoom) {
+          await prisma.examRoom.update({
+            where: { id: existingRoom.id },
+            data: {
+              customPrice: finalCustomPrice,
+              note: note ? String(note).trim() : undefined,
+              updatedBy: authUser.username,
+            },
+          });
+        } else {
+          await prisma.examRoom.create({
+            data: {
+              roomKey: targetSessionId,
+              mapThi: room ? String(room).trim() : targetSessionId.split('|')[0] || targetSessionId,
+              maMH: subjectCode ? String(subjectCode).trim() : null,
+              tenMH: subject ? String(subject).trim() : null,
+              ngayThi: date ? String(date).trim() : null,
+              gioThi: time ? String(time).trim() : null,
+              batchCode: batchCode ? String(batchCode).trim() : null,
+              customPrice: finalCustomPrice,
+              note: note ? String(note).trim() : null,
+              updatedBy: authUser.username,
+            },
+          });
+        }
       } else if (customPrice === null || finalCustomPrice === 0) {
         await prisma.examRoom.deleteMany({
           where: { roomKey: targetSessionId },

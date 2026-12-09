@@ -80,38 +80,39 @@ export const envelopeServerService = {
       throw new Error('Thiếu sessionId hoặc assignedClass');
     }
 
-    return prisma.roomEnvelopeConfirmation.upsert({
+    const existing = await prisma.roomEnvelopeConfirmation.findFirst({
       where: { sessionId },
-      create: {
+      orderBy: { updatedAt: 'desc' },
+      select: { id: true },
+    });
+
+    const data = {
+      batchCode,
+      room,
+      date,
+      time,
+      subjectCode,
+      subject,
+      assignedClass,
+      claimedByUsername: claimedByUsername || '',
+      claimedByName,
+      assistantStudentId,
+      assistantStudentName,
+      customPrice: customPrice !== undefined ? customPrice : null,
+      note,
+    };
+
+    if (existing) {
+      return prisma.roomEnvelopeConfirmation.update({
+        where: { id: existing.id },
+        data,
+      });
+    }
+
+    return prisma.roomEnvelopeConfirmation.create({
+      data: {
         sessionId,
-        batchCode,
-        room,
-        date,
-        time,
-        subjectCode,
-        subject,
-        assignedClass,
-        claimedByUsername,
-        claimedByName,
-        assistantStudentId,
-        assistantStudentName,
-        customPrice: customPrice !== undefined ? customPrice : null,
-        note,
-      },
-      update: {
-        batchCode,
-        room,
-        date,
-        time,
-        subjectCode,
-        subject,
-        assignedClass,
-        claimedByUsername,
-        claimedByName,
-        assistantStudentId,
-        assistantStudentName,
-        customPrice: customPrice !== undefined ? customPrice : null,
-        note,
+        ...data,
       },
     });
   },
