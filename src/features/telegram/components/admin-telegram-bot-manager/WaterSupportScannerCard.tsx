@@ -13,6 +13,9 @@ interface WaterSupportScannerCardProps {
   isTriggeringWaterReminders: boolean;
   waterReminderRunResult: any | null;
   onRunWaterReminders: () => void;
+  isTestingWaterTelegram: boolean;
+  waterTestResult: { success: boolean; message?: string; error?: string } | null;
+  onTestWaterTelegram: () => void;
 }
 
 const TYPE_OPTIONS: { id: WaterReminderTypeOption; label: string }[] = [
@@ -32,6 +35,9 @@ export default function WaterSupportScannerCard({
   isTriggeringWaterReminders,
   waterReminderRunResult,
   onRunWaterReminders,
+  isTestingWaterTelegram,
+  waterTestResult,
+  onTestWaterTelegram,
 }: WaterSupportScannerCardProps) {
   return (
     <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm flex flex-col gap-6">
@@ -93,6 +99,23 @@ export default function WaterSupportScannerCard({
         </div>
       )}
 
+      {waterTestResult && (
+        <div
+          className={`p-3.5 rounded-2xl text-xs font-bold border flex items-center gap-2.5 animate-in fade-in ${
+            waterTestResult.success
+              ? 'bg-sky-50 border-sky-200 text-sky-900'
+              : 'bg-rose-50 border-rose-200 text-rose-900'
+          }`}
+        >
+          {waterTestResult.success ? (
+            <CheckCircle2 className="w-4 h-4 text-sky-600 shrink-0" />
+          ) : (
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          )}
+          <span>{waterTestResult.success ? waterTestResult.message : waterTestResult.error}</span>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label className="block text-xs font-bold text-slate-700 mb-1.5">
@@ -147,24 +170,46 @@ export default function WaterSupportScannerCard({
           API Endpoint: <code>GET /api/cron/water-support-reminders</code>
         </div>
 
-        <button
-          type="button"
-          onClick={onRunWaterReminders}
-          disabled={isTriggeringWaterReminders}
-          className="px-6 py-2.5 bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-700 hover:to-teal-700 text-white rounded-2xl text-xs font-bold transition-all shadow-md shadow-cyan-500/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-        >
-          {isTriggeringWaterReminders ? (
-            <>
-              <RefreshCw className="w-4 h-4 animate-spin" />
-              <span>Đang quét & gửi nhắc hỗ trợ nước...</span>
-            </>
-          ) : (
-            <>
-              <Send className="w-4 h-4" />
-              <span>Chạy Quét Nhắc Hỗ Trợ Nước Ngay</span>
-            </>
-          )}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onTestWaterTelegram}
+            disabled={isTestingWaterTelegram || isTriggeringWaterReminders}
+            className="px-4 py-2.5 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-2xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            title="Chỉ gửi tin nhắn mẫu về Telegram cá nhân của bạn để kiểm tra định dạng"
+          >
+            {isTestingWaterTelegram ? (
+              <>
+                <RefreshCw className="w-4 h-4 animate-spin" />
+                <span>Đang gửi test...</span>
+              </>
+            ) : (
+              <>
+                <Send className="w-4 h-4" />
+                <span>Test gửi về Tele của tôi</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onRunWaterReminders}
+            disabled={isTriggeringWaterReminders || isTestingWaterTelegram}
+            className="px-6 py-2.5 bg-gradient-to-r from-cyan-600 to-teal-600 hover:from-cyan-700 hover:to-teal-700 text-white rounded-2xl text-xs font-bold transition-all shadow-md shadow-cyan-500/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            {isTriggeringWaterReminders ? (
+              <>
+                <RefreshCw className="w-4 h-4 animate-spin" />
+                <span>Đang quét & gửi nhắc hỗ trợ nước...</span>
+              </>
+            ) : (
+              <>
+                <Send className="w-4 h-4" />
+                <span>Chạy Quét Nhắc Hỗ Trợ Nước Ngay</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -30,6 +30,12 @@ export function useRemindersAndBroadcast({
   const [forceAllWaterReminders, setForceAllWaterReminders] = useState(false);
   const [isTriggeringWaterReminders, setIsTriggeringWaterReminders] = useState(false);
   const [waterReminderRunResult, setWaterReminderRunResult] = useState<any | null>(null);
+  const [isTestingWaterTelegram, setIsTestingWaterTelegram] = useState(false);
+  const [waterTestResult, setWaterTestResult] = useState<{
+    success: boolean;
+    message?: string;
+    error?: string;
+  } | null>(null);
 
   // Broadcast state
   const [broadcastTitle, setBroadcastTitle] = useState('');
@@ -151,6 +157,44 @@ export function useRemindersAndBroadcast({
     }
   };
 
+  // Send a test water support Telegram message to current Admin's Telegram
+  const handleTestWaterTelegram = async () => {
+    setIsTestingWaterTelegram(true);
+    setWaterTestResult(null);
+    setErrorMsg('');
+
+    try {
+      const res = await fetch('/api/envelope-assignments/my-duties/test-telegram', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reminderType: waterReminderType,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setWaterTestResult({
+          success: true,
+          message: data.message || 'Đã gửi tin nhắn test về Telegram thành công!',
+        });
+        setSuccessMsg(data.message || 'Đã gửi tin nhắn test về Telegram thành công!');
+        setTimeout(() => setSuccessMsg(''), 5000);
+      } else {
+        setWaterTestResult({
+          success: false,
+          error: data.error || 'Không thể gửi tin nhắn test Telegram.',
+        });
+      }
+    } catch {
+      setWaterTestResult({
+        success: false,
+        error: 'Lỗi kết nối máy chủ khi gửi tin nhắn test Telegram.',
+      });
+    } finally {
+      setIsTestingWaterTelegram(false);
+    }
+  };
+
   // Send Broadcast Announcement
   const handleBroadcast = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -227,6 +271,8 @@ export function useRemindersAndBroadcast({
     setForceAllWaterReminders,
     isTriggeringWaterReminders,
     waterReminderRunResult,
+    isTestingWaterTelegram,
+    waterTestResult,
     broadcastTitle,
     setBroadcastTitle,
     broadcastContent,
@@ -236,6 +282,7 @@ export function useRemindersAndBroadcast({
     handleRunReminders,
     handleRunClassNearestReminders,
     handleRunWaterReminders,
+    handleTestWaterTelegram,
     handleBroadcast,
   };
 }

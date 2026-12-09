@@ -33,6 +33,9 @@ interface RemindersTabProps {
   isTriggeringWaterReminders: boolean;
   waterReminderRunResult: any | null;
   onRunWaterReminders: () => void;
+  isTestingWaterTelegram: boolean;
+  waterTestResult: { success: boolean; message?: string; error?: string } | null;
+  onTestWaterTelegram: () => void;
 }
 
 export default function RemindersTab({
@@ -57,6 +60,9 @@ export default function RemindersTab({
   isTriggeringWaterReminders,
   waterReminderRunResult,
   onRunWaterReminders,
+  isTestingWaterTelegram,
+  waterTestResult,
+  onTestWaterTelegram,
 }: RemindersTabProps) {
   return (
     <div className="flex flex-col gap-6">
@@ -233,6 +239,9 @@ export default function RemindersTab({
         isTriggeringWaterReminders={isTriggeringWaterReminders}
         waterReminderRunResult={waterReminderRunResult}
         onRunWaterReminders={onRunWaterReminders}
+        isTestingWaterTelegram={isTestingWaterTelegram}
+        waterTestResult={waterTestResult}
+        onTestWaterTelegram={onTestWaterTelegram}
       />
     </div>
   );

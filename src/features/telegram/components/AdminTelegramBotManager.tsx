@@ -162,6 +162,9 @@ export default function AdminTelegramBotManager({ currentUser }: AdminTelegramBo
           isTriggeringWaterReminders={reminders.isTriggeringWaterReminders}
           waterReminderRunResult={reminders.waterReminderRunResult}
           onRunWaterReminders={reminders.handleRunWaterReminders}
+          isTestingWaterTelegram={reminders.isTestingWaterTelegram}
+          waterTestResult={reminders.waterTestResult}
+          onTestWaterTelegram={reminders.handleTestWaterTelegram}
         />
       )}
 

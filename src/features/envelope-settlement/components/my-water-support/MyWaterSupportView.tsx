@@ -9,6 +9,7 @@ import {
   Layers,
   RefreshCw,
   Search,
+  Send,
   User,
 } from 'lucide-react';
 import { ExamBatchItem, LoginUser } from '../../../../types';
@@ -42,6 +43,53 @@ export default function MyWaterSupportView({
   const [errorMsg, setErrorMsg] = useState('');
   const [filterMode, setFilterMode] = useState<DutyFilterMode>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [testReminderType, setTestReminderType] = useState<
+    'BEFORE_15M' | 'SAME_DAY_MORNING' | '1_DAY_BEFORE' | 'ALL'
+  >('BEFORE_15M');
+  const [testingSessionId, setTestingSessionId] = useState<string | null>(null);
+  const [testFeedback, setTestFeedback] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
+
+  const handleSendTestTelegram = useCallback(
+    async (sessionId?: string) => {
+      const marker = sessionId || '__HEADER__';
+      setTestingSessionId(marker);
+      setTestFeedback(null);
+      try {
+        const res = await fetch('/api/envelope-assignments/my-duties/test-telegram', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            reminderType: testReminderType,
+            sessionId: sessionId || undefined,
+            batchCode: activeBatchCode || undefined,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          setTestFeedback({
+            type: 'error',
+            message: data.error || 'Không thể gửi tin nhắn test Telegram',
+          });
+          return;
+        }
+        setTestFeedback({
+          type: 'success',
+          message: data.message || 'Đã gửi tin nhắn test về Telegram thành công!',
+        });
+      } catch (err: any) {
+        setTestFeedback({
+          type: 'error',
+          message: err?.message || 'Lỗi kết nối khi gửi tin nhắn test Telegram',
+        });
+      } finally {
+        setTestingSessionId(null);
+      }
+    },
+    [testReminderType, activeBatchCode]
+  );
 
   const fetchMyDuties = useCallback(
     async (signal?: AbortSignal) => {
@@ -164,16 +212,82 @@ export default function MyWaterSupportView({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => fetchMyDuties()}
-          disabled={isLoading || !activeBatchCode}
-          className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
-          <span>{isLoading ? 'Đang tải...' : 'Làm mới'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex items-center rounded-xl bg-white/10 border border-white/20 overflow-hidden">
+            <select
+              value={testReminderType}
+              onChange={(e) => setTestReminderType(e.target.value as any)}
+              disabled={testingSessionId !== null}
+              aria-label="Chọn mốc test Telegram"
+              className="bg-transparent text-cyan-100 text-xs font-semibold px-2.5 py-2 outline-none cursor-pointer"
+            >
+              <option value="BEFORE_15M" className="text-slate-900">
+                Mốc 15 phút
+              </option>
+              <option value="SAME_DAY_MORNING" className="text-slate-900">
+                Mốc đầu ngày
+              </option>
+              <option value="1_DAY_BEFORE" className="text-slate-900">
+                Mốc trước 1 ngày
+              </option>
+              <option value="ALL" className="text-slate-900">
+                Test cả 3 mốc
+              </option>
+            </select>
+            <button
+              type="button"
+              onClick={() => handleSendTestTelegram()}
+              disabled={testingSessionId !== null}
+              className="px-3 py-2 bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-black flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              title="Gửi tin nhắn test định dạng nhắc hỗ trợ nước về Telegram của bạn"
+            >
+              {testingSessionId === '__HEADER__' ? (
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Send className="w-3.5 h-3.5" />
+              )}
+              <span>{testingSessionId === '__HEADER__' ? 'Đang gửi...' : 'Test Telegram'}</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => fetchMyDuties()}
+            disabled={isLoading || !activeBatchCode}
+            className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/20 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+            <span>{isLoading ? 'Đang tải...' : 'Làm mới'}</span>
+          </button>
+        </div>
       </div>
+
+      {/* Telegram Test Feedback */}
+      {testFeedback && (
+        <div
+          className={`p-3.5 rounded-2xl border text-xs font-bold flex items-center justify-between gap-2 animate-in fade-in ${
+            testFeedback.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-rose-50 border-rose-200 text-rose-700'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {testFeedback.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            )}
+            <span>{testFeedback.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setTestFeedback(null)}
+            className="text-[11px] opacity-70 hover:opacity-100 px-2 py-0.5 cursor-pointer"
+          >
+            Đóng
+          </button>
+        </div>
+      )}
 
       {/* KPI Summary */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4">
@@ -284,7 +398,14 @@ export default function MyWaterSupportView({
       ) : (
         <div className="space-y-3.5">
           {filteredDuties.map((duty) => (
-            <WaterSupportDutyCard key={duty.sessionId} duty={duty} student={student} />
+            <WaterSupportDutyCard
+              key={duty.sessionId}
+              duty={duty}
+              student={student}
+              onTestTelegram={() => handleSendTestTelegram(duty.sessionId)}
+              isTestingTelegram={testingSessionId === duty.sessionId}
+              isAnyTesting={testingSessionId !== null}
+            />
           ))}
         </div>
       )}

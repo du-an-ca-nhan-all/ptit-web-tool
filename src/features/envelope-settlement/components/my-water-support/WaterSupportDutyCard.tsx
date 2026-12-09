@@ -10,6 +10,8 @@ import {
   Crown,
   MapPin,
   Phone,
+  RefreshCw,
+  Send,
   StickyNote,
   UserCheck,
   Users,
@@ -20,9 +22,18 @@ import { WaterSupportDutyItem, WaterSupportProfile } from './types';
 interface WaterSupportDutyCardProps {
   duty: WaterSupportDutyItem;
   student: WaterSupportProfile;
+  onTestTelegram?: () => void;
+  isTestingTelegram?: boolean;
+  isAnyTesting?: boolean;
 }
 
-export function WaterSupportDutyCard({ duty, student }: WaterSupportDutyCardProps) {
+export function WaterSupportDutyCard({
+  duty,
+  student,
+  onTestTelegram,
+  isTestingTelegram = false,
+  isAnyTesting = false,
+}: WaterSupportDutyCardProps) {
   const [isStudentsOpen, setIsStudentsOpen] = useState(false);
 
   const timing = getDutyTimingStatus(duty.date, duty.time);
@@ -90,6 +101,22 @@ export function WaterSupportDutyCard({ duty, student }: WaterSupportDutyCardProp
             <Clock className="w-3.5 h-3.5 text-amber-600" />
             {duty.time || '—'}
           </span>
+          {onTestTelegram && (
+            <button
+              type="button"
+              onClick={onTestTelegram}
+              disabled={isAnyTesting}
+              title="Gửi tin nhắn test về Telegram cho phòng thi này"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {isTestingTelegram ? (
+                <RefreshCw className="w-3 h-3 animate-spin" />
+              ) : (
+                <Send className="w-3 h-3" />
+              )}
+              <span>{isTestingTelegram ? 'Đang gửi...' : 'Test Tele'}</span>
+            </button>
+          )}
         </div>
       </div>
 
