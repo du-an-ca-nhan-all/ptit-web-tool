@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mail, Coffee, Settings } from 'lucide-react';
+import { Mail, Coffee, Settings, Wallet } from 'lucide-react';
 import PricingConfigModal from './PricingConfigModal';
 import AssignEnvelopeModal from './AssignEnvelopeModal';
 import QuickEditPriceModal from './QuickEditPriceModal';
@@ -17,6 +17,7 @@ export default function AllMonitorsEnvelopes({
   records = [],
   loginUsers = [],
   isAdmin,
+  onOpenSupporters,
 }: AllMonitorsEnvelopesProps) {
   const {
     searchTerm,
@@ -81,6 +82,17 @@ export default function AllMonitorsEnvelopes({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {onOpenSupporters && (
+            <button
+              type="button"
+              onClick={onOpenSupporters}
+              className="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs active:scale-95"
+              title="Xem danh sách người đã nhận hỗ trợ nước và tổng tiền hỗ trợ theo đợt thi"
+            >
+              <Wallet className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Tổng hợp người hỗ trợ</span>
+            </button>
+          )}
           {effectiveIsAdmin && (
             <button
               type="button"

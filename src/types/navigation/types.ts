@@ -10,6 +10,7 @@ export type NavigationTab =
   | 'members'
   | 'envelope'
   | 'envelope_all'
+  | 'envelope_supporters'
   | 'settlement'
   | 'settings'
   | 'monitors_list'

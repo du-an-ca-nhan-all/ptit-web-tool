@@ -14,6 +14,7 @@ import {
 import {
   AllMonitorsEnvelopes,
   SettlementManager,
+  WaterSupportersSummary,
 } from '../../../features/envelope-settlement';
 import type { NavigationTab, ProfileSubTab } from '../../../types/navigation';
 import type { HomeMainContentProps } from './types';
@@ -169,6 +170,19 @@ export function renderClassAndMonitorTabs(
         sessions={sessions}
         loginUsers={loginUsers}
         isAdmin={isAdmin}
+        onOpenSupporters={() => handleTabChange('envelope_supporters')}
+      />
+    );
+  }
+
+  if (activeTab === 'envelope_supporters') {
+    return (
+      <WaterSupportersSummary
+        records={records}
+        sessions={sessions}
+        loginUsers={loginUsers}
+        activeBatch={activeBatch}
+        onBack={() => handleTabChange('envelope_all')}
       />
     );
   }

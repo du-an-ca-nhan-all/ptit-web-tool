@@ -1,0 +1,259 @@
+'use client';
+
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, Calendar, Users, Wallet } from 'lucide-react';
+import {
+  ENVELOPE_ASSIGNMENTS_CHANGED_EVENT,
+  EnvelopeAssignmentsMap,
+  fetchEnvelopeAssignments,
+  getStoredEnvelopeAssignments,
+} from '../../../config/envelopeAssignmentConfig';
+import { fetchPricingFromBackend } from '../../../config/pricingConfig';
+import {
+  SupporterRoleFilter,
+  SupporterSortKey,
+  WaterSupportersSummaryProps,
+} from './water-supporters-summary/types';
+import {
+  buildWaterSupportersList,
+  computeSupportersStats,
+  filterAndSortSupporters,
+} from './water-supporters-summary/supportersCalc';
+import SupportersSummaryCards from './water-supporters-summary/SupportersSummaryCards';
+import SupportersFilterBar from './water-supporters-summary/SupportersFilterBar';
+import SupportersTable from './water-supporters-summary/SupportersTable';
+import SupportersMobileList from './water-supporters-summary/SupportersMobileList';
+
+export default function WaterSupportersSummary({
+  sessions = [],
+  records = [],
+  loginUsers = [],
+  activeBatch,
+  onBack,
+}: WaterSupportersSummaryProps) {
+  const [envelopeAssignments, setEnvelopeAssignments] = useState<EnvelopeAssignmentsMap>(
+    getStoredEnvelopeAssignments
+  );
+  const [pricingVersion, setPricingVersion] = useState(0);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [roleFilter, setRoleFilter] = useState<SupporterRoleFilter>('ALL');
+  const [classFilter, setClassFilter] = useState<string>('ALL');
+  const [sortBy, setSortBy] = useState<SupporterSortKey>('AMOUNT_DESC');
+  const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set());
+
+  useEffect(() => {
+    fetchEnvelopeAssignments().then((res) => {
+      if (res) setEnvelopeAssignments(res);
+    });
+    fetchPricingFromBackend().catch((err) =>
+      console.warn('[WaterSupportersSummary] Non-fatal pricing fetch error:', err)
+    );
+
+    const handleAssignmentsChanged = (e: Event) => {
+      const detail = (e as CustomEvent<EnvelopeAssignmentsMap>).detail;
+      setEnvelopeAssignments(detail || getStoredEnvelopeAssignments());
+    };
+    const handlePricingChanged = () => setPricingVersion((v) => v + 1);
+
+    window.addEventListener(ENVELOPE_ASSIGNMENTS_CHANGED_EVENT, handleAssignmentsChanged);
+    window.addEventListener('pricing_config_changed', handlePricingChanged);
+    return () => {
+      window.removeEventListener(ENVELOPE_ASSIGNMENTS_CHANGED_EVENT, handleAssignmentsChanged);
+      window.removeEventListener('pricing_config_changed', handlePricingChanged);
+    };
+  }, []);
+
+  const userClass = useMemo(() => {
+    try {
+      const saved = typeof window !== 'undefined' ? localStorage.getItem('currentUser') : null;
+      return saved ? (JSON.parse(saved)?.lop || '').trim() : '';
+    } catch {
+      return '';
+    }
+  }, []);
+
+  const allSupporters = useMemo(() => {
+    void pricingVersion;
+    return buildWaterSupportersList({
+      sessions,
+      records,
+      loginUsers,
+      envelopeAssignments,
+    });
+  }, [sessions, records, loginUsers, envelopeAssignments, pricingVersion]);
+
+  const availableClasses = useMemo(() => {
+    const set = new Set<string>();
+    allSupporters.forEach((s) => {
+      if (s.className) set.add(s.className);
+      s.assignedClasses.forEach((c) => {
+        if (c) set.add(c);
+      });
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [allSupporters]);
+
+  const roleCounts = useMemo(
+    () => ({
+      all: allSupporters.length,
+      monitor: allSupporters.filter((s) => s.monitorRoomsCount > 0).length,
+      assistant: allSupporters.filter((s) => s.assistantRoomsCount > 0).length,
+    }),
+    [allSupporters]
+  );
+
+  const displayedSupporters = useMemo(
+    () =>
+      filterAndSortSupporters(allSupporters, {
+        searchTerm,
+        roleFilter,
+        classFilter,
+        sortBy,
+      }),
+    [allSupporters, searchTerm, roleFilter, classFilter, sortBy]
+  );
+
+  const stats = useMemo(
+    () => computeSupportersStats(displayedSupporters),
+    [displayedSupporters]
+  );
+
+  const isFilterActive =
+    searchTerm.trim() !== '' || roleFilter !== 'ALL' || classFilter !== 'ALL';
+
+  const handleResetFilters = () => {
+    setSearchTerm('');
+    setRoleFilter('ALL');
+    setClassFilter('ALL');
+  };
+
+  const handleToggleExpand = (key: string) => {
+    setExpandedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) {
+        next.delete(key);
+      } else {
+        next.add(key);
+      }
+      return next;
+    });
+  };
+
+  return (
+    <div className="p-4 md:p-8 max-w-7xl mx-auto w-full space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+        <div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-800 flex items-center gap-2">
+              <Wallet className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-600 shrink-0" />
+              <span>Tổng Hợp Người Hỗ Trợ Nước</span>
+            </h2>
+            {activeBatch && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                <Calendar className="w-3 h-3 shrink-0" />
+                <span>{activeBatch.name || activeBatch.code}</span>
+              </span>
+            )}
+          </div>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Danh sách Lớp trưởng &amp; sinh viên đã nhận hỗ trợ nước uống và tổng kinh phí hỗ trợ theo đợt thi đang chọn.
+          </p>
+        </div>
+
+        {onBack && (
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onBack}
+              className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs active:scale-95"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-slate-500" />
+              <span>Quay lại Phân công nước</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Summary KPI Cards */}
+      <SupportersSummaryCards
+        stats={stats}
+        totalSessionsInBatch={sessions.length}
+        isFilterActive={isFilterActive}
+        allSupportersCount={allSupporters.length}
+      />
+
+      {/* Filter Bar */}
+      <SupportersFilterBar
+        searchTerm={searchTerm}
+        setSearchTerm={setSearchTerm}
+        roleFilter={roleFilter}
+        setRoleFilter={setRoleFilter}
+        classFilter={classFilter}
+        setClassFilter={setClassFilter}
+        sortBy={sortBy}
+        setSortBy={setSortBy}
+        availableClasses={availableClasses}
+        userClass={userClass}
+        counts={roleCounts}
+        isFilterActive={isFilterActive}
+        onResetFilters={handleResetFilters}
+      />
+
+      {/* Main Content */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col overflow-hidden">
+        {displayedSupporters.length === 0 ? (
+          <div className="p-8 sm:p-12 text-center text-slate-400 font-medium flex flex-col items-center justify-center gap-3">
+            <Users className="w-12 h-12 text-slate-300" />
+            <div className="text-center">
+              <p className="text-sm font-bold text-slate-600">
+                {allSupporters.length === 0
+                  ? 'Chưa có phòng thi nào được xác nhận hỗ trợ nước trong kì này.'
+                  : 'Không tìm thấy người hỗ trợ nào phù hợp với bộ lọc.'}
+              </p>
+              <p className="text-xs text-slate-400 mt-1">
+                {allSupporters.length === 0
+                  ? 'Hãy chuyển đợt thi ở thanh trên cùng hoặc quay lại trang Phân công nước uống để xác nhận.'
+                  : 'Hãy thử xóa hoặc thay đổi điều kiện tìm kiếm.'}
+              </p>
+            </div>
+            {isFilterActive ? (
+              <button
+                type="button"
+                onClick={handleResetFilters}
+                className="mt-1 px-4 py-2 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+              >
+                Xóa bộ lọc
+              </button>
+            ) : (
+              onBack && (
+                <button
+                  type="button"
+                  onClick={onBack}
+                  className="mt-1 px-4 py-2 bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                >
+                  Đi tới Phân công nước uống
+                </button>
+              )
+            )}
+          </div>
+        ) : (
+          <>
+            <SupportersMobileList
+              supporters={displayedSupporters}
+              stats={stats}
+              expandedKeys={expandedKeys}
+              onToggleExpand={handleToggleExpand}
+            />
+            <SupportersTable
+              supporters={displayedSupporters}
+              stats={stats}
+              expandedKeys={expandedKeys}
+              onToggleExpand={handleToggleExpand}
+            />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

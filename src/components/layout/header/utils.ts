@@ -43,6 +43,8 @@ export function getHeaderTitle(activeTab: NavigationTab): string {
     case 'envelope':
     case 'envelope_all':
       return 'Phân Công Nước Uống & Hỗ Trợ';
+    case 'envelope_supporters':
+      return 'Tổng Hợp Người Hỗ Trợ Nước';
     case 'settlement':
       return 'Bù Trừ Qũy Nước & Chi Phí';
     case 'reminders':

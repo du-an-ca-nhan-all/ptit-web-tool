@@ -1,5 +1,6 @@
 export * from './types/envelope.types';
 export { default as AllMonitorsEnvelopes } from './components/AllMonitorsEnvelopes';
+export { default as WaterSupportersSummary } from './components/WaterSupportersSummary';
 export { default as SettlementManager } from './components/SettlementManager';
 export { default as AssignEnvelopeModal } from './components/AssignEnvelopeModal';
 export { default as PricingConfigModal } from './components/PricingConfigModal';

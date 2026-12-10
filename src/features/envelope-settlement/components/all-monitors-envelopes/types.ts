@@ -6,6 +6,7 @@ export interface AllMonitorsEnvelopesProps {
   records?: ExamRecord[];
   loginUsers?: LoginUser[];
   isAdmin?: boolean;
+  onOpenSupporters?: () => void;
 }
 
 export type EnvelopeFilterStatus =

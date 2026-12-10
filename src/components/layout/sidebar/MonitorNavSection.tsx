@@ -78,7 +78,11 @@ export function MonitorNavSection({
       {/* Phân Công Nước Uống & Hỗ Trợ */}
       {hasExamSchedule && (
         <SidebarNavButton
-          isActive={activeTab === 'envelope_all' || activeTab === 'envelope'}
+          isActive={
+            activeTab === 'envelope_all' ||
+            activeTab === 'envelope' ||
+            activeTab === 'envelope_supporters'
+          }
           activeClassName={AMBER_ACTIVE}
           onClick={() => onTabChange('envelope_all')}
         >

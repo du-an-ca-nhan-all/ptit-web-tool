@@ -19,6 +19,7 @@ export const MONITOR_ONLY_TABS: NavigationTab[] = [
   'monitor',
   'envelope',
   'envelope_all',
+  'envelope_supporters',
   'settlement',
 ];
 
@@ -34,6 +35,7 @@ export const TABS_REQUIRING_EXAM_RECORDS: NavigationTab[] = [
   'monitor',
   'envelope',
   'envelope_all',
+  'envelope_supporters',
   'settlement',
 ];
 
