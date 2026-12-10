@@ -1,5 +1,5 @@
 import React from 'react';
-import { Coffee, Hand, UserCheck, Users, Sparkles } from 'lucide-react';
+import { AlertTriangle, Coffee, Hand, UserCheck, Users, Sparkles } from 'lucide-react';
 import { LoginUser, isUserMonitor } from '../../../../types';
 import { EnhancedExamSession } from './types';
 
@@ -30,17 +30,35 @@ export default function MobileResponsibilitySection({
         const isMyClass = userClass && cleanCls === userClass.trim().toUpperCase();
 
         if (session.isClaimedManual) {
+          const roomWarning = session.assigneeRoomWarning;
+          const hasAbsentWarning = Boolean(roomWarning?.isAbsentFromRoom);
+
           return (
-            <div key={cls} className="bg-emerald-50/80 border border-emerald-300 rounded-xl p-3 flex flex-col gap-2">
+            <div
+              key={cls}
+              className={`border rounded-xl p-3 flex flex-col gap-2 ${
+                hasAbsentWarning
+                  ? 'bg-red-50/70 border-red-300'
+                  : 'bg-emerald-50/80 border-emerald-300'
+              }`}
+            >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 font-extrabold text-xs text-emerald-900">
-                  <Coffee className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>Lớp phụ trách: <strong className="text-sm">{cls}</strong></span>
+                <div
+                  className={`flex items-center gap-1.5 min-w-0 flex-wrap font-extrabold text-xs ${
+                    hasAbsentWarning ? 'text-red-900' : 'text-emerald-900'
+                  }`}
+                >
+                  {hasAbsentWarning ? (
+                    <AlertTriangle className="w-3.5 h-3.5 text-red-600 shrink-0" />
+                  ) : (
+                    <Coffee className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  )}
+                  <span className="truncate">Lớp phụ trách: <strong className="text-sm">{cls}</strong></span>
                   {isMyClass && (
-                    <span className="bg-emerald-200 text-emerald-900 text-[10px] px-1.5 py-0.5 rounded font-bold">Lớp bạn</span>
+                    <span className="bg-emerald-200 text-emerald-900 text-[10px] px-1.5 py-0.5 rounded font-bold shrink-0">Lớp bạn</span>
                   )}
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => onOpenAssignModal(session, cls)}
@@ -81,6 +99,16 @@ export default function MobileResponsibilitySection({
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800 bg-white border border-emerald-200 px-2.5 py-1 rounded-lg">
                   <UserCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   <span>LT: <strong>{session.assignmentInfo?.claimedByName || monitorUser?.fullName || monitorUser?.username || 'Lớp trưởng'}</strong></span>
+                </div>
+              )}
+
+              {hasAbsentWarning && roomWarning && (
+                <div
+                  className="flex items-start gap-1.5 w-full text-xs font-bold text-red-700 bg-red-100/90 border border-red-300 px-2.5 py-1.5 rounded-lg leading-snug"
+                  title={roomWarning.detailTooltip}
+                >
+                  <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                  <span className="min-w-0 break-words">{roomWarning.warningText}</span>
                 </div>
               )}
 

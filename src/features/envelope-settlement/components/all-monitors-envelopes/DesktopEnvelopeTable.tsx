@@ -71,10 +71,26 @@ export default function DesktopEnvelopeTable({
               examFormat: session.examFormat,
             });
             const isCustomPrice = roomPrice !== defaultRoomPrice;
+            const hasAbsentWarning = Boolean(session.assigneeRoomWarning?.isAbsentFromRoom);
 
             return (
-              <tr key={session.id} className="hover:bg-slate-50/80 transition-colors">
-                <td className="px-4 py-4 text-xs text-slate-400 font-semibold text-center align-top">{itemIndex}</td>
+              <tr
+                key={session.id}
+                className={
+                  hasAbsentWarning
+                    ? 'bg-red-50/50 hover:bg-red-50/80 transition-colors'
+                    : 'hover:bg-slate-50/80 transition-colors'
+                }
+              >
+                <td
+                  className={
+                    hasAbsentWarning
+                      ? 'px-4 py-4 text-xs text-red-600 font-bold text-center align-top border-l-4 border-l-red-500'
+                      : 'px-4 py-4 text-xs text-slate-400 font-semibold text-center align-top'
+                  }
+                >
+                  {itemIndex}
+                </td>
 
                 {/* Date & Time */}
                 <td className="px-4 py-4 align-top">

@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  AlertTriangle,
   Search,
   CheckCircle2,
   RotateCcw,
@@ -85,6 +86,11 @@ export default function EnvelopeFilterBar({
             <option value="ALL">Tất cả trạng thái ({counts.total})</option>
             <option value="UNCLAIMED">Chưa nhận - Đang gợi ý ({counts.unclaimed})</option>
             <option value="CLAIMED">Đã có người nhận ({counts.claimed})</option>
+            {(counts.absentAssignee > 0 || filterStatus === 'ABSENT_ASSIGNEE') && (
+              <option value="ABSENT_ASSIGNEE">
+                Cảnh báo: Người phụ trách không có trong phòng ({counts.absentAssignee})
+              </option>
+            )}
             {userClass && (
               <>
                 <option value="MY_CLASS">Phòng có lớp tôi ({counts.myClass})</option>
@@ -185,6 +191,21 @@ export default function EnvelopeFilterBar({
           <CheckCircle2 className="w-3 h-3" />
           <span>Đã nhận ({counts.claimed})</span>
         </button>
+        {(counts.absentAssignee > 0 || filterStatus === 'ABSENT_ASSIGNEE') && (
+          <button
+            type="button"
+            onClick={() => setFilterStatus('ABSENT_ASSIGNEE')}
+            className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              filterStatus === 'ABSENT_ASSIGNEE'
+                ? 'bg-red-600 text-white shadow-2xs shadow-red-200'
+                : 'bg-red-50 text-red-700 border border-red-300 hover:bg-red-100'
+            }`}
+            title="Các phòng có người nhận hoặc SV hỗ trợ không có tên trong phòng thi đó"
+          >
+            <AlertTriangle className="w-3 h-3" />
+            <span>Ngoài phòng thi ({counts.absentAssignee})</span>
+          </button>
+        )}
         {userClass && (
           <>
             <button

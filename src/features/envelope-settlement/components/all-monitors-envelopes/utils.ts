@@ -42,6 +42,9 @@ export function computeEnvelopeCounts(
   const total = enhancedSessions.filter((s) => s.responsibleClasses.length > 0).length;
   const unclaimed = enhancedSessions.filter((s) => s.responsibleClasses.length > 0 && !s.isClaimedManual).length;
   const claimed = enhancedSessions.filter((s) => s.responsibleClasses.length > 0 && s.isClaimedManual).length;
+  const absentAssignee = enhancedSessions.filter(
+    (s) => s.responsibleClasses.length > 0 && Boolean(s.assigneeRoomWarning?.isAbsentFromRoom)
+  ).length;
   const myClass = userClass
     ? enhancedSessions.filter(
         (s) =>
@@ -68,7 +71,7 @@ export function computeEnvelopeCounts(
       ).length
     : 0;
 
-  return { total, unclaimed, claimed, myClass, myClassStrictLargest, myClassSuggested, myClaimed };
+  return { total, unclaimed, claimed, absentAssignee, myClass, myClassStrictLargest, myClassSuggested, myClaimed };
 }
 
 export function filterEnvelopeSessions(
@@ -88,6 +91,8 @@ export function filterEnvelopeSessions(
     filtered = filtered.filter((s) => !s.isClaimedManual);
   } else if (filterStatus === 'CLAIMED') {
     filtered = filtered.filter((s) => s.isClaimedManual);
+  } else if (filterStatus === 'ABSENT_ASSIGNEE') {
+    filtered = filtered.filter((s) => Boolean(s.assigneeRoomWarning?.isAbsentFromRoom));
   } else if (filterStatus === 'MY_CLASS' && userClass) {
     const cleanUClass = userClass.trim().toUpperCase();
     filtered = filtered.filter(

@@ -46,8 +46,17 @@ export default function MobileEnvelopeList({
           sessionKey: session.id,
         });
 
+        const hasAbsentWarning = Boolean(session.assigneeRoomWarning?.isAbsentFromRoom);
+
         return (
-          <div key={session.id} className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs flex flex-col gap-3">
+          <div
+            key={session.id}
+            className={`rounded-2xl border p-3.5 shadow-2xs flex flex-col gap-3 ${
+              hasAbsentWarning
+                ? 'bg-red-50/40 border-red-300 ring-1 ring-red-200'
+                : 'bg-white border-slate-200'
+            }`}
+          >
             {/* Header: Room & Date/Time */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
@@ -136,12 +145,12 @@ export default function MobileEnvelopeList({
               )}
               <div className={hideWaterFund ? 'ml-auto' : ''}>
                 {session.isClaimedManual ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-1 rounded-lg">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-1 rounded-lg whitespace-nowrap">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                     Đã nhận
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-1 rounded-lg">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-1 rounded-lg whitespace-nowrap">
                     <Sparkles className="w-3.5 h-3.5 text-amber-600" />
                     Chưa nhận
                   </span>

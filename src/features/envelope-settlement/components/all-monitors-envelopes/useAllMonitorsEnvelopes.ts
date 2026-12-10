@@ -1,13 +1,15 @@
 import { useMemo, useState, useEffect } from 'react';
-import { LoginUser, ExamSession, isUserMonitor } from '../../../../types';
+import { ExamRecord, LoginUser, ExamSession, isUserMonitor } from '../../../../types';
 import { calculateRoomPrice } from '../../../../config/pricingConfig';
 import { getEffectiveResponsibleClass } from '../../../../config/envelopeAssignmentConfig';
 import { EnhancedExamSession, EnvelopeFilterStatus } from './types';
 import { computeEnvelopeCounts, filterEnvelopeSessions, parseDate } from './utils';
+import { evaluateAssigneeRoomPresence } from './assigneePresence';
 import { useEnvelopeActions } from './useEnvelopeActions';
 
 interface UseAllMonitorsEnvelopesParams {
   sessions: ExamSession[];
+  records?: ExamRecord[];
   loginUsers: LoginUser[];
   isAdmin?: boolean;
 }
@@ -16,6 +18,7 @@ const HIDE_WATER_FUND_STORAGE_KEY = 'envelope_all_hide_water_fund';
 
 export function useAllMonitorsEnvelopes({
   sessions,
+  records = [],
   loginUsers,
   isAdmin,
 }: UseAllMonitorsEnvelopesParams) {
@@ -85,7 +88,7 @@ export function useAllMonitorsEnvelopes({
     return set;
   }, [loginUsers]);
 
-  // Compute responsible classes for each session
+  // Compute responsible classes and assignee room-presence warning for each session
   const enhancedSessions = useMemo<EnhancedExamSession[]>(() => {
     return sessions.map((session) => {
       const monitoredClassesInRoom = session.classCounts.filter((c) => monitorClasses.has(c.className));
@@ -95,9 +98,23 @@ export function useAllMonitorsEnvelopes({
         envelopeAssignments
       );
       const responsibleClasses = responsibleClass ? [responsibleClass] : [];
-      return { ...session, responsibleClasses, isClaimedManual, assignmentInfo };
+      const assigneeRoomWarning = evaluateAssigneeRoomPresence({
+        session,
+        isClaimedManual,
+        assignmentInfo,
+        responsibleClasses,
+        loginUsers,
+        allRecords: records,
+      });
+      return {
+        ...session,
+        responsibleClasses,
+        isClaimedManual,
+        assignmentInfo,
+        assigneeRoomWarning,
+      };
     });
-  }, [sessions, monitorClasses, envelopeAssignments]);
+  }, [sessions, records, monitorClasses, envelopeAssignments, loginUsers]);
 
   const availableDates = useMemo(() => {
     const datesSet = new Set<string>();

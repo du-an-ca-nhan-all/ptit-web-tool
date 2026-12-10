@@ -64,7 +64,7 @@ export default function AllMonitorsEnvelopes({
     handleSaveQuickPrice,
     handleCancelClaim,
     handleResetFilters,
-  } = useAllMonitorsEnvelopes({ sessions, loginUsers, isAdmin });
+  } = useAllMonitorsEnvelopes({ sessions, records, loginUsers, isAdmin });
 
   return (
     <div className="p-4 md:p-8 max-w-7xl mx-auto w-full space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
