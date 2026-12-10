@@ -27,6 +27,16 @@ export { runExamScheduleReminders } from './telegram-dispatcher/examReminders';
 export { runWaterSupportReminders } from './telegram-dispatcher/waterSupportReminders';
 export type { RunWaterSupportRemindersOptions } from './telegram-dispatcher/waterSupportReminders';
 export type { WaterSupportReminderType } from './telegram-dispatcher/waterSupportFormatters';
+export {
+  dispatchWaterSupportAssignmentEvent,
+  buildWaterSupportAssignmentEventHtml,
+} from './telegram-dispatcher/waterSupportAssignmentEvents';
+export type {
+  WaterSupportAssignmentEventType,
+  WaterSupportCancelReason,
+  DispatchWaterSupportAssignmentParams,
+  DispatchWaterSupportAssignmentResult,
+} from './telegram-dispatcher/waterSupportAssignmentEvents';
 
 export { checkAndDispatchQldtAnnouncements } from './telegram-dispatcher/qldtAnnouncements';
 

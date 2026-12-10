@@ -4,6 +4,7 @@ import { parseJsonBody } from '@/src/lib/requestValidation';
 import { prisma } from '@/src/lib/prisma';
 import { logActivity } from '@/src/features/activity-logs/server/activityLogServerService';
 import { ACTIVITY_LOG_ACTIONS } from '@/src/features/activity-logs/types/activityLogActions';
+import { dispatchWaterSupportAssignmentEvent } from '@/src/features/telegram/server/telegramDispatcher';
 import { getAuthUser, verifyIsMonitorOrAdmin } from './auth';
 import { fetchEnvelopeConfirmationRecords, mapRecordsToAssignments } from './mappers';
 
@@ -135,7 +136,7 @@ export async function handlePostEnvelopeAssignment(req: NextRequest) {
       }
     }
 
-    const savedRecord = await prisma.$transaction(async (tx) => {
+    const { savedRecord, previousRecord } = await prisma.$transaction(async (tx) => {
       const existingRows = await tx.roomEnvelopeConfirmation.findMany({
         where: { sessionId: targetSessionId },
         orderBy: { updatedAt: 'desc' },
@@ -151,7 +152,7 @@ export async function handlePostEnvelopeAssignment(req: NextRequest) {
           });
         }
 
-        return tx.roomEnvelopeConfirmation.update({
+        const updated = await tx.roomEnvelopeConfirmation.update({
           where: { id: primary.id },
           data: {
             assignedClass: cleanClass,
@@ -169,9 +170,10 @@ export async function handlePostEnvelopeAssignment(req: NextRequest) {
             subject: subject ? String(subject).trim() : undefined,
           },
         });
+        return { savedRecord: updated, previousRecord: primary };
       }
 
-      return tx.roomEnvelopeConfirmation.create({
+      const created = await tx.roomEnvelopeConfirmation.create({
         data: {
           sessionId: targetSessionId,
           batchCode: resolvedBatchCode || null,
@@ -189,6 +191,7 @@ export async function handlePostEnvelopeAssignment(req: NextRequest) {
           note: note ? String(note).trim() : null,
         },
       });
+      return { savedRecord: created, previousRecord: null };
     });
 
     // Also sync custom price to ExamRoom table for global pricing calculations
@@ -246,6 +249,59 @@ export async function handlePostEnvelopeAssignment(req: NextRequest) {
       }${finalCustomPrice ? ` (Định mức tùy chỉnh: ${finalCustomPrice.toLocaleString('vi-VN')} đ)` : ''}`,
       metadata: savedRecord,
     });
+
+    // Gửi thông báo Telegram tới thành viên lớp khi được chỉ định hoặc bị hủy/chuyển phân công
+    const prevAssistantId = previousRecord?.assistantStudentId?.trim().toUpperCase() || null;
+    if (prevAssistantId !== finalAssistantId) {
+      if (prevAssistantId) {
+        const newAssigneeLabel = finalAssistantId
+          ? finalAssistantName && finalAssistantName.toUpperCase() !== finalAssistantId
+            ? `${finalAssistantName} (${finalAssistantId})`
+            : finalAssistantId
+          : null;
+
+        dispatchWaterSupportAssignmentEvent({
+          eventType: 'CANCELLED',
+          assistantStudentId: prevAssistantId,
+          assistantStudentName: previousRecord?.assistantStudentName,
+          sessionId: targetSessionId,
+          batchCode: savedRecord.batchCode || previousRecord?.batchCode || resolvedBatchCode,
+          room: savedRecord.room || previousRecord?.room || resolvedRoom,
+          date: savedRecord.date || previousRecord?.date || resolvedDate,
+          time: savedRecord.time || previousRecord?.time || resolvedTime,
+          subjectCode: savedRecord.subjectCode || previousRecord?.subjectCode,
+          subject: savedRecord.subject || previousRecord?.subject || resolvedSubject,
+          assignedClass: previousRecord?.assignedClass || cleanClass,
+          actorUsername: authUser.username,
+          actorName: claimedByName,
+          cancelReason: finalAssistantId ? 'REASSIGNED' : 'SWITCHED_TO_MONITOR',
+          newAssigneeLabel,
+        }).catch((err) =>
+          console.warn('[postHandler] Water support cancel Telegram notify error:', err)
+        );
+      }
+
+      if (finalAssistantId) {
+        dispatchWaterSupportAssignmentEvent({
+          eventType: 'ASSIGNED',
+          assistantStudentId: finalAssistantId,
+          assistantStudentName: finalAssistantName,
+          sessionId: targetSessionId,
+          batchCode: savedRecord.batchCode || resolvedBatchCode,
+          room: savedRecord.room || resolvedRoom,
+          date: savedRecord.date || resolvedDate,
+          time: savedRecord.time || resolvedTime,
+          subjectCode: savedRecord.subjectCode,
+          subject: savedRecord.subject || resolvedSubject,
+          assignedClass: cleanClass,
+          actorUsername: authUser.username,
+          actorName: claimedByName,
+          note: savedRecord.note,
+        }).catch((err) =>
+          console.warn('[postHandler] Water support assign Telegram notify error:', err)
+        );
+      }
+    }
 
     // Fetch all records to return updated map
     const records = await fetchEnvelopeConfirmationRecords();

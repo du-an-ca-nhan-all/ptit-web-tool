@@ -140,7 +140,7 @@ export default function NotificationOptionsGrid({
             )}
           </div>
           <div className="text-[10px] text-slate-400 mt-0.5">
-            Phân công nước uống (nhắc trước 1 ngày, đầu ngày &amp; 15p) &amp; bù trừ lớp
+            Phân công nước uống (chỉ định/hủy, nhắc trước 1 ngày, đầu ngày &amp; 15p) &amp; bù trừ lớp
           </div>
         </div>
       </label>

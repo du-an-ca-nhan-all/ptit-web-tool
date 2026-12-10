@@ -3,6 +3,7 @@ import { prisma } from '@/src/lib/prisma';
 import { checkIsAdmin } from '@/src/lib/auth';
 import { logActivity } from '@/src/features/activity-logs/server/activityLogServerService';
 import { ACTIVITY_LOG_ACTIONS } from '@/src/features/activity-logs/types/activityLogActions';
+import { dispatchWaterSupportAssignmentEvent } from '@/src/features/telegram/server/telegramDispatcher';
 import { getAuthUser, verifyIsMonitorOrAdmin } from './auth';
 import { fetchEnvelopeConfirmationRecords, mapRecordsToAssignments } from './mappers';
 
@@ -25,6 +26,10 @@ export async function handleDeleteEnvelopeAssignment(req: NextRequest) {
         return NextResponse.json({ error: 'Chỉ Quản trị viên mới có quyền xóa toàn bộ xác nhận phụ trách' }, { status: 403 });
       }
 
+      const assignedRecords = await prisma.roomEnvelopeConfirmation.findMany({
+        where: { assistantStudentId: { not: null } },
+      });
+
       const deletedCount = await prisma.roomEnvelopeConfirmation.deleteMany({});
 
       await logActivity({
@@ -37,6 +42,32 @@ export async function handleDeleteEnvelopeAssignment(req: NextRequest) {
         description: `Quản trị viên ${authUser.username} đã xóa toàn bộ danh sách xác nhận phụ trách nước uống (${deletedCount.count} phòng)`,
         metadata: { deletedCount: deletedCount.count },
       });
+
+      const recordsWithAssistant = assignedRecords.filter((rec) => rec.assistantStudentId?.trim());
+      if (recordsWithAssistant.length > 0) {
+        Promise.allSettled(
+          recordsWithAssistant.map((rec) =>
+            dispatchWaterSupportAssignmentEvent({
+              eventType: 'CANCELLED',
+              assistantStudentId: rec.assistantStudentId!,
+              assistantStudentName: rec.assistantStudentName,
+              sessionId: rec.sessionId,
+              batchCode: rec.batchCode,
+              room: rec.room,
+              date: rec.date,
+              time: rec.time,
+              subjectCode: rec.subjectCode,
+              subject: rec.subject,
+              assignedClass: rec.assignedClass,
+              actorUsername: authUser.username,
+              actorName: authUser.fullName || undefined,
+              cancelReason: 'CLEARED_ALL',
+            })
+          )
+        ).catch((err) =>
+          console.warn('[deleteHandler] Clear-all water support Telegram notify error:', err)
+        );
+      }
 
       return NextResponse.json({
         success: true,
@@ -72,6 +103,27 @@ export async function handleDeleteEnvelopeAssignment(req: NextRequest) {
         description: `${authUser.username} đã hủy xác nhận phụ trách nước phòng ${targetSessionId} (Lớp: ${existing.assignedClass})`,
         metadata: existing,
       });
+
+      if (existing.assistantStudentId?.trim()) {
+        dispatchWaterSupportAssignmentEvent({
+          eventType: 'CANCELLED',
+          assistantStudentId: existing.assistantStudentId,
+          assistantStudentName: existing.assistantStudentName,
+          sessionId: existing.sessionId,
+          batchCode: existing.batchCode,
+          room: existing.room,
+          date: existing.date,
+          time: existing.time,
+          subjectCode: existing.subjectCode,
+          subject: existing.subject,
+          assignedClass: existing.assignedClass,
+          actorUsername: authUser.username,
+          actorName: authUser.fullName || undefined,
+          cancelReason: 'CANCELLED_CLAIM',
+        }).catch((err) =>
+          console.warn('[deleteHandler] Cancel water support Telegram notify error:', err)
+        );
+      }
     }
 
     // Fetch updated list
