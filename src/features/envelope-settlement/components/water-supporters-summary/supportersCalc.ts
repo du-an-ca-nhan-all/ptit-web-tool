@@ -1,9 +1,14 @@
 import { ExamRecord, ExamSession, LoginUser, isUserAdmin, isUserMonitor } from '../../../../types';
-import { EnvelopeAssignment, EnvelopeAssignmentsMap } from '../../../../config/envelopeAssignmentConfig';
+import {
+  EnvelopeAssignment,
+  EnvelopeAssignmentsMap,
+  getEffectiveResponsibleClass,
+} from '../../../../config/envelopeAssignmentConfig';
 import { calculateRoomPrice, getDefaultRoomPrice } from '../../../../config/pricingConfig';
 import { evaluateAssigneeRoomPresence } from '../all-monitors-envelopes/assigneePresence';
 import { parseDate } from '../all-monitors-envelopes/utils';
 import {
+  ClassWaterCostBreakdown,
   SupporterRole,
   SupporterRoleFilter,
   SupporterRoomDetail,
@@ -146,6 +151,8 @@ export interface BuildWaterSupportersParams {
   records?: ExamRecord[];
   loginUsers?: LoginUser[];
   envelopeAssignments: EnvelopeAssignmentsMap;
+  /** Nếu truyền vào, chỉ lấy các phòng lớp này nhận và do lớp trưởng/thành viên lớp này đảm nhiệm */
+  onlyClass?: string;
 }
 
 /**
@@ -156,7 +163,9 @@ export function buildWaterSupportersList({
   records = [],
   loginUsers = [],
   envelopeAssignments,
+  onlyClass,
 }: BuildWaterSupportersParams): WaterSupporterItem[] {
+  const cleanOnlyClass = normalizeCode(onlyClass);
   const studentDirectory = new Map<string, { fullName: string; className: string }>();
 
   const registerRecord = (rec: ExamRecord) => {
@@ -186,7 +195,16 @@ export function buildWaterSupportersList({
       continue;
     }
 
+    const assignedClass = assignment.assignedClass.trim().toUpperCase();
+    if (cleanOnlyClass && assignedClass !== cleanOnlyClass) {
+      continue;
+    }
+
     const identity = resolveSupporterIdentity(assignment, loginUsers, studentDirectory);
+    if (cleanOnlyClass && identity.className && normalizeCode(identity.className) !== cleanOnlyClass) {
+      continue;
+    }
+
     const defaultRoomPrice = getDefaultRoomPrice({
       subject: session.subject,
       subjectCode: session.subjectCode,
@@ -205,7 +223,6 @@ export function buildWaterSupportersList({
         ? assignment.customPrice
         : calculatedPrice;
 
-    const assignedClass = assignment.assignedClass.trim().toUpperCase();
     const roomWarning = evaluateAssigneeRoomPresence({
       session,
       isClaimedManual: true,
@@ -373,4 +390,89 @@ export function computeSupportersStats(supporters: WaterSupporterItem[]): Suppor
       totalAbsentRooms: 0,
     }
   );
+}
+
+export function computeClassCostBreakdown(params: {
+  supporters: WaterSupporterItem[];
+  sessions: ExamSession[];
+  targetClass: string;
+  envelopeAssignments: EnvelopeAssignmentsMap;
+  loginUsers?: LoginUser[];
+}): ClassWaterCostBreakdown {
+  const { supporters, sessions, targetClass, envelopeAssignments, loginUsers = [] } = params;
+  const cleanTargetClass = normalizeCode(targetClass);
+
+  let totalClaimedRooms = 0;
+  let totalClaimedAmount = 0;
+  let monitorRoomsCount = 0;
+  let monitorTotalAmount = 0;
+  let monitorSupportersCount = 0;
+  let assistantRoomsCount = 0;
+  let assistantTotalAmount = 0;
+  let assistantSupportersCount = 0;
+  let totalAbsentRooms = 0;
+
+  for (const supporter of supporters) {
+    if (supporter.monitorRoomsCount > 0) monitorSupportersCount += 1;
+    if (supporter.assistantRoomsCount > 0) assistantSupportersCount += 1;
+    totalAbsentRooms += supporter.absentRoomsCount;
+
+    for (const room of supporter.rooms) {
+      totalClaimedRooms += 1;
+      totalClaimedAmount += room.roomPrice;
+      if (room.role === 'MONITOR') {
+        monitorRoomsCount += 1;
+        monitorTotalAmount += room.roomPrice;
+      } else {
+        assistantRoomsCount += 1;
+        assistantTotalAmount += room.roomPrice;
+      }
+    }
+  }
+
+  let unclaimedSuggestedRoomsCount = 0;
+  let unclaimedSuggestedAmount = 0;
+
+  if (cleanTargetClass) {
+    const monitorClasses = new Set<string>();
+    loginUsers.forEach((u) => {
+      if (isUserMonitor(u) && u.lop && u.lop.trim()) {
+        monitorClasses.add(u.lop.trim());
+      }
+    });
+
+    for (const session of sessions) {
+      const monitoredClassesInRoom = session.classCounts.filter((c) => monitorClasses.has(c.className));
+      const { responsibleClass, isClaimedManual } = getEffectiveResponsibleClass(
+        session,
+        monitoredClassesInRoom,
+        envelopeAssignments
+      );
+
+      if (!isClaimedManual && normalizeCode(responsibleClass) === cleanTargetClass) {
+        unclaimedSuggestedRoomsCount += 1;
+        unclaimedSuggestedAmount += calculateRoomPrice({
+          subject: session.subject,
+          subjectCode: session.subjectCode,
+          room: session.room,
+          examFormat: session.examFormat,
+          sessionKey: session.id,
+        });
+      }
+    }
+  }
+
+  return {
+    totalClaimedRooms,
+    totalClaimedAmount,
+    monitorRoomsCount,
+    monitorTotalAmount,
+    monitorSupportersCount,
+    assistantRoomsCount,
+    assistantTotalAmount,
+    assistantSupportersCount,
+    unclaimedSuggestedRoomsCount,
+    unclaimedSuggestedAmount,
+    totalAbsentRooms,
+  };
 }

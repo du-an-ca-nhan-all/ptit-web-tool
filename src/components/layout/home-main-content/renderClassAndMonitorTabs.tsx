@@ -13,6 +13,7 @@ import {
 } from '../../../features/classes-monitor';
 import {
   AllMonitorsEnvelopes,
+  MyClassWaterSummary,
   SettlementManager,
   WaterSupportersSummary,
 } from '../../../features/envelope-settlement';
@@ -169,18 +170,33 @@ export function renderClassAndMonitorTabs(
         records={records}
         sessions={sessions}
         loginUsers={loginUsers}
+        currentUser={effectiveUser}
         isAdmin={isAdmin}
-        onOpenSupporters={() => handleTabChange('envelope_supporters')}
+        onOpenSupporters={isAdmin ? () => handleTabChange('envelope_supporters') : undefined}
+        onOpenMyClassSupporters={() => handleTabChange('my_class_supporters')}
       />
     );
   }
 
-  if (activeTab === 'envelope_supporters') {
+  if (activeTab === 'envelope_supporters' && isAdmin) {
     return (
       <WaterSupportersSummary
         records={records}
         sessions={sessions}
         loginUsers={loginUsers}
+        activeBatch={activeBatch}
+        onBack={() => handleTabChange('envelope_all')}
+      />
+    );
+  }
+
+  if (activeTab === 'my_class_supporters') {
+    return (
+      <MyClassWaterSummary
+        records={records}
+        sessions={sessions}
+        loginUsers={loginUsers}
+        currentUser={effectiveUser}
         activeBatch={activeBatch}
         onBack={() => handleTabChange('envelope_all')}
       />

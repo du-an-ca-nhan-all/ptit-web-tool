@@ -28,6 +28,7 @@ interface SupportersFilterBarProps {
   };
   isFilterActive: boolean;
   onResetFilters: () => void;
+  hideClassFilter?: boolean;
 }
 
 export default function SupportersFilterBar({
@@ -44,10 +45,15 @@ export default function SupportersFilterBar({
   counts,
   isFilterActive,
   onResetFilters,
+  hideClassFilter = false,
 }: SupportersFilterBarProps) {
   return (
     <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-xs flex flex-col gap-3 shrink-0">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3 items-center">
+      <div
+        className={`grid grid-cols-1 ${
+          hideClassFilter ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3'
+        } gap-2.5 sm:gap-3 items-center`}
+      >
         {/* Search */}
         <div className="relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -70,21 +76,23 @@ export default function SupportersFilterBar({
         </div>
 
         {/* Class Filter */}
-        <div className="relative">
-          <GraduationCap className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <select
-            value={classFilter}
-            onChange={(e) => setClassFilter(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 hover:bg-white cursor-pointer transition-colors"
-          >
-            <option value="ALL">Tất cả các lớp ({availableClasses.length} lớp)</option>
-            {availableClasses.map((c) => (
-              <option key={c} value={c}>
-                Lớp: {c} {userClass && c.toUpperCase() === userClass.toUpperCase() ? '(Lớp bạn)' : ''}
-              </option>
-            ))}
-          </select>
-        </div>
+        {!hideClassFilter && (
+          <div className="relative">
+            <GraduationCap className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <select
+              value={classFilter}
+              onChange={(e) => setClassFilter(e.target.value)}
+              className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/50 hover:bg-white cursor-pointer transition-colors"
+            >
+              <option value="ALL">Tất cả các lớp ({availableClasses.length} lớp)</option>
+              {availableClasses.map((c) => (
+                <option key={c} value={c}>
+                  Lớp: {c} {userClass && c.toUpperCase() === userClass.toUpperCase() ? '(Lớp bạn)' : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {/* Sort & Reset */}
         <div className="flex items-center gap-2">
@@ -156,7 +164,9 @@ export default function SupportersFilterBar({
           <span>Lớp trưởng nhận ({counts.monitor})</span>
         </button>
 
-        {userClass && availableClasses.some((c) => c.toUpperCase() === userClass.toUpperCase()) && (
+        {!hideClassFilter &&
+          userClass &&
+          availableClasses.some((c) => c.toUpperCase() === userClass.toUpperCase()) && (
           <button
             type="button"
             onClick={() =>

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Calendar, Users, Wallet } from 'lucide-react';
+import { ArrowLeft, Calendar, ShieldCheck, Users, Wallet } from 'lucide-react';
 import {
   ENVELOPE_ASSIGNMENTS_CHANGED_EVENT,
   EnvelopeAssignmentsMap,
@@ -146,9 +146,13 @@ export default function WaterSupportersSummary({
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-lg sm:text-xl font-bold text-slate-800 flex items-center gap-2">
-              <Wallet className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-600 shrink-0" />
+              <Wallet className="w-5 h-5 sm:w-6 sm:h-6 text-indigo-600 shrink-0" />
               <span>Tổng Hợp Người Hỗ Trợ Nước</span>
             </h2>
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+              <ShieldCheck className="w-3 h-3 shrink-0" />
+              <span>Admin • Toàn trường</span>
+            </span>
             {activeBatch && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
                 <Calendar className="w-3 h-3 shrink-0" />

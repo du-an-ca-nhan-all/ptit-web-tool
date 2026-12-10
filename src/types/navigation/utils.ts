@@ -99,6 +99,9 @@ export const getNavigationPath = (
     case 'envelope_supporters':
       basePath = '/monitor/envelope-supporters';
       break;
+    case 'my_class_supporters':
+      basePath = '/monitor/my-class-supporters';
+      break;
     case 'settlement':
       basePath = '/monitor/settlement';
       break;

@@ -9,6 +9,7 @@ export const ADMIN_ONLY_TABS: NavigationTab[] = [
   'user_registrations',
   'database_backup',
   'announcements_admin',
+  'envelope_supporters',
 ];
 
 export const MONITOR_ONLY_TABS: NavigationTab[] = [
@@ -19,7 +20,7 @@ export const MONITOR_ONLY_TABS: NavigationTab[] = [
   'monitor',
   'envelope',
   'envelope_all',
-  'envelope_supporters',
+  'my_class_supporters',
   'settlement',
 ];
 
@@ -36,6 +37,7 @@ export const TABS_REQUIRING_EXAM_RECORDS: NavigationTab[] = [
   'envelope',
   'envelope_all',
   'envelope_supporters',
+  'my_class_supporters',
   'settlement',
 ];
 

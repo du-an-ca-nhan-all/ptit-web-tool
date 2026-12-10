@@ -11,6 +11,7 @@ interface UseAllMonitorsEnvelopesParams {
   sessions: ExamSession[];
   records?: ExamRecord[];
   loginUsers: LoginUser[];
+  currentUser?: LoginUser | null;
   isAdmin?: boolean;
 }
 
@@ -20,6 +21,7 @@ export function useAllMonitorsEnvelopes({
   sessions,
   records = [],
   loginUsers,
+  currentUser: currentUserProp,
   isAdmin,
 }: UseAllMonitorsEnvelopesParams) {
   const [searchTerm, setSearchTerm] = useState('');
@@ -54,17 +56,26 @@ export function useAllMonitorsEnvelopes({
   const { envelopeAssignments, pricingVersion } = actions;
 
   const currentUser = useMemo(() => {
+    if (currentUserProp) return currentUserProp;
     try {
       const saved = typeof window !== 'undefined' ? localStorage.getItem('currentUser') : null;
       return saved ? JSON.parse(saved) : null;
     } catch {
       return null;
     }
-  }, []);
+  }, [currentUserProp]);
 
   const userClass = useMemo(() => {
-    return currentUser?.lop?.trim() || '';
-  }, [currentUser]);
+    if (currentUser?.lop?.trim()) return currentUser.lop.trim();
+    const uname = (currentUser?.username || '').trim().toUpperCase();
+    if (uname) {
+      const matched = loginUsers.find(
+        (u) => (u.username || '').trim().toUpperCase() === uname && u.lop?.trim()
+      );
+      if (matched?.lop) return matched.lop.trim();
+    }
+    return '';
+  }, [currentUser, loginUsers]);
 
   const effectiveIsAdmin = useMemo(() => {
     if (typeof isAdmin === 'boolean') return isAdmin;

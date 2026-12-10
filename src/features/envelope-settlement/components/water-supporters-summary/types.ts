@@ -15,6 +15,15 @@ export interface WaterSupportersSummaryProps {
   onBack?: () => void;
 }
 
+export interface MyClassWaterSummaryProps {
+  sessions?: ExamSession[];
+  records?: ExamRecord[];
+  loginUsers?: LoginUser[];
+  currentUser?: LoginUser | null;
+  activeBatch?: ExamBatchItem | null;
+  onBack?: () => void;
+}
+
 export interface SupporterRoomDetail {
   sessionId: string;
   session: ExamSession;
@@ -55,5 +64,19 @@ export interface SupportersAggregateStats {
   totalAmount: number;
   totalAssistantSupporters: number;
   totalMonitorSupporters: number;
+  totalAbsentRooms: number;
+}
+
+export interface ClassWaterCostBreakdown {
+  totalClaimedRooms: number;
+  totalClaimedAmount: number;
+  monitorRoomsCount: number;
+  monitorTotalAmount: number;
+  monitorSupportersCount: number;
+  assistantRoomsCount: number;
+  assistantTotalAmount: number;
+  assistantSupportersCount: number;
+  unclaimedSuggestedRoomsCount: number;
+  unclaimedSuggestedAmount: number;
   totalAbsentRooms: number;
 }

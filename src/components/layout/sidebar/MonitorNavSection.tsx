@@ -81,7 +81,8 @@ export function MonitorNavSection({
           isActive={
             activeTab === 'envelope_all' ||
             activeTab === 'envelope' ||
-            activeTab === 'envelope_supporters'
+            activeTab === 'envelope_supporters' ||
+            activeTab === 'my_class_supporters'
           }
           activeClassName={AMBER_ACTIVE}
           onClick={() => onTabChange('envelope_all')}

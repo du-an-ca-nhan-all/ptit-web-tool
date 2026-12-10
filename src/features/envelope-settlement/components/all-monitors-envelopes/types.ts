@@ -5,8 +5,10 @@ export interface AllMonitorsEnvelopesProps {
   sessions?: ExamSession[];
   records?: ExamRecord[];
   loginUsers?: LoginUser[];
+  currentUser?: LoginUser | null;
   isAdmin?: boolean;
   onOpenSupporters?: () => void;
+  onOpenMyClassSupporters?: () => void;
 }
 
 export type EnvelopeFilterStatus =

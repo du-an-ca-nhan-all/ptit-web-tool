@@ -17,6 +17,7 @@ interface SupportersMobileListProps {
   stats: SupportersAggregateStats;
   expandedKeys: Set<string>;
   onToggleExpand: (key: string) => void;
+  totalLabel?: string;
 }
 
 export default function SupportersMobileList({
@@ -24,6 +25,7 @@ export default function SupportersMobileList({
   stats,
   expandedKeys,
   onToggleExpand,
+  totalLabel = 'Tổng cộng',
 }: SupportersMobileListProps) {
   return (
     <div className="block md:hidden p-3 space-y-3">
@@ -179,7 +181,7 @@ export default function SupportersMobileList({
       {/* Mobile Grand Total */}
       <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-center justify-between gap-2">
         <div>
-          <p className="text-[11px] font-extrabold text-amber-900 uppercase">Tổng cộng</p>
+          <p className="text-[11px] font-extrabold text-amber-900 uppercase">{totalLabel}</p>
           <p className="text-xs text-amber-800 font-semibold">
             {stats.totalSupporters} người • {stats.totalClaimedRooms} phòng
           </p>

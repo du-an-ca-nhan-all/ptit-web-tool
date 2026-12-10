@@ -1,5 +1,5 @@
 import React from 'react';
-import { Mail, Coffee, Settings, Wallet } from 'lucide-react';
+import { Mail, Coffee, Settings, ShieldCheck, Wallet } from 'lucide-react';
 import PricingConfigModal from './PricingConfigModal';
 import AssignEnvelopeModal from './AssignEnvelopeModal';
 import QuickEditPriceModal from './QuickEditPriceModal';
@@ -16,8 +16,10 @@ export default function AllMonitorsEnvelopes({
   sessions = [],
   records = [],
   loginUsers = [],
+  currentUser,
   isAdmin,
   onOpenSupporters,
+  onOpenMyClassSupporters,
 }: AllMonitorsEnvelopesProps) {
   const {
     searchTerm,
@@ -65,7 +67,7 @@ export default function AllMonitorsEnvelopes({
     handleSaveQuickPrice,
     handleCancelClaim,
     handleResetFilters,
-  } = useAllMonitorsEnvelopes({ sessions, records, loginUsers, isAdmin });
+  } = useAllMonitorsEnvelopes({ sessions, records, loginUsers, currentUser, isAdmin });
 
   return (
     <div className="p-4 md:p-8 max-w-7xl mx-auto w-full space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
@@ -82,15 +84,26 @@ export default function AllMonitorsEnvelopes({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {onOpenSupporters && (
+          {onOpenMyClassSupporters && userClass && (
+            <button
+              type="button"
+              onClick={onOpenMyClassSupporters}
+              className="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs active:scale-95"
+              title={`Xem chi phí nước và số tiền từng thành viên lớp ${userClass} đang cầm`}
+            >
+              <Wallet className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Chi phí &amp; hỗ trợ lớp {userClass}</span>
+            </button>
+          )}
+          {effectiveIsAdmin && onOpenSupporters && (
             <button
               type="button"
               onClick={onOpenSupporters}
-              className="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs active:scale-95"
-              title="Xem danh sách người đã nhận hỗ trợ nước và tổng tiền hỗ trợ theo đợt thi"
+              className="px-3.5 py-2 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs active:scale-95"
+              title="Dành cho Admin: Xem danh sách người hỗ trợ nước và tổng kinh phí toàn trường theo đợt thi"
             >
-              <Wallet className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Tổng hợp người hỗ trợ</span>
+              <ShieldCheck className="w-3.5 h-3.5 text-purple-600" />
+              <span>Tổng hợp toàn trường</span>
             </button>
           )}
           {effectiveIsAdmin && (

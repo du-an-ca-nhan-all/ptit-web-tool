@@ -11,6 +11,7 @@ export type NavigationTab =
   | 'envelope'
   | 'envelope_all'
   | 'envelope_supporters'
+  | 'my_class_supporters'
   | 'settlement'
   | 'settings'
   | 'monitors_list'

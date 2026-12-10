@@ -17,6 +17,9 @@ interface SupportersTableProps {
   stats: SupportersAggregateStats;
   expandedKeys: Set<string>;
   onToggleExpand: (key: string) => void;
+  amountColumnLabel?: string;
+  totalLabel?: string;
+  hideAssignedClasses?: boolean;
 }
 
 export default function SupportersTable({
@@ -24,6 +27,9 @@ export default function SupportersTable({
   stats,
   expandedKeys,
   onToggleExpand,
+  amountColumnLabel = 'Tổng tiền hỗ trợ',
+  totalLabel = 'Tổng cộng',
+  hideAssignedClasses = false,
 }: SupportersTableProps) {
   return (
     <div className="hidden md:block overflow-x-auto">
@@ -37,13 +43,13 @@ export default function SupportersTable({
               Người nhận hỗ trợ
             </th>
             <th className="px-4 py-3.5 text-xs font-bold text-slate-500 uppercase tracking-wider w-44">
-              Lớp / Vai trò
+              {hideAssignedClasses ? 'Vai trò' : 'Lớp / Vai trò'}
             </th>
             <th className="px-4 py-3.5 text-xs font-bold text-slate-500 uppercase tracking-wider w-36 text-center">
               Số phòng nhận
             </th>
             <th className="px-4 py-3.5 text-xs font-bold text-slate-500 uppercase tracking-wider w-48 text-right">
-              Tổng tiền hỗ trợ
+              {amountColumnLabel}
             </th>
             <th className="px-4 py-3.5 text-xs font-bold text-slate-500 uppercase tracking-wider w-24 text-center">
               Chi tiết
@@ -122,7 +128,7 @@ export default function SupportersTable({
                           </span>
                         )}
                       </div>
-                      {supporter.assignedClasses.length > 0 && (
+                      {!hideAssignedClasses && supporter.assignedClasses.length > 0 && (
                         <span className="text-[11px] text-slate-500">
                           Phụ trách: <strong className="text-slate-700">{supporter.assignedClasses.join(', ')}</strong>
                         </span>
@@ -258,7 +264,7 @@ export default function SupportersTable({
         <tfoot className="bg-amber-50/70 border-t-2 border-amber-200">
           <tr>
             <td colSpan={3} className="px-4 py-3.5 text-xs font-extrabold text-slate-700 uppercase">
-              Tổng cộng ({stats.totalSupporters} người hỗ trợ)
+              {totalLabel} ({stats.totalSupporters} người hỗ trợ)
             </td>
             <td className="px-4 py-3.5 text-center text-xs font-extrabold text-slate-800">
               {stats.totalClaimedRooms} phòng
