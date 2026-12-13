@@ -14,7 +14,6 @@ import {
 import { AdminTelegramBotManager } from '../../../features/telegram';
 import { AdminAnnouncementsManager } from '../../../features/announcements';
 import { ActivityLogsManager } from '../../../features/activity-logs';
-import { DatabaseBackupManager } from '../../../features/database-backup';
 import { RemindersManager } from '../../../features/reminders';
 import { MyWaterSupportView } from '../../../features/envelope-settlement';
 import type { NavigationTab, ProfileSubTab } from '../../../types/navigation';
@@ -140,10 +139,6 @@ export function renderAdminAndUserTabs(
 
   if (activeTab === 'user_registrations' && isAdmin) {
     return <AdminRegistrationManager currentUser={effectiveUser!} />;
-  }
-
-  if (activeTab === 'database_backup' && isAdmin) {
-    return <DatabaseBackupManager currentUser={effectiveUser!} />;
   }
 
   if (activeTab === 'announcements_admin' && isAdmin) {

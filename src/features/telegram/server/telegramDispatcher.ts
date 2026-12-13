@@ -67,8 +67,6 @@ export {
 
 export {
   dispatchNewUserRegistered,
-  dispatchDatabaseExportOrBackup,
-  dispatchDatabaseRestore,
   dispatchExamBatchImportedToAdmin,
 } from './telegram-dispatcher/adminEvents';
 

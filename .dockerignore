@@ -5,8 +5,7 @@ node_modules
 .idea
 .playwright-mcp
 dist
-backups/*.json
-backups/*.sqlite
+backups
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

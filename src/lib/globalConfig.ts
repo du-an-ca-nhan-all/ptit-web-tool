@@ -19,32 +19,7 @@ export interface TelegramAdminConfigValue {
   botToken?: string | null; // Bot token riêng (nếu rỗng sẽ dùng System Bot)
   // Các cấu hình riêng cho từng loại notice:
   notifyOnNewUser: boolean; // Thông báo khi có thành viên / người đăng ký mới (Mặc định: true)
-  notifyOnDbBackup: boolean; // Thông báo khi có Sao Lưu & Xuất Dữ Liệu DB (Mặc định: true)
-  notifyOnDbRestore: boolean; // Thông báo khi Phục Hồi Dữ Liệu DB (Mặc định: true)
   notifyOnExamBatchImport?: boolean; // Thông báo khi Import đợt thi mới (Mặc định: true)
-  lastTestedAt?: string | null;
-  lastTestStatus?: 'SUCCESS' | 'FAILED' | null;
-  lastTestError?: string | null;
-}
-
-export interface BackupTelegramConfigValue {
-  isEnabled: boolean;
-  chatId: string;
-  threadId?: string | null;
-  botToken?: string | null; // Nếu rỗng sẽ dùng System Bot
-  sendSql?: boolean; // Gửi file SQL Dump PostgreSQL (.sql)
-  sendSqlite?: boolean; // Legacy fallback
-  sendJson?: boolean; // Legacy fallback
-  autoBackupEnabled?: boolean;
-  scheduleTime?: string; // Mặc định: '10:00' (10h sáng hàng ngày)
-  notifyOnDbBackup?: boolean; // Thông báo khi Sao Lưu & Xuất Dữ Liệu DB (Mặc định: true)
-  notifyOnNewUser?: boolean; // Thông báo khi có Người Đăng Ký Mới (Mặc định: true)
-  notifyOnDbRestore?: boolean; // Thông báo khi Phục Hồi Dữ Liệu DB (Mặc định: true)
-  lastAutoBackupDate?: string | null; // YYYY-MM-DD
-  lastBackupSentAt?: string | null;
-  lastBackupStatus?: 'SUCCESS' | 'FAILED' | null;
-  lastBackupError?: string | null;
-  lastBackupFiles?: string[] | null;
   lastTestedAt?: string | null;
   lastTestStatus?: 'SUCCESS' | 'FAILED' | null;
   lastTestError?: string | null;
@@ -87,7 +62,6 @@ export interface GlobalNightlySyncConfigValue {
 export const GLOBAL_CONFIG_KEYS = {
   TELEGRAM_BOT: 'telegram_bot',
   TELEGRAM_ADMIN: 'telegram_admin',
-  BACKUP_TELEGRAM: 'backup_telegram',
   GLOBAL_NIGHTLY_SYNC: 'global_nightly_sync',
 } as const;
 
@@ -199,30 +173,10 @@ export async function getAllGlobalConfigs(): Promise<
 }
 
 /**
- * Lấy cấu hình kênh thông báo quản trị (telegram_admin), fallback về backup_telegram nếu chưa tạo
+ * Lấy cấu hình kênh thông báo quản trị (telegram_admin)
  */
 export async function getTelegramAdminConfig(): Promise<TelegramAdminConfigValue | null> {
-  const config = await getGlobalConfig<TelegramAdminConfigValue>(GLOBAL_CONFIG_KEYS.TELEGRAM_ADMIN);
-  if (config) {
-    return config;
-  }
-
-  // Fallback: nếu chưa có telegram_admin, lấy từ backup_telegram để tương thích ngược
-  const backup = await getGlobalConfig<BackupTelegramConfigValue>(GLOBAL_CONFIG_KEYS.BACKUP_TELEGRAM);
-  if (backup && backup.chatId) {
-    return {
-      isEnabled: backup.isEnabled ?? true,
-      chatId: backup.chatId,
-      threadId: backup.threadId || null,
-      botToken: backup.botToken || null,
-      notifyOnNewUser: backup.notifyOnNewUser !== false,
-      notifyOnDbBackup: backup.notifyOnDbBackup !== false,
-      notifyOnDbRestore: backup.notifyOnDbRestore !== false,
-      notifyOnExamBatchImport: true,
-    };
-  }
-
-  return null;
+  return await getGlobalConfig<TelegramAdminConfigValue>(GLOBAL_CONFIG_KEYS.TELEGRAM_ADMIN);
 }
 
 /**
@@ -234,8 +188,6 @@ export async function saveTelegramAdminConfig(params: {
   botToken?: string | null;
   isEnabled?: boolean;
   notifyOnNewUser?: boolean;
-  notifyOnDbBackup?: boolean;
-  notifyOnDbRestore?: boolean;
   notifyOnExamBatchImport?: boolean;
 }): Promise<TelegramAdminConfigValue> {
   const {
@@ -244,8 +196,6 @@ export async function saveTelegramAdminConfig(params: {
     botToken,
     isEnabled = true,
     notifyOnNewUser = true,
-    notifyOnDbBackup = true,
-    notifyOnDbRestore = true,
     notifyOnExamBatchImport = true,
   } = params;
 
@@ -261,8 +211,6 @@ export async function saveTelegramAdminConfig(params: {
     threadId: threadId ? String(threadId).trim() : null,
     botToken: botToken ? botToken.trim() : (existing?.botToken || null),
     notifyOnNewUser: Boolean(notifyOnNewUser),
-    notifyOnDbBackup: Boolean(notifyOnDbBackup),
-    notifyOnDbRestore: Boolean(notifyOnDbRestore),
     notifyOnExamBatchImport: Boolean(notifyOnExamBatchImport),
     lastTestedAt: existing?.lastTestedAt || null,
     lastTestStatus: existing?.lastTestStatus || null,

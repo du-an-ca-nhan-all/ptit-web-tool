@@ -125,8 +125,6 @@ export async function handleAdminBotAction({
       botToken,
       isEnabled,
       notifyOnNewUser,
-      notifyOnDbBackup,
-      notifyOnDbRestore,
       notifyOnExamBatchImport,
     } = body;
 
@@ -137,8 +135,6 @@ export async function handleAdminBotAction({
         botToken,
         isEnabled,
         notifyOnNewUser,
-        notifyOnDbBackup,
-        notifyOnDbRestore,
         notifyOnExamBatchImport,
       });
 
@@ -153,8 +149,6 @@ export async function handleAdminBotAction({
           threadId,
           isEnabled,
           notifyOnNewUser: savedConfig.notifyOnNewUser,
-          notifyOnDbBackup: savedConfig.notifyOnDbBackup,
-          notifyOnDbRestore: savedConfig.notifyOnDbRestore,
           notifyOnExamBatchImport: savedConfig.notifyOnExamBatchImport,
         },
       });
@@ -189,7 +183,7 @@ export async function handleAdminBotAction({
     if (tokenRes.errorResponse) return tokenRes.errorResponse;
 
     const now = new Date();
-    const testMsg = `🔔 <b>KIỂM TRA KẾT NỐI KÊNH ADMIN (telegram_admin)</b>\n━━━━━━━━━━━━━━━━━━━━━━━━━\n🛡️ <b>PTIT EduSync Security & Management Hub</b>\n👤 Thực hiện bởi: <b>${authUser.username}</b> (Admin)\n📌 Chat ID: <code>${chatId}</code>${threadId ? `\n🏷️ Thread/Topic: <code>${threadId}</code>` : ''}\n━━━━━━━━━━━━━━━━━━━━━━━━━\n✅ <i>Kết nối hoạt động bình thường! Kênh này sẵn sàng tiếp nhận notice người đăng ký mới, sao lưu & xuất DB, phục hồi dữ liệu...</i>\n⏰ <i>Thời gian: ${now.toLocaleTimeString('vi-VN')} - ${now.toLocaleDateString('vi-VN')}</i>`;
+    const testMsg = `🔔 <b>KIỂM TRA KẾT NỐI KÊNH ADMIN (telegram_admin)</b>\n━━━━━━━━━━━━━━━━━━━━━━━━━\n🛡️ <b>PTIT EduSync Security & Management Hub</b>\n👤 Thực hiện bởi: <b>${authUser.username}</b> (Admin)\n📌 Chat ID: <code>${chatId}</code>${threadId ? `\n🏷️ Thread/Topic: <code>${threadId}</code>` : ''}\n━━━━━━━━━━━━━━━━━━━━━━━━━\n✅ <i>Kết nối hoạt động bình thường! Kênh này sẵn sàng tiếp nhận thông báo người đăng ký mới, import đợt thi mới và các cảnh báo quản trị hệ thống.</i>\n⏰ <i>Thời gian: ${now.toLocaleTimeString('vi-VN')} - ${now.toLocaleDateString('vi-VN')}</i>`;
 
     const sendRes = await sendTelegramMessage({
       botToken: tokenRes.token,

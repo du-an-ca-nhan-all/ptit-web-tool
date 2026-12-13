@@ -1,9 +1,9 @@
 import React from 'react';
 import {
   AlertCircle,
+  BellRing,
   Check,
   CheckCircle2,
-  Database,
   Hash,
   MessageSquare,
   Radio,
@@ -11,23 +11,22 @@ import {
   Send,
 } from 'lucide-react';
 import { parseTopicInput } from '../../utils/telegramParser';
-import BackupAlertsSidebar from './BackupAlertsSidebar';
-import BackupEventTriggersSection from './BackupEventTriggersSection';
-import BackupScheduleSection from './BackupScheduleSection';
-import { useBackupAlertsConfig } from './useBackupAlertsConfig';
+import AdminAlertsSidebar from './AdminAlertsSidebar';
+import AdminEventTriggersSection from './AdminEventTriggersSection';
+import { useAdminAlertsConfig } from './useAdminAlertsConfig';
 import { applyTelegramChatInput } from './utils';
 
-interface BackupAlertsTabProps {
+interface AdminAlertsTabProps {
   systemBot: any | null;
-  backup: ReturnType<typeof useBackupAlertsConfig>;
-  onOpenAutoDetectForBackup: () => void;
+  adminAlerts: ReturnType<typeof useAdminAlertsConfig>;
+  onOpenAutoDetectForAdmin: () => void;
 }
 
-export default function BackupAlertsTab({
+export default function AdminAlertsTab({
   systemBot,
-  backup,
-  onOpenAutoDetectForBackup,
-}: BackupAlertsTabProps) {
+  adminAlerts,
+  onOpenAutoDetectForAdmin,
+}: AdminAlertsTabProps) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-in fade-in duration-200">
       {/* Main Settings Form */}
@@ -35,15 +34,14 @@ export default function BackupAlertsTab({
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <div className="flex items-center gap-3">
             <div className="p-2.5 bg-sky-50 text-sky-600 rounded-2xl">
-              <Database className="w-5 h-5" />
+              <BellRing className="w-5 h-5" />
             </div>
             <div>
               <h3 className="text-base font-black text-slate-800">
-                Cấu Hình Sao Lưu & Gửi Lên Telegram Cho Admin
+                Cấu Hình Thông Báo Telegram Cho Admin
               </h3>
               <p className="text-xs text-slate-500">
-                Quản lý kênh tiếp nhận bản sao lưu tự động & các sự kiện cảnh báo quan trọng trong
-                hệ thống
+                Quản lý kênh tiếp nhận các sự kiện và cảnh báo quản trị quan trọng trong hệ thống
               </p>
             </div>
           </div>
@@ -51,24 +49,26 @@ export default function BackupAlertsTab({
           <div className="flex items-center gap-2">
             <span
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold ${
-                backup.telIsEnabled && backup.telChatId
+                adminAlerts.telIsEnabled && adminAlerts.telChatId
                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                   : 'bg-slate-100 text-slate-500 border border-slate-200'
               }`}
             >
               <span
                 className={`w-2 h-2 rounded-full ${
-                  backup.telIsEnabled && backup.telChatId
+                  adminAlerts.telIsEnabled && adminAlerts.telChatId
                     ? 'bg-emerald-500 animate-pulse'
                     : 'bg-slate-400'
                 }`}
               />
-              {backup.telIsEnabled && backup.telChatId ? 'Đang kích hoạt' : 'Chưa cấu hình'}
+              {adminAlerts.telIsEnabled && adminAlerts.telChatId
+                ? 'Đang kích hoạt'
+                : 'Chưa cấu hình'}
             </span>
           </div>
         </div>
 
-        <form onSubmit={backup.handleSaveBackupTelegramConfig} className="flex flex-col gap-5">
+        <form onSubmit={adminAlerts.handleSaveAdminTelegramConfig} className="flex flex-col gap-5">
           {/* Destination: Chat ID & Thread ID */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -80,7 +80,7 @@ export default function BackupAlertsTab({
                 </label>
                 <button
                   type="button"
-                  onClick={onOpenAutoDetectForBackup}
+                  onClick={onOpenAutoDetectForAdmin}
                   className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 px-2 py-0.5 rounded-md border border-sky-200 cursor-pointer shadow-2xs"
                 >
                   <Radio className="w-2.5 h-2.5 text-sky-600 animate-pulse" />
@@ -89,9 +89,13 @@ export default function BackupAlertsTab({
               </div>
               <input
                 type="text"
-                value={backup.telChatId}
+                value={adminAlerts.telChatId}
                 onChange={(e) =>
-                  applyTelegramChatInput(e.target.value, backup.setTelChatId, backup.setTelThreadId)
+                  applyTelegramChatInput(
+                    e.target.value,
+                    adminAlerts.setTelChatId,
+                    adminAlerts.setTelThreadId
+                  )
                 }
                 placeholder="Ví dụ: -100123456789 hoặc dán link Telegram"
                 className="w-full bg-slate-50 border border-slate-300 rounded-2xl px-4 py-2.5 text-xs font-mono text-slate-800 focus:bg-white focus:ring-2 focus:ring-sky-500 outline-none"
@@ -110,10 +114,10 @@ export default function BackupAlertsTab({
               </label>
               <input
                 type="text"
-                value={backup.telThreadId}
+                value={adminAlerts.telThreadId}
                 onChange={(e) => {
                   const parsedTopic = parseTopicInput(e.target.value);
-                  backup.setTelThreadId(parsedTopic || e.target.value);
+                  adminAlerts.setTelThreadId(parsedTopic || e.target.value);
                 }}
                 placeholder="Để trống hoặc dán link Topic"
                 className="w-full bg-slate-50 border border-slate-300 rounded-2xl px-4 py-2.5 text-xs font-mono text-slate-800 focus:bg-white focus:ring-2 focus:ring-sky-500 outline-none"
@@ -124,40 +128,27 @@ export default function BackupAlertsTab({
             </div>
           </div>
 
-          <BackupEventTriggersSection
+          <AdminEventTriggersSection
             systemBot={systemBot}
-            useCustomBackupBot={backup.useCustomBackupBot}
-            setUseCustomBackupBot={backup.setUseCustomBackupBot}
-            telBackupBotToken={backup.telBackupBotToken}
-            setTelBackupBotToken={backup.setTelBackupBotToken}
-            telNotifyOnDbBackup={backup.telNotifyOnDbBackup}
-            setTelNotifyOnDbBackup={backup.setTelNotifyOnDbBackup}
-            telNotifyOnNewUser={backup.telNotifyOnNewUser}
-            setTelNotifyOnNewUser={backup.setTelNotifyOnNewUser}
-            telNotifyOnDbRestore={backup.telNotifyOnDbRestore}
-            setTelNotifyOnDbRestore={backup.setTelNotifyOnDbRestore}
-            telNotifyOnExamBatchImport={backup.telNotifyOnExamBatchImport}
-            setTelNotifyOnExamBatchImport={backup.setTelNotifyOnExamBatchImport}
-          />
-
-          <BackupScheduleSection
-            telAutoBackupEnabled={backup.telAutoBackupEnabled}
-            setTelAutoBackupEnabled={backup.setTelAutoBackupEnabled}
-            telScheduleTime={backup.telScheduleTime}
-            setTelScheduleTime={backup.setTelScheduleTime}
-            telSendSql={backup.telSendSql}
-            setTelSendSql={backup.setTelSendSql}
+            useCustomAdminBot={adminAlerts.useCustomAdminBot}
+            setUseCustomAdminBot={adminAlerts.setUseCustomAdminBot}
+            telAdminBotToken={adminAlerts.telAdminBotToken}
+            setTelAdminBotToken={adminAlerts.setTelAdminBotToken}
+            telNotifyOnNewUser={adminAlerts.telNotifyOnNewUser}
+            setTelNotifyOnNewUser={adminAlerts.setTelNotifyOnNewUser}
+            telNotifyOnExamBatchImport={adminAlerts.telNotifyOnExamBatchImport}
+            setTelNotifyOnExamBatchImport={adminAlerts.setTelNotifyOnExamBatchImport}
           />
 
           {/* Action Buttons */}
           <div className="flex items-center justify-between pt-2 border-t border-slate-100 flex-wrap gap-3">
             <button
               type="button"
-              onClick={backup.handleTestBackupTelegram}
-              disabled={backup.isTestingBackupConfig || !backup.telChatId.trim()}
+              onClick={adminAlerts.handleTestAdminTelegram}
+              disabled={adminAlerts.isTestingAdminConfig || !adminAlerts.telChatId.trim()}
               className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
-              {backup.isTestingBackupConfig ? (
+              {adminAlerts.isTestingAdminConfig ? (
                 <RefreshCw className="w-4 h-4 animate-spin text-slate-600" />
               ) : (
                 <Send className="w-4 h-4 text-sky-600" />
@@ -167,47 +158,43 @@ export default function BackupAlertsTab({
 
             <button
               type="submit"
-              disabled={backup.isSavingBackupConfig || !backup.telChatId.trim()}
+              disabled={adminAlerts.isSavingAdminConfig || !adminAlerts.telChatId.trim()}
               className="px-6 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-2xl text-xs font-bold transition shadow-md shadow-sky-600/20 flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
-              {backup.isSavingBackupConfig ? (
+              {adminAlerts.isSavingAdminConfig ? (
                 <RefreshCw className="w-4 h-4 animate-spin" />
               ) : (
                 <Check className="w-4 h-4" />
               )}
-              <span>Lưu Cấu Hình Sao Lưu Telegram</span>
+              <span>Lưu Cấu Hình Thông Báo Admin</span>
             </button>
           </div>
 
-          {backup.backupTestResult && (
+          {adminAlerts.adminTestResult && (
             <div
               className={`p-4 rounded-2xl text-xs font-bold flex items-center gap-2.5 ${
-                backup.backupTestResult.success
+                adminAlerts.adminTestResult.success
                   ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
                   : 'bg-rose-50 text-rose-800 border border-rose-200'
               }`}
             >
-              {backup.backupTestResult.success ? (
+              {adminAlerts.adminTestResult.success ? (
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               ) : (
                 <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
               )}
               <span>
-                {backup.backupTestResult.success
-                  ? backup.backupTestResult.message
-                  : backup.backupTestResult.error}
+                {adminAlerts.adminTestResult.success
+                  ? adminAlerts.adminTestResult.message
+                  : adminAlerts.adminTestResult.error}
               </span>
             </div>
           )}
         </form>
       </div>
 
-      {/* Right Info & Instant Action Card */}
-      <BackupAlertsSidebar
-        telChatId={backup.telChatId}
-        isSendingInstantBackup={backup.isSendingInstantBackup}
-        onSendInstantBackup={backup.handleSendInstantBackupToTelegram}
-      />
+      {/* Right Guide Card */}
+      <AdminAlertsSidebar />
     </div>
   );
 }

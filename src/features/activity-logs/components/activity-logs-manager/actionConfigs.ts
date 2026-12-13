@@ -3,7 +3,6 @@ import {
   User,
   Shield,
   Clock,
-  Database,
   ArrowRightLeft,
   Crown,
   Key,
@@ -29,8 +28,6 @@ import {
   Pause,
   UserCheck,
   UserX,
-  Archive,
-  Download,
   Zap,
 } from 'lucide-react';
 import { ActionConfigItem } from './types';
@@ -147,14 +144,6 @@ export const ACTION_CONFIGS: Record<string, ActionConfigItem> = {
   DELETE_ANNOUNCEMENT: { label: 'Xóa Thông Báo Web', bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', icon: Trash2, category: 'TELEGRAM' },
   BULK_DELETE_ANNOUNCEMENTS: { label: 'Xóa Loạt Thông Báo Web', bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', icon: Trash2, category: 'TELEGRAM' },
 
-  // 8. Sao lưu & Quản trị Hệ thống
-  DOWNLOAD_BACKUP: { label: 'Tải Bản Sao Lưu', bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200', icon: Download, category: 'SYSTEM' },
-  EXPORT_SQL_DATABASE: { label: 'Xuất SQL Database', bg: 'bg-violet-50', text: 'text-violet-700', border: 'border-violet-200', icon: Database, category: 'SYSTEM' },
-  RESTORE_DATABASE: { label: 'Phục Hồi CSDL', bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', icon: RotateCcw, category: 'SYSTEM' },
-  SAVE_BACKUP_TELEGRAM_CONFIG: { label: 'Lưu Cấu Hình Auto Backup', bg: 'bg-sky-50', text: 'text-sky-700', border: 'border-sky-200', icon: Database, category: 'SYSTEM' },
-  TEST_BACKUP_TELEGRAM: { label: 'Test Gửi Backup Telegram', bg: 'bg-cyan-50', text: 'text-cyan-700', border: 'border-cyan-200', icon: Send, category: 'SYSTEM' },
-  SEND_BACKUP_TELEGRAM: { label: 'Gửi Backup Sang Telegram', bg: 'bg-sky-50', text: 'text-sky-700', border: 'border-sky-200', icon: Send, category: 'SYSTEM' },
-  CREATE_SERVER_BACKUP: { label: 'Tạo Bản Sao Lưu Máy Chủ', bg: 'bg-indigo-50', text: 'text-indigo-700', border: 'border-indigo-200', icon: Archive, category: 'SYSTEM' },
-  DELETE_SERVER_BACKUP: { label: 'Xóa Bản Sao Lưu Máy Chủ', bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', icon: Trash2, category: 'SYSTEM' },
+  // 8. Quản trị Hệ thống
   DELETE_LOGS: { label: 'Dọn Dẹp / Xóa Nhật Ký', bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', icon: Trash2, category: 'SYSTEM' },
 };

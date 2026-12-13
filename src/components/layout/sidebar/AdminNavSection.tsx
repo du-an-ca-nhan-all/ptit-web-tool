@@ -2,7 +2,6 @@
 
 import React from 'react';
 import {
-  Archive,
   Bot,
   Clock,
   Globe,
@@ -88,15 +87,6 @@ export function AdminNavSection({ activeTab, onTabChange }: AdminNavSectionProps
         onClick={() => onTabChange('user_registrations')}
       >
         <UserCheck className="w-4 h-4 text-emerald-400" /> Duyệt Đăng Ký
-      </SidebarNavButton>
-
-      {/* Sao Lưu Dữ Liệu DB */}
-      <SidebarNavButton
-        isActive={activeTab === 'database_backup'}
-        activeClassName={INDIGO_ACTIVE}
-        onClick={() => onTabChange('database_backup')}
-      >
-        <Archive className="w-4 h-4 text-indigo-400" /> Sao Lưu Dữ Liệu DB
       </SidebarNavButton>
 
       {/* Thông Báo Hệ Thống */}

@@ -7,7 +7,6 @@ import {
   UserCheck,
   Layers,
   Bot,
-  Archive,
   History,
   AlertCircle,
   ArrowRight,
@@ -159,15 +158,6 @@ export default function AdminSystemHealthCard({
             >
               <Layers className="w-3.5 h-3.5 text-indigo-400" />
               <span>Đợt Thi</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onNavigateTab('database_backup')}
-              className="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white border border-white/10 rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
-            >
-              <Archive className="w-3.5 h-3.5 text-sky-400" />
-              <span>Sao Lưu DB</span>
             </button>
 
             <button

@@ -43,11 +43,11 @@ export type AdminSubTab =
   | 'SUBSCRIBERS'
   | 'REMINDERS'
   | 'BROADCAST'
-  | 'BACKUP_ALERTS'
+  | 'ADMIN_ALERTS'
   | 'QUEUE';
 
 export type SubscriberFilterStatus = 'ALL' | 'ACTIVE' | 'INACTIVE' | 'CUSTOM' | 'SYSTEM';
 
-export type AdminDetectTarget = 'TEST' | 'BACKUP';
+export type AdminDetectTarget = 'TEST' | 'ADMIN_ALERTS';
 
 export const CLASS_REMINDER_DAY_OPTIONS = [7, 10, 14, 30] as const;

@@ -126,9 +126,6 @@ export const getNavigationPath = (
     case 'user_registrations':
       basePath = '/admin/user-registrations';
       break;
-    case 'database_backup':
-      basePath = '/admin/database-backup';
-      break;
     case 'announcements_admin':
       basePath = '/admin/announcements';
       break;

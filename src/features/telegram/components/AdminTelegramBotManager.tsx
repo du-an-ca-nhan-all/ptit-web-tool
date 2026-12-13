@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { RefreshCw, ShieldAlert } from 'lucide-react';
 import TelegramAutoDetectModal from './TelegramAutoDetectModal';
 import AdminHeaderBanner from './admin-telegram-bot-manager/AdminHeaderBanner';
-import BackupAlertsTab from './admin-telegram-bot-manager/BackupAlertsTab';
+import AdminAlertsTab from './admin-telegram-bot-manager/AdminAlertsTab';
 import BroadcastTab from './admin-telegram-bot-manager/BroadcastTab';
 import GlobalBotConfigTab from './admin-telegram-bot-manager/GlobalBotConfigTab';
 import QueueMonitorTab from './admin-telegram-bot-manager/QueueMonitorTab';
@@ -14,7 +14,7 @@ import {
   AdminTelegramBotManagerProps,
   SubscriberFilterStatus,
 } from './admin-telegram-bot-manager/types';
-import { useBackupAlertsConfig } from './admin-telegram-bot-manager/useBackupAlertsConfig';
+import { useAdminAlertsConfig } from './admin-telegram-bot-manager/useAdminAlertsConfig';
 import { useGlobalBotConfig } from './admin-telegram-bot-manager/useGlobalBotConfig';
 import { useQueueManager } from './admin-telegram-bot-manager/useQueueManager';
 import { useRemindersAndBroadcast } from './admin-telegram-bot-manager/useRemindersAndBroadcast';
@@ -31,11 +31,10 @@ export default function AdminTelegramBotManager({ currentUser }: AdminTelegramBo
   const [errorMsg, setErrorMsg] = useState('');
 
   const queue = useQueueManager({ activeSubTab, setSuccessMsg, setErrorMsg });
-  const backup = useBackupAlertsConfig({ setSuccessMsg, setErrorMsg });
+  const adminAlerts = useAdminAlertsConfig({ setSuccessMsg, setErrorMsg });
   const bot = useGlobalBotConfig({
     onQueueStats: queue.setQueueStats,
-    onHydrateAdminConfig: backup.hydrateFromAdminConfig,
-    onHydrateBackupConfig: backup.hydrateFromBackupConfig,
+    onHydrateAdminConfig: adminAlerts.hydrateFromAdminConfig,
     setSuccessMsg,
     setErrorMsg,
   });
@@ -181,12 +180,12 @@ export default function AdminTelegramBotManager({ currentUser }: AdminTelegramBo
         />
       )}
 
-      {activeSubTab === 'BACKUP_ALERTS' && (
-        <BackupAlertsTab
+      {activeSubTab === 'ADMIN_ALERTS' && (
+        <AdminAlertsTab
           systemBot={bot.systemBot}
-          backup={backup}
-          onOpenAutoDetectForBackup={() => {
-            setAdminDetectTarget('BACKUP');
+          adminAlerts={adminAlerts}
+          onOpenAutoDetectForAdmin={() => {
+            setAdminDetectTarget('ADMIN_ALERTS');
             setIsAdminAutoDetectOpen(true);
           }}
         />
@@ -207,15 +206,19 @@ export default function AdminTelegramBotManager({ currentUser }: AdminTelegramBo
       <TelegramAutoDetectModal
         isOpen={isAdminAutoDetectOpen}
         onClose={() => setIsAdminAutoDetectOpen(false)}
-        botToken={backup.useCustomBackupBot && adminDetectTarget === 'BACKUP' ? backup.telBackupBotToken : undefined}
+        botToken={
+          adminAlerts.useCustomAdminBot && adminDetectTarget === 'ADMIN_ALERTS'
+            ? adminAlerts.telAdminBotToken
+            : undefined
+        }
         botUsername={bot.systemBot?.botUsername}
         onSelectChat={({ chatId: selectedChatId, chatTitle, threadId: selectedThreadId }) => {
           if (adminDetectTarget === 'TEST') {
             bot.setTestChatId(selectedChatId);
             if (selectedThreadId) bot.setTestThreadId(selectedThreadId);
           } else {
-            backup.setTelChatId(selectedChatId);
-            if (selectedThreadId) backup.setTelThreadId(selectedThreadId);
+            adminAlerts.setTelChatId(selectedChatId);
+            if (selectedThreadId) adminAlerts.setTelThreadId(selectedThreadId);
           }
           setSuccessMsg(`Đã áp dụng: ${chatTitle} (${selectedChatId}${selectedThreadId ? ` - Topic #${selectedThreadId}` : ''})`);
           setTimeout(() => setSuccessMsg(''), 4000);

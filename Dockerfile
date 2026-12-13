@@ -1,7 +1,7 @@
 # Stage 1: Base image
 FROM node:20-alpine AS base
 WORKDIR /app
-RUN apk add --no-cache libc6-compat openssl postgresql-client tzdata
+RUN apk add --no-cache libc6-compat openssl tzdata
 ENV TZ=Asia/Ho_Chi_Minh
 
 # Stage 2: Dependencies
@@ -29,9 +29,6 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV TZ=Asia/Ho_Chi_Minh
 
 WORKDIR /app
-
-# Ensure backups directory exists
-RUN mkdir -p /app/backups
 
 # Copy node_modules, generated prisma client, and build artifacts
 COPY --from=builder /app/node_modules ./node_modules

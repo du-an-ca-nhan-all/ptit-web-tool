@@ -20,7 +20,6 @@ export type NavigationTab =
   | 'activity_logs'
   | 'telegram_admin'
   | 'user_registrations'
-  | 'database_backup'
   | 'announcements_admin'
   | 'all_students'
   | 'course_compare'

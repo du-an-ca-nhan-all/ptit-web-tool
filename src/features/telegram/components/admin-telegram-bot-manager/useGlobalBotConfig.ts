@@ -4,7 +4,6 @@ import { SubscriberItem } from './types';
 interface UseGlobalBotConfigParams {
   onQueueStats: (stats: any) => void;
   onHydrateAdminConfig: (telegramAdmin: any) => void;
-  onHydrateBackupConfig: (telegramConfig: any, hasAdminChatId: boolean) => void;
   setSuccessMsg: (msg: string) => void;
   setErrorMsg: (msg: string) => void;
 }
@@ -12,7 +11,6 @@ interface UseGlobalBotConfigParams {
 export function useGlobalBotConfig({
   onQueueStats,
   onHydrateAdminConfig,
-  onHydrateBackupConfig,
   setSuccessMsg,
   setErrorMsg,
 }: UseGlobalBotConfigParams) {
@@ -40,10 +38,7 @@ export function useGlobalBotConfig({
     setIsLoading(true);
     setErrorMsg('');
     try {
-      const [res, backupRes] = await Promise.all([
-        fetch('/api/telegram-config?view=all'),
-        fetch('/api/backup').catch(() => null),
-      ]);
+      const res = await fetch('/api/telegram-config?view=all');
 
       const data = await res.json();
       if (res.ok && data.success) {
@@ -62,13 +57,6 @@ export function useGlobalBotConfig({
         }
       } else {
         setErrorMsg(data.error || 'Không thể tải dữ liệu cấu hình Telegram.');
-      }
-
-      if (backupRes && backupRes.ok) {
-        const backupData = await backupRes.json();
-        if (backupData.telegramConfig) {
-          onHydrateBackupConfig(backupData.telegramConfig, Boolean(data?.telegramAdmin?.chatId));
-        }
       }
     } catch {
       setErrorMsg('Lỗi kết nối máy chủ khi tải dữ liệu.');

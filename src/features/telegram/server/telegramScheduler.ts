@@ -8,7 +8,6 @@ import {
   runClassScheduleReminders,
 } from './telegramDispatcher';
 import { ensureTelegramQueueWorkerLiveness } from './telegramQueueServerService';
-import { runDailyAutoBackupScheduler } from '@/src/features/database-backup/server/backupServerService';
 import {
   runGlobalNightlySyncScheduler,
   recoverStuckGlobalSyncQueueItems,
@@ -92,9 +91,6 @@ export async function runTelegramSchedulerTasks() {
   });
   runClassScheduleReminders().catch((err) => {
     console.error('[Telegram Scheduler] Periodic class schedule check error:', err);
-  });
-  runDailyAutoBackupScheduler().catch((err) => {
-    console.error('[Telegram Scheduler] Periodic auto backup check error:', err);
   });
   runGlobalNightlySyncScheduler().catch((err) => {
     console.error('[Global Sync Scheduler] Periodic nightly sync check error:', err);

@@ -25,7 +25,6 @@ const EXCLUDE_URL_PATTERNS = [
   /\/api\/auth\/revert-impersonate/,
   /\/api\/auth\/change-password/,
   /\/api\/auth\/reset-password/,
-  /\/api\/backup/,
   /\/api\/cron\//,
   /\/api\/init-db/,
 ];

@@ -5,7 +5,6 @@ import {
   BellRing,
   Bot,
   CheckCircle2,
-  Database,
   Megaphone,
   ShieldCheck,
   Users,
@@ -180,15 +179,15 @@ export default function AdminHeaderBanner({
 
         <button
           type="button"
-          onClick={() => onChangeSubTab('BACKUP_ALERTS')}
+          onClick={() => onChangeSubTab('ADMIN_ALERTS')}
           className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-            activeSubTab === 'BACKUP_ALERTS'
+            activeSubTab === 'ADMIN_ALERTS'
               ? 'bg-sky-600 text-white shadow-md shadow-sky-600/20'
               : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
           }`}
         >
-          <Database className="w-4 h-4" />
-          <span>5. Cấu Hình Sao Lưu & Thông Báo Admin</span>
+          <ShieldCheck className="w-4 h-4" />
+          <span>5. Cấu Hình Thông Báo Admin</span>
         </button>
 
         <button

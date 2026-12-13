@@ -117,15 +117,7 @@ export const ACTIVITY_LOG_ACTIONS = {
   DELETE_ANNOUNCEMENT: 'DELETE_ANNOUNCEMENT',
   BULK_DELETE_ANNOUNCEMENTS: 'BULK_DELETE_ANNOUNCEMENTS',
 
-  // 9. Sao lưu & Quản trị Hệ thống (Database Backup & Audit)
-  DOWNLOAD_BACKUP: 'DOWNLOAD_BACKUP',
-  EXPORT_SQL_DATABASE: 'EXPORT_SQL_DATABASE',
-  RESTORE_DATABASE: 'RESTORE_DATABASE',
-  SAVE_BACKUP_TELEGRAM_CONFIG: 'SAVE_BACKUP_TELEGRAM_CONFIG',
-  TEST_BACKUP_TELEGRAM: 'TEST_BACKUP_TELEGRAM',
-  SEND_BACKUP_TELEGRAM: 'SEND_BACKUP_TELEGRAM',
-  CREATE_SERVER_BACKUP: 'CREATE_SERVER_BACKUP',
-  DELETE_SERVER_BACKUP: 'DELETE_SERVER_BACKUP',
+  // 9. Quản trị Hệ thống (System & Audit)
   DELETE_LOGS: 'DELETE_LOGS',
 } as const;
 
@@ -143,7 +135,7 @@ export const ACTION_CATEGORIES = {
   FLOW: { id: 'FLOW', label: 'Flow ĐKMH Lớp Trưởng' },
   SYNC: { id: 'SYNC', label: 'Đồng Bộ & Cron' },
   TELEGRAM: { id: 'TELEGRAM', label: 'Telegram & Thông Báo' },
-  SYSTEM: { id: 'SYSTEM', label: 'Hệ Thống & Sao Lưu' },
+  SYSTEM: { id: 'SYSTEM', label: 'Hệ Thống' },
 } as const;
 
 export type ActionCategoryKey = keyof typeof ACTION_CATEGORIES;
