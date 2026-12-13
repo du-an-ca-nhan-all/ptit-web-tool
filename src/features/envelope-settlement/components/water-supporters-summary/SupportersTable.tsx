@@ -11,6 +11,11 @@ import {
 } from 'lucide-react';
 import { formatCurrency } from '../../../../config/pricingConfig';
 import { SupportersAggregateStats, WaterSupporterItem } from './types';
+import {
+  computeEnvelopeBreakdownFromRooms,
+  computeEnvelopeBreakdownFromSupporters,
+} from './envelopeCountCalc';
+import EnvelopeBreakdownBadges, { RoomEnvelopeSplitLabel } from './EnvelopeBreakdownBadges';
 
 interface SupportersTableProps {
   supporters: WaterSupporterItem[];
@@ -20,6 +25,7 @@ interface SupportersTableProps {
   amountColumnLabel?: string;
   totalLabel?: string;
   hideAssignedClasses?: boolean;
+  showEnvelopeBreakdown?: boolean;
 }
 
 export default function SupportersTable({
@@ -30,10 +36,20 @@ export default function SupportersTable({
   amountColumnLabel = 'Tổng tiền hỗ trợ',
   totalLabel = 'Tổng cộng',
   hideAssignedClasses = false,
+  showEnvelopeBreakdown = false,
 }: SupportersTableProps) {
+  const aggregateEnvelopes = showEnvelopeBreakdown
+    ? computeEnvelopeBreakdownFromSupporters(supporters)
+    : null;
+  const totalColumns = showEnvelopeBreakdown ? 7 : 6;
+
   return (
     <div className="hidden md:block overflow-x-auto">
-      <table className="w-full text-left border-collapse min-w-[820px]">
+      <table
+        className={`w-full text-left border-collapse ${
+          showEnvelopeBreakdown ? 'min-w-[980px]' : 'min-w-[820px]'
+        }`}
+      >
         <thead className="bg-slate-50 border-b border-slate-200 shadow-2xs">
           <tr>
             <th className="px-4 py-3.5 text-xs font-bold text-slate-500 uppercase tracking-wider w-12 text-center">
@@ -48,6 +64,11 @@ export default function SupportersTable({
             <th className="px-4 py-3.5 text-xs font-bold text-slate-500 uppercase tracking-wider w-36 text-center">
               Số phòng nhận
             </th>
+            {showEnvelopeBreakdown && (
+              <th className="px-4 py-3.5 text-xs font-bold text-slate-500 uppercase tracking-wider min-w-[230px]">
+                Phong bì cần đưa
+              </th>
+            )}
             <th className="px-4 py-3.5 text-xs font-bold text-slate-500 uppercase tracking-wider w-48 text-right">
               {amountColumnLabel}
             </th>
@@ -59,6 +80,9 @@ export default function SupportersTable({
         <tbody className="divide-y divide-slate-100">
           {supporters.map((supporter, index) => {
             const isExpanded = expandedKeys.has(supporter.key);
+            const supporterEnvelopes = showEnvelopeBreakdown
+              ? computeEnvelopeBreakdownFromRooms(supporter.rooms)
+              : null;
             return (
               <React.Fragment key={supporter.key}>
                 <tr
@@ -143,6 +167,13 @@ export default function SupportersTable({
                     </span>
                   </td>
 
+                  {/* Envelope breakdown */}
+                  {showEnvelopeBreakdown && supporterEnvelopes && (
+                    <td className="px-4 py-3.5 align-middle">
+                      <EnvelopeBreakdownBadges summary={supporterEnvelopes} />
+                    </td>
+                  )}
+
                   {/* Total Amount */}
                   <td className="px-4 py-3.5 text-right align-middle">
                     <span className="text-sm font-black text-amber-700">
@@ -173,12 +204,14 @@ export default function SupportersTable({
                 {/* Expanded Room Details */}
                 {isExpanded && (
                   <tr className="bg-slate-50/70">
-                    <td colSpan={6} className="px-6 py-3.5 border-t border-slate-200/70">
+                    <td colSpan={totalColumns} className="px-6 py-3.5 border-t border-slate-200/70">
                       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
                         <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                           <span>Danh sách phòng hỗ trợ của {supporter.fullName}</span>
                           <span>
-                            {supporter.totalRooms} phòng • {formatCurrency(supporter.totalAmount)}
+                            {supporter.totalRooms} phòng
+                            {supporterEnvelopes ? ` • ${supporterEnvelopes.totalEnvelopes} phong bì` : ''} •{' '}
+                            {formatCurrency(supporter.totalAmount)}
                           </span>
                         </div>
                         <div className="divide-y divide-slate-100">
@@ -239,10 +272,13 @@ export default function SupportersTable({
                                 </div>
                               </div>
 
-                              <div className="text-right shrink-0">
+                              <div className="text-right shrink-0 flex flex-col items-end gap-1">
                                 <div className="font-extrabold text-amber-800">
                                   {formatCurrency(room.roomPrice)}
                                 </div>
+                                {showEnvelopeBreakdown && (
+                                  <RoomEnvelopeSplitLabel roomPrice={room.roomPrice} />
+                                )}
                                 {room.isCustomPrice && (
                                   <div className="inline-flex items-center gap-0.5 text-[10px] text-amber-600 font-medium">
                                     <Tag className="w-2.5 h-2.5" />
@@ -269,6 +305,11 @@ export default function SupportersTable({
             <td className="px-4 py-3.5 text-center text-xs font-extrabold text-slate-800">
               {stats.totalClaimedRooms} phòng
             </td>
+            {showEnvelopeBreakdown && aggregateEnvelopes && (
+              <td className="px-4 py-3.5 align-middle">
+                <EnvelopeBreakdownBadges summary={aggregateEnvelopes} />
+              </td>
+            )}
             <td className="px-4 py-3.5 text-right text-base font-black text-amber-800">
               {formatCurrency(stats.totalAmount)}
             </td>

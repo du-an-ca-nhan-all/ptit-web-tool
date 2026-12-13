@@ -80,3 +80,15 @@ export interface ClassWaterCostBreakdown {
   unclaimedSuggestedAmount: number;
   totalAbsentRooms: number;
 }
+
+export interface EnvelopeDenominationBucket {
+  denomination: number;
+  count: number;
+  totalAmount: number;
+}
+
+export interface EnvelopeBreakdownSummary {
+  totalEnvelopes: number;
+  totalAmount: number;
+  buckets: EnvelopeDenominationBucket[];
+}

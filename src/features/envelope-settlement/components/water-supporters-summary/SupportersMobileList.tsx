@@ -11,6 +11,11 @@ import {
 } from 'lucide-react';
 import { formatCurrency } from '../../../../config/pricingConfig';
 import { SupportersAggregateStats, WaterSupporterItem } from './types';
+import {
+  computeEnvelopeBreakdownFromRooms,
+  computeEnvelopeBreakdownFromSupporters,
+} from './envelopeCountCalc';
+import EnvelopeBreakdownBadges, { RoomEnvelopeSplitLabel } from './EnvelopeBreakdownBadges';
 
 interface SupportersMobileListProps {
   supporters: WaterSupporterItem[];
@@ -18,6 +23,7 @@ interface SupportersMobileListProps {
   expandedKeys: Set<string>;
   onToggleExpand: (key: string) => void;
   totalLabel?: string;
+  showEnvelopeBreakdown?: boolean;
 }
 
 export default function SupportersMobileList({
@@ -26,11 +32,19 @@ export default function SupportersMobileList({
   expandedKeys,
   onToggleExpand,
   totalLabel = 'Tổng cộng',
+  showEnvelopeBreakdown = false,
 }: SupportersMobileListProps) {
+  const aggregateEnvelopes = showEnvelopeBreakdown
+    ? computeEnvelopeBreakdownFromSupporters(supporters)
+    : null;
+
   return (
     <div className="block md:hidden p-3 space-y-3">
       {supporters.map((supporter, index) => {
         const isExpanded = expandedKeys.has(supporter.key);
+        const supporterEnvelopes = showEnvelopeBreakdown
+          ? computeEnvelopeBreakdownFromRooms(supporter.rooms)
+          : null;
         return (
           <div
             key={supporter.key}
@@ -79,6 +93,15 @@ export default function SupportersMobileList({
                   </div>
                 </div>
               </div>
+
+              {showEnvelopeBreakdown && supporterEnvelopes && (
+                <div className="pt-2 border-t border-slate-100">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                    Phong bì cần đưa
+                  </p>
+                  <EnvelopeBreakdownBadges summary={supporterEnvelopes} />
+                </div>
+              )}
 
               <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -129,9 +152,14 @@ export default function SupportersMobileList({
                           {room.time}
                         </span>
                       </div>
-                      <span className="font-extrabold text-amber-800 shrink-0">
-                        {formatCurrency(room.roomPrice)}
-                      </span>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <span className="font-extrabold text-amber-800">
+                          {formatCurrency(room.roomPrice)}
+                        </span>
+                        {showEnvelopeBreakdown && (
+                          <RoomEnvelopeSplitLabel roomPrice={room.roomPrice} />
+                        )}
+                      </div>
                     </div>
 
                     <p className="font-semibold text-slate-800 leading-snug">
@@ -179,14 +207,24 @@ export default function SupportersMobileList({
       })}
 
       {/* Mobile Grand Total */}
-      <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-center justify-between gap-2">
-        <div>
-          <p className="text-[11px] font-extrabold text-amber-900 uppercase">{totalLabel}</p>
-          <p className="text-xs text-amber-800 font-semibold">
-            {stats.totalSupporters} người • {stats.totalClaimedRooms} phòng
-          </p>
+      <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex flex-col gap-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-extrabold text-amber-900 uppercase">{totalLabel}</p>
+            <p className="text-xs text-amber-800 font-semibold">
+              {stats.totalSupporters} người • {stats.totalClaimedRooms} phòng
+            </p>
+          </div>
+          <p className="text-base font-black text-amber-800">{formatCurrency(stats.totalAmount)}</p>
         </div>
-        <p className="text-base font-black text-amber-800">{formatCurrency(stats.totalAmount)}</p>
+        {showEnvelopeBreakdown && aggregateEnvelopes && (
+          <div className="pt-2 border-t border-amber-200/80">
+            <p className="text-[10px] font-bold text-amber-900/70 uppercase tracking-wider mb-1">
+              Tổng phong bì cần đưa (đang hiển thị)
+            </p>
+            <EnvelopeBreakdownBadges summary={aggregateEnvelopes} />
+          </div>
+        )}
       </div>
     </div>
   );

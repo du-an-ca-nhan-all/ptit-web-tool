@@ -20,7 +20,9 @@ import {
   computeSupportersStats,
   filterAndSortSupporters,
 } from './water-supporters-summary/supportersCalc';
+import { computeEnvelopeBreakdownFromSupporters } from './water-supporters-summary/envelopeCountCalc';
 import MyClassCostCards from './water-supporters-summary/MyClassCostCards';
+import MyClassEnvelopeSummaryBanner from './water-supporters-summary/MyClassEnvelopeSummaryBanner';
 import SupportersFilterBar from './water-supporters-summary/SupportersFilterBar';
 import SupportersTable from './water-supporters-summary/SupportersTable';
 import SupportersMobileList from './water-supporters-summary/SupportersMobileList';
@@ -132,6 +134,11 @@ export default function MyClassWaterSummary({
     [displayedSupporters]
   );
 
+  const classEnvelopeSummary = useMemo(
+    () => computeEnvelopeBreakdownFromSupporters(classSupporters),
+    [classSupporters]
+  );
+
   const isFilterActive = searchTerm.trim() !== '' || roleFilter !== 'ALL';
 
   const handleResetFilters = () => {
@@ -214,6 +221,13 @@ export default function MyClassWaterSummary({
             totalSupporters={classSupporters.length}
           />
 
+          {/* Class-wide Envelope Preparation Summary */}
+          <MyClassEnvelopeSummaryBanner
+            classNameLabel={myClass}
+            summary={classEnvelopeSummary}
+            totalClaimedRooms={classCostBreakdown.totalClaimedRooms}
+          />
+
           {/* Filter Bar (strictly no other classes selector) */}
           <SupportersFilterBar
             searchTerm={searchTerm}
@@ -277,6 +291,7 @@ export default function MyClassWaterSummary({
                   expandedKeys={expandedKeys}
                   onToggleExpand={handleToggleExpand}
                   totalLabel={`Tổng cộng lớp ${myClass}`}
+                  showEnvelopeBreakdown
                 />
                 <SupportersTable
                   supporters={displayedSupporters}
@@ -286,6 +301,7 @@ export default function MyClassWaterSummary({
                   amountColumnLabel="Tiền hỗ trợ cầm"
                   totalLabel={`Tổng cộng lớp ${myClass}`}
                   hideAssignedClasses
+                  showEnvelopeBreakdown
                 />
               </>
             )}
