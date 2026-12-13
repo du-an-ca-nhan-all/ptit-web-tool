@@ -38,6 +38,9 @@ export interface WaterSupportDutyItem {
   classCounts: { className: string; count: number }[];
   isUserInRoom: boolean;
   roomStudents: WaterSupportRoomStudent[];
+  roomPrice: number;
+  defaultRoomPrice: number;
+  isCustomPrice: boolean;
 }
 
 export type DutyFilterMode = 'ALL' | 'UPCOMING' | 'PAST';

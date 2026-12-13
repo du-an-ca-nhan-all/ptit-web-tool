@@ -21,6 +21,8 @@ import {
   WaterSupportProfile,
 } from './types';
 import { WaterSupportDutyCard } from './WaterSupportDutyCard';
+import MyWaterSupportEnvelopeBanner from './MyWaterSupportEnvelopeBanner';
+import { computeEnvelopeBreakdownFromRooms } from '../water-supporters-summary/envelopeCountCalc';
 
 interface MyWaterSupportViewProps {
   currentUser: LoginUser;
@@ -140,9 +142,11 @@ export default function MyWaterSupportView({
       fetchMyDuties(activeController.signal);
     };
     window.addEventListener(ENVELOPE_ASSIGNMENTS_CHANGED_EVENT, handleChanged);
+    window.addEventListener('pricing_config_changed', handleChanged);
     return () => {
       activeController.abort();
       window.removeEventListener(ENVELOPE_ASSIGNMENTS_CHANGED_EVENT, handleChanged);
+      window.removeEventListener('pricing_config_changed', handleChanged);
     };
   }, [fetchMyDuties]);
 
@@ -178,6 +182,24 @@ export default function MyWaterSupportView({
       );
     });
   }, [duties, filterMode, searchQuery]);
+
+  const allDutiesEnvelopeSummary = useMemo(
+    () => computeEnvelopeBreakdownFromRooms(duties),
+    [duties]
+  );
+
+  const displayedEnvelopeSummary = useMemo(
+    () => computeEnvelopeBreakdownFromRooms(filteredDuties),
+    [filteredDuties]
+  );
+
+  const filterContextLabel = useMemo(() => {
+    const parts: string[] = [];
+    if (filterMode === 'UPCOMING') parts.push('Hôm nay & Sắp tới');
+    else if (filterMode === 'PAST') parts.push('Đã qua');
+    if (searchQuery.trim()) parts.push(`Tìm "${searchQuery.trim()}"`);
+    return parts.length > 0 ? `Đang lọc: ${parts.join(' • ')}` : null;
+  }, [filterMode, searchQuery]);
 
   return (
     <div className="p-3 sm:p-4 md:p-8 max-w-6xl mx-auto w-full space-y-4 sm:space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-300">
@@ -366,6 +388,17 @@ export default function MyWaterSupportView({
           />
         </div>
       </div>
+
+      {/* Personal Envelope Breakdown Banner */}
+      {!isLoading && duties.length > 0 && (
+        <MyWaterSupportEnvelopeBanner
+          displayedSummary={displayedEnvelopeSummary}
+          allSummary={allDutiesEnvelopeSummary}
+          displayedRoomsCount={filteredDuties.length}
+          allRoomsCount={duties.length}
+          filterContextLabel={filterContextLabel}
+        />
+      )}
 
       {/* Error State */}
       {errorMsg && (

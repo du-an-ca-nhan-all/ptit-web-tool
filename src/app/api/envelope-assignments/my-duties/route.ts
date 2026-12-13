@@ -6,6 +6,8 @@ import {
   parseExamDateTime,
 } from '@/src/features/envelope-settlement/utils/waterSupportUtils';
 import { mapRecordsToAssignments } from '../route/mappers';
+import { parseGlobalPricing } from '../../exam-rooms/route/utils';
+import { resolveDutyRoomPricing } from './resolveDutyPricing';
 
 export async function GET(req: NextRequest) {
   try {
@@ -222,12 +224,39 @@ export async function GET(req: NextRequest) {
       )
     );
 
-    const claimerStudents = claimerUsernames.length
-      ? await prisma.student.findMany({
-          where: { maSV: { in: claimerUsernames } },
-          select: { maSV: true, hoTen: true, hoLot: true, ten: true, maLop: true, soDienThoai: true },
-        })
-      : [];
+    const dutySessionKeys = Array.from(
+      new Set(
+        batchFilteredDuties
+          .map((d) => (d.sessionId || d.roomKey || '').trim())
+          .filter(Boolean)
+      )
+    );
+
+    const [claimerStudents, pricingConfigRecord, examRoomOverridesRaw] = await Promise.all([
+      claimerUsernames.length
+        ? prisma.student.findMany({
+            where: { maSV: { in: claimerUsernames } },
+            select: { maSV: true, hoTen: true, hoLot: true, ten: true, maLop: true, soDienThoai: true },
+          })
+        : Promise.resolve([]),
+      prisma.globalConfig.findUnique({
+        where: { key: 'pricing_config' },
+      }),
+      dutySessionKeys.length
+        ? prisma.examRoom.findMany({
+            where: { roomKey: { in: dutySessionKeys } },
+            select: { roomKey: true, customPrice: true },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const globalPricing = parseGlobalPricing(pricingConfigRecord?.value);
+    const examRoomOverrides = new Map<string, number>();
+    for (const roomOverride of examRoomOverridesRaw) {
+      if (roomOverride.roomKey && typeof roomOverride.customPrice === 'number') {
+        examRoomOverrides.set(roomOverride.roomKey, roomOverride.customPrice);
+      }
+    }
 
     const claimerMap = new Map(
       claimerStudents.map((st) => [
@@ -312,15 +341,27 @@ export async function GET(req: NextRequest) {
 
       const normClaimer = (duty.claimedByUsername || '').trim().toUpperCase();
       const claimerInfo = normClaimer ? claimerMap.get(normClaimer) : undefined;
+      const subjectCode = duty.subjectCode || firstRec?.maMH || '';
+      const examFormat = firstRec?.maHTThi || '';
+      const { roomPrice, defaultRoomPrice, isCustomPrice } = resolveDutyRoomPricing({
+        sessionKey,
+        room,
+        subject,
+        subjectCode,
+        examFormat,
+        globalPricing,
+        examRoomOverrides,
+        confirmationCustomPrice: duty.customPrice,
+      });
 
       return {
         sessionId: sessionKey,
         room,
         date,
         time,
-        subjectCode: duty.subjectCode || firstRec?.maMH || '',
+        subjectCode,
         subject,
-        examFormat: firstRec?.maHTThi || '',
+        examFormat,
         durationMinutes: firstRec?.soPhutThi || '',
         batchCode: duty.batchCode || firstRec?.batchCode || null,
         assignedClass: duty.assignedClass,
@@ -336,6 +377,9 @@ export async function GET(req: NextRequest) {
         classCounts,
         isUserInRoom,
         roomStudents,
+        roomPrice,
+        defaultRoomPrice,
+        isCustomPrice,
       };
     });
 

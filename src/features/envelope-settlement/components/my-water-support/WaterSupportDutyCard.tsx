@@ -13,10 +13,14 @@ import {
   RefreshCw,
   Send,
   StickyNote,
+  Tag,
   UserCheck,
   Users,
+  Wallet,
 } from 'lucide-react';
+import { formatCurrency } from '../../../../config/pricingConfig';
 import { getDutyTimingStatus } from '../../utils/waterSupportUtils';
+import { RoomEnvelopeSplitLabel } from '../water-supporters-summary/EnvelopeBreakdownBadges';
 import { WaterSupportDutyItem, WaterSupportProfile } from './types';
 
 interface WaterSupportDutyCardProps {
@@ -147,6 +151,23 @@ export function WaterSupportDutyCard({
               Lớp phụ trách: {duty.assignedClass}
             </span>
           </div>
+
+          {typeof duty.roomPrice === 'number' && duty.roomPrice > 0 && (
+            <div className="mt-2.5 px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <Wallet className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <span className="text-slate-600 font-semibold">Kinh phí phòng:</span>
+                <span className="font-black text-amber-800">{formatCurrency(duty.roomPrice)}</span>
+                {duty.isCustomPrice && typeof duty.defaultRoomPrice === 'number' && (
+                  <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-700 font-medium">
+                    <Tag className="w-2.5 h-2.5" />
+                    <span>Chuẩn: {formatCurrency(duty.defaultRoomPrice)}</span>
+                  </span>
+                )}
+              </div>
+              <RoomEnvelopeSplitLabel roomPrice={duty.roomPrice} />
+            </div>
+          )}
         </div>
 
         {/* Assignment Details Grid */}
