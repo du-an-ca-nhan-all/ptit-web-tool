@@ -3,6 +3,7 @@ import { X, Users, MapPin, Calendar, Clock, BookOpen } from 'lucide-react';
 import { RoomStudentsModalProps } from './room-students-modal/types';
 import { useRoomStudentsModal } from './room-students-modal/useRoomStudentsModal';
 import RoomStudentsToolbar from './room-students-modal/RoomStudentsToolbar';
+import ClassMonitorInfoBanner from './room-students-modal/ClassMonitorInfoBanner';
 import RoomStudentsTable from './room-students-modal/RoomStudentsTable';
 
 export default function RoomStudentsModal({
@@ -10,6 +11,7 @@ export default function RoomStudentsModal({
   onClose,
   session,
   records = [],
+  loginUsers = [],
   userClass = '',
   initialClassFilter = 'ALL',
 }: RoomStudentsModalProps) {
@@ -22,11 +24,14 @@ export default function RoomStudentsModal({
     roomRecords,
     classBreakdown,
     filteredStudents,
+    monitorClassKeys,
+    selectedClassMonitors,
     handleCopyAllMssv,
   } = useRoomStudentsModal({
     isOpen,
     session,
     records,
+    loginUsers,
     initialClassFilter,
   });
 
@@ -118,6 +123,13 @@ export default function RoomStudentsModal({
           totalCount={roomRecords.length}
           classBreakdown={classBreakdown}
           userClass={userClass}
+          monitorClassKeys={monitorClassKeys}
+        />
+
+        {/* Selected Class Monitor Info Banner */}
+        <ClassMonitorInfoBanner
+          className={selectedClass}
+          monitors={selectedClassMonitors}
         />
 
         {/* Students Table */}

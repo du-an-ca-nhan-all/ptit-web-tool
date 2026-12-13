@@ -1,6 +1,51 @@
-import { ExamRecord, ExamSession } from '../../../../types';
+import { ExamRecord, ExamSession, LoginUser, isUserMonitor } from '../../../../types';
 import { isActiveClassMember } from '../../../../utils/dataModel';
 import { ClassBreakdownItem } from './types';
+
+export function normalizeClassKey(className?: string | null): string {
+  return (className || '').trim().toUpperCase();
+}
+
+export function buildMonitorClassKeys(loginUsers: LoginUser[] = []): Set<string> {
+  const keys = new Set<string>();
+  loginUsers.forEach((user) => {
+    const key = normalizeClassKey(user.lop);
+    if (isUserMonitor(user) && key) {
+      keys.add(key);
+    }
+  });
+  return keys;
+}
+
+export function findMonitorsForClass(
+  loginUsers: LoginUser[] = [],
+  selectedClass?: string | null
+): LoginUser[] {
+  const targetClass = normalizeClassKey(selectedClass);
+  if (!targetClass || targetClass === 'ALL') {
+    return [];
+  }
+
+  const seenUsernames = new Set<string>();
+  const matched: LoginUser[] = [];
+
+  loginUsers.forEach((user) => {
+    if (!isUserMonitor(user)) return;
+    if (normalizeClassKey(user.lop) !== targetClass) return;
+
+    const usernameKey = (user.username || '').trim().toUpperCase();
+    if (usernameKey && seenUsernames.has(usernameKey)) return;
+    if (usernameKey) seenUsernames.add(usernameKey);
+
+    matched.push(user);
+  });
+
+  return matched.sort((a, b) => {
+    const nameA = (a.fullName || a.username || '').trim();
+    const nameB = (b.fullName || b.username || '').trim();
+    return nameA.localeCompare(nameB, 'vi');
+  });
+}
 
 export function extractRoomRecords(
   session: ExamSession | null,

@@ -93,7 +93,7 @@ export function useAllMonitorsEnvelopes({
     const set = new Set<string>();
     loginUsers.forEach((u) => {
       if (isUserMonitor(u) && u.lop && u.lop.trim()) {
-        set.add(u.lop.trim());
+        set.add(u.lop.trim().toUpperCase());
       }
     });
     return set;
@@ -102,7 +102,9 @@ export function useAllMonitorsEnvelopes({
   // Compute responsible classes and assignee room-presence warning for each session
   const enhancedSessions = useMemo<EnhancedExamSession[]>(() => {
     return sessions.map((session) => {
-      const monitoredClassesInRoom = session.classCounts.filter((c) => monitorClasses.has(c.className));
+      const monitoredClassesInRoom = session.classCounts.filter((c) =>
+        monitorClasses.has((c.className || '').trim().toUpperCase())
+      );
       const { responsibleClass, isClaimedManual, assignmentInfo } = getEffectiveResponsibleClass(
         session,
         monitoredClassesInRoom,

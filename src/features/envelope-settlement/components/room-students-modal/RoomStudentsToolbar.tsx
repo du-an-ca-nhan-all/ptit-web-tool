@@ -1,6 +1,7 @@
 import React from 'react';
-import { Check, Copy, Search, X } from 'lucide-react';
+import { Check, Copy, Crown, Search, X } from 'lucide-react';
 import { ClassBreakdownItem } from './types';
+import { normalizeClassKey } from './utils';
 
 interface RoomStudentsToolbarProps {
   searchQuery: string;
@@ -13,6 +14,7 @@ interface RoomStudentsToolbarProps {
   totalCount: number;
   classBreakdown: ClassBreakdownItem[];
   userClass: string;
+  monitorClassKeys?: Set<string>;
 }
 
 export default function RoomStudentsToolbar({
@@ -26,6 +28,7 @@ export default function RoomStudentsToolbar({
   totalCount,
   classBreakdown,
   userClass,
+  monitorClassKeys,
 }: RoomStudentsToolbarProps) {
   return (
     <div className="p-4 border-b border-slate-100 flex flex-col gap-3 shrink-0 bg-white">
@@ -90,21 +93,37 @@ export default function RoomStudentsToolbar({
           Tất cả ({totalCount})
         </button>
         {classBreakdown.map((c) => {
-          const isMyClass = userClass && c.className.trim().toUpperCase() === userClass.trim().toUpperCase();
-          const isSelected = selectedClass.trim().toUpperCase() === c.className.trim().toUpperCase();
+          const cleanCls = normalizeClassKey(c.className);
+          const isMyClass = Boolean(userClass) && cleanCls === normalizeClassKey(userClass);
+          const isSelected = normalizeClassKey(selectedClass) === cleanCls;
+          const hasMonitor = Boolean(monitorClassKeys?.has(cleanCls));
           return (
             <button
               key={c.className}
               type="button"
               onClick={() => onSelectClass(isSelected ? 'ALL' : c.className)}
+              title={
+                hasMonitor
+                  ? `Xem thông tin lớp trưởng và ${c.count} sinh viên lớp ${c.className}`
+                  : `Xem ${c.count} sinh viên lớp ${c.className}`
+              }
               className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer border flex items-center gap-1 ${
                 isSelected
                   ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
                   : isMyClass
                   ? 'bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100'
+                  : hasMonitor
+                  ? 'bg-amber-50/70 text-slate-800 hover:bg-amber-100/70 border-amber-200'
                   : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border-slate-200'
               }`}
             >
+              {hasMonitor && (
+                <Crown
+                  className={`w-3 h-3 shrink-0 ${
+                    isSelected ? 'text-amber-300 fill-amber-300' : 'text-amber-500 fill-amber-400'
+                  }`}
+                />
+              )}
               <span>{c.className}</span>
               <span
                 className={`text-[10px] px-1 py-0.2 rounded font-extrabold ${

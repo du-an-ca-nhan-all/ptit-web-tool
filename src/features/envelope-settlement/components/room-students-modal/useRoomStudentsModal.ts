@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ExamRecord, ExamSession } from '../../../../types';
+import { ExamRecord, ExamSession, LoginUser } from '../../../../types';
 import {
+  buildMonitorClassKeys,
   computeClassBreakdown,
   extractRoomRecords,
   filterAndSortStudents,
+  findMonitorsForClass,
 } from './utils';
 
 interface UseRoomStudentsModalParams {
   isOpen: boolean;
   session: ExamSession | null;
   records: ExamRecord[];
+  loginUsers?: LoginUser[];
   initialClassFilter: string;
 }
 
@@ -17,6 +20,7 @@ export function useRoomStudentsModal({
   isOpen,
   session,
   records,
+  loginUsers = [],
   initialClassFilter,
 }: UseRoomStudentsModalParams) {
   const [searchQuery, setSearchQuery] = useState('');
@@ -50,6 +54,18 @@ export function useRoomStudentsModal({
     [roomRecords, selectedClass, searchQuery]
   );
 
+  // Normalized set of classes that have an assigned monitor
+  const monitorClassKeys = useMemo(
+    () => buildMonitorClassKeys(loginUsers),
+    [loginUsers]
+  );
+
+  // Assigned monitors for the currently selected class
+  const selectedClassMonitors = useMemo(
+    () => findMonitorsForClass(loginUsers, selectedClass),
+    [loginUsers, selectedClass]
+  );
+
   const handleCopyAllMssv = () => {
     if (filteredStudents.length === 0) return;
     const mssvList = filteredStudents.map((s) => s.MaSV).filter(Boolean).join('\n');
@@ -68,6 +84,8 @@ export function useRoomStudentsModal({
     roomRecords,
     classBreakdown,
     filteredStudents,
+    monitorClassKeys,
+    selectedClassMonitors,
     handleCopyAllMssv,
   };
 }

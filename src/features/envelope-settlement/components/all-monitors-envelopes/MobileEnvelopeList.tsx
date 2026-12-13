@@ -103,8 +103,9 @@ export default function MobileEnvelopeList({
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {session.classCounts.map((c) => {
-                  const isMonitorClass = monitorClasses.has(c.className);
-                  const isMyClass = userClass && c.className.trim().toUpperCase() === userClass.trim().toUpperCase();
+                  const cleanClassName = (c.className || '').trim().toUpperCase();
+                  const isMonitorClass = monitorClasses.has(cleanClassName);
+                  const isMyClass = userClass && cleanClassName === userClass.trim().toUpperCase();
                   return (
                     <button
                       key={c.className}
@@ -117,7 +118,11 @@ export default function MobileEnvelopeList({
                           ? 'bg-blue-100 text-blue-800 border-blue-200'
                           : 'bg-white text-slate-600 border-slate-200'
                       }`}
-                      title={`Xem danh sách ${c.count} SV lớp ${c.className}`}
+                      title={
+                        isMonitorClass
+                          ? `Bấm để xem thông tin lớp trưởng và danh sách ${c.count} SV lớp ${c.className}`
+                          : `Xem danh sách ${c.count} SV lớp ${c.className}`
+                      }
                     >
                       <span>{c.className}</span>
                       <span className={`w-px h-2.5 ${isMyClass ? 'bg-blue-400' : isMonitorClass ? 'bg-blue-300' : 'bg-slate-300'}`}></span>

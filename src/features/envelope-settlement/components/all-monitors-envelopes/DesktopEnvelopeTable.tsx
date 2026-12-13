@@ -136,8 +136,9 @@ export default function DesktopEnvelopeTable({
                 <td className="px-4 py-4 align-top">
                   <div className="flex flex-wrap gap-1.5 items-center">
                     {session.classCounts.map((c) => {
-                      const isMonitorClass = monitorClasses.has(c.className);
-                      const isMyClass = userClass && c.className.trim().toUpperCase() === userClass.trim().toUpperCase();
+                      const cleanClassName = (c.className || '').trim().toUpperCase();
+                      const isMonitorClass = monitorClasses.has(cleanClassName);
+                      const isMyClass = userClass && cleanClassName === userClass.trim().toUpperCase();
                       return (
                         <button
                           key={c.className}
@@ -150,7 +151,11 @@ export default function DesktopEnvelopeTable({
                               ? 'bg-blue-100 text-blue-800 border-blue-200'
                               : 'bg-slate-100 text-slate-600 border-slate-200'
                           }`}
-                          title={`Bấm để xem danh sách ${c.count} sinh viên lớp ${c.className} trong phòng`}
+                          title={
+                            isMonitorClass
+                              ? `Bấm để xem thông tin lớp trưởng và danh sách ${c.count} sinh viên lớp ${c.className} trong phòng`
+                              : `Bấm để xem danh sách ${c.count} sinh viên lớp ${c.className} trong phòng`
+                          }
                         >
                           <span>{c.className}</span>
                           <span

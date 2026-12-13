@@ -234,6 +234,7 @@ export default function AllMonitorsEnvelopes({
         onClose={() => setViewingStudentsSession(null)}
         session={viewingStudentsSession}
         records={records}
+        loginUsers={loginUsers}
         userClass={userClass}
         initialClassFilter={viewingStudentsClassFilter}
       />
