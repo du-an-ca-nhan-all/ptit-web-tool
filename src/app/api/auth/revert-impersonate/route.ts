@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/src/lib/prisma';
-import { getAuthUser, createAuthToken, checkIsAdmin, checkIsMonitor, AUTH_COOKIE_MAX_AGE } from '@/src/lib/auth';
+import { getAuthUser, createAuthToken, checkIsAdmin, checkIsMonitor, getUserRoles, AUTH_COOKIE_MAX_AGE } from '@/src/lib/auth';
 import { logActivity } from '@/src/features/activity-logs/server/activityLogServerService';
+import { formatStudentSessionProfile } from '@/src/features/auth/server/userSessionPayload';
+import { cleanProfileString } from '@/src/features/external-portal/server/qldttx-server-service/profileSanitizer';
 
 export async function POST(req: NextRequest) {
   try {
@@ -34,16 +36,18 @@ export async function POST(req: NextRequest) {
 
     const isAdmin = checkIsAdmin(adminUser.role);
     const isMonitor = checkIsMonitor(adminUser.role);
+    const roles = getUserRoles(adminUser.role);
 
     const adminPayload = {
       id: adminUser.id,
       username: adminUser.username,
       role: adminUser.role,
+      roles,
       isAdmin,
       isMonitor,
       fullName: adminUser.student?.hoTen || adminUser.student?.ten || adminUser.username,
-      phoneNumber: adminUser.student?.soDienThoai || null,
-      lop: adminUser.student?.maLop || null,
+      phoneNumber: cleanProfileString(adminUser.student?.soDienThoai),
+      lop: cleanProfileString(adminUser.student?.maLop),
       impersonatedBy: null,
     };
 
@@ -66,11 +70,15 @@ export async function POST(req: NextRequest) {
     });
 
     const token = await createAuthToken(adminPayload);
+    const formattedStudent = formatStudentSessionProfile(adminUser.student);
 
     const response = NextResponse.json({
       success: true,
       message: `Đã trở về tài khoản Quản Trị Viên: ${adminPayload.fullName} (${adminPayload.username})`,
-      user: adminPayload,
+      user: {
+        ...adminPayload,
+        student: formattedStudent,
+      },
       token,
     });
 

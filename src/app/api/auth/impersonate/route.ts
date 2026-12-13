@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/src/lib/prisma';
-import { getAuthUser, createAuthToken, checkIsAdmin, checkIsMonitor, AUTH_COOKIE_MAX_AGE } from '@/src/lib/auth';
+import { getAuthUser, createAuthToken, checkIsAdmin, checkIsMonitor, getUserRoles, AUTH_COOKIE_MAX_AGE } from '@/src/lib/auth';
 import { logActivity } from '@/src/features/activity-logs/server/activityLogServerService';
 import { impersonateSchema, validateZod } from '@/src/features/auth/schemas/auth.schema';
+import { formatStudentSessionProfile } from '@/src/features/auth/server/userSessionPayload';
+import { cleanProfileString } from '@/src/features/external-portal/server/qldttx-server-service/profileSanitizer';
 
 export async function POST(req: NextRequest) {
   try {
@@ -68,16 +70,18 @@ export async function POST(req: NextRequest) {
 
     const isAdmin = checkIsAdmin(targetUser.role);
     const isMonitor = checkIsMonitor(targetUser.role);
+    const roles = getUserRoles(targetUser.role);
 
     const targetPayload = {
       id: targetUser.id,
       username: targetUser.username,
       role: targetUser.role,
+      roles,
       isAdmin,
       isMonitor,
       fullName: targetUser.student?.hoTen || targetUser.student?.ten || targetUser.username,
-      phoneNumber: targetUser.student?.soDienThoai || null,
-      lop: targetUser.student?.maLop || null,
+      phoneNumber: cleanProfileString(targetUser.student?.soDienThoai),
+      lop: cleanProfileString(targetUser.student?.maLop),
       impersonatedBy: originalAdmin,
     };
 
@@ -100,11 +104,15 @@ export async function POST(req: NextRequest) {
     });
 
     const token = await createAuthToken(targetPayload);
+    const formattedStudent = formatStudentSessionProfile(targetUser.student);
 
     const response = NextResponse.json({
       success: true,
       message: `Đã đăng nhập thành công với tư cách sinh viên ${targetPayload.fullName} (${targetPayload.username})`,
-      user: targetPayload,
+      user: {
+        ...targetPayload,
+        student: formattedStudent,
+      },
       token,
       impersonatedBy: originalAdmin,
     });

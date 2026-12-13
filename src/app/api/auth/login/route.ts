@@ -5,6 +5,8 @@ import { logActivity } from '@/src/features/activity-logs/server/activityLogServ
 import { loginSchema, validateZod } from '@/src/features/auth/schemas/auth.schema';
 import { getClientIp, checkRateLimit, createRateLimitExceededResponse } from '@/src/lib/rate-limiter';
 import { syncStudentProfileFromQLDTTX } from '@/src/features/external-portal/server/studentProfileSyncService';
+import { formatStudentSessionProfile } from '@/src/features/auth/server/userSessionPayload';
+import { cleanProfileString } from '@/src/features/external-portal/server/qldttx-server-service/profileSanitizer';
 
 export async function POST(req: NextRequest) {
   try {
@@ -122,8 +124,8 @@ export async function POST(req: NextRequest) {
         isAdmin,
         isMonitor,
         fullName: user.student?.hoTen || user.student?.ten || user.username,
-        phoneNumber: user.student?.soDienThoai || null,
-        lop: user.student?.maLop || null,
+        phoneNumber: cleanProfileString(user.student?.soDienThoai),
+        lop: cleanProfileString(user.student?.maLop),
       };
 
       await logActivity({
@@ -149,9 +151,13 @@ export async function POST(req: NextRequest) {
       });
 
       const token = await createAuthToken(authPayload);
+      const formattedStudent = formatStudentSessionProfile(user.student);
       const response = NextResponse.json({
         success: true,
-        user: authPayload,
+        user: {
+          ...authPayload,
+          student: formattedStudent,
+        },
         token,
       });
 

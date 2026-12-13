@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { ExamRecord } from '../types/auth.types';
 import { ProfileSubTab } from '../../../types/navigation';
 import { ProfileHeroBanner } from './Profile/ProfileHeroBanner';
@@ -13,6 +13,7 @@ import { UserProfileScreenProps } from './user-profile-screen/types';
 import { useProfileEditor } from './user-profile-screen/useProfileEditor';
 import { useExternalAccounts } from './user-profile-screen/useExternalAccounts';
 import { ProfileSubTabsNav } from './user-profile-screen/ProfileSubTabsNav';
+import { ProfileFeedbackBanner } from './user-profile-screen/ProfileFeedbackBanner';
 
 export type { UserProfileScreenProps };
 
@@ -39,6 +40,34 @@ export default function UserProfileScreen({
 
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const onProfileUpdatedRef = useRef(onProfileUpdated);
+
+  useEffect(() => {
+    onProfileUpdatedRef.current = onProfileUpdated;
+  }, [onProfileUpdated]);
+
+  const refreshCurrentProfile = useCallback(async () => {
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
+      const res = await fetch('/api/auth/me', {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.user && data.user.username === currentUser.username) {
+        onProfileUpdatedRef.current?.(data.user);
+      }
+    } catch {
+      // Non-fatal: keep existing profile state if network refresh fails
+    }
+  }, [currentUser.username]);
+
+  // Hydrate latest student profile whenever profile screen opens or active user changes
+  useEffect(() => {
+    setSuccessMsg('');
+    setErrorMsg('');
+    refreshCurrentProfile();
+  }, [refreshCurrentProfile]);
 
   const {
     isEditing,
@@ -73,6 +102,7 @@ export default function UserProfileScreen({
     currentUsername: currentUser.username,
     setSuccessMsg,
     setErrorMsg,
+    onProfileSyncRefresh: refreshCurrentProfile,
   });
 
   const currentEffectiveRole =
@@ -108,6 +138,14 @@ export default function UserProfileScreen({
         activeSubTab={activeSubTab}
         configuredCount={configuredCount}
         onSelectSubTab={setActiveSubTab}
+      />
+
+      {/* Action Feedback Alerts (Sync, Save, External Account Linking) */}
+      <ProfileFeedbackBanner
+        successMsg={successMsg}
+        errorMsg={errorMsg}
+        onDismissSuccess={() => setSuccessMsg('')}
+        onDismissError={() => setErrorMsg('')}
       />
 
       {/* SUB-TAB 1: OVERVIEW & PERSONAL INFO */}

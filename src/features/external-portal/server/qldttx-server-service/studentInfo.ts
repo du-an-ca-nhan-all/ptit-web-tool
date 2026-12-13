@@ -3,23 +3,73 @@
  */
 
 import { QLDTTX_STUDENT_INFO_API_URL } from './constants';
-import { postQldttxWithAuth } from './httpClient';
+import { isQldttxAuthError, postQldttxWithAuth } from './httpClient';
+import { cleanProfileString, normalizeGenderValue } from './profileSanitizer';
 import type { QldttxAccountInput, QldttxStudentProfileInfo } from './types';
 
-function cleanOptionalField(value: unknown): string | null {
-  if (value === null || value === undefined) return null;
-  const str = String(value).trim();
-  return str.length > 0 ? str : null;
-}
+const RECOGNIZED_STUDENT_KEYS = new Set([
+  'ma_sv',
+  'masv',
+  'maSV',
+  'ten_day_du',
+  'ho_ten',
+  'hoTen',
+  'lop',
+  'ma_lop',
+  'maLop',
+  'ngay_sinh',
+  'ngaysinh',
+  'ngaySinh',
+  'gioi_tinh',
+  'gioitinh',
+  'gioiTinh',
+  'phai',
+  'dien_thoai',
+  'so_dien_thoai',
+  'dienthoai',
+  'soDienThoai',
+  'sdt',
+  'so_cmnd',
+  'cmnd',
+  'so_cccd',
+  'cccd',
+  'soCmnd',
+  'so_cmt',
+  'email',
+  'email1',
+  'email_1',
+  'email2',
+  'email_2',
+  'noi_sinh',
+  'noisinh',
+  'noiSinh',
+  'quoc_tich',
+  'quoctich',
+  'quocTich',
+]);
 
 function pickFirstString(obj: Record<string, any>, keys: string[]): string | null {
   for (const key of keys) {
     if (obj && Object.prototype.hasOwnProperty.call(obj, key)) {
-      const cleaned = cleanOptionalField(obj[key]);
+      const cleaned = cleanProfileString(obj[key]);
       if (cleaned !== null) return cleaned;
     }
   }
   return null;
+}
+
+function pickFirstGender(obj: Record<string, any>, keys: string[]): string | null {
+  for (const key of keys) {
+    if (obj && Object.prototype.hasOwnProperty.call(obj, key)) {
+      const normalized = normalizeGenderValue(obj[key]);
+      if (normalized !== null) return normalized;
+    }
+  }
+  return null;
+}
+
+function hasRecognizedStudentFields(dataObj: Record<string, any>): boolean {
+  return Object.keys(dataObj).some((key) => RECOGNIZED_STUDENT_KEYS.has(key));
 }
 
 /**
@@ -36,24 +86,50 @@ export async function fetchStudentInfoFromQLDTTX(account: QldttxAccountInput): P
     missingTokenMessage: 'Chưa có token hoặc mật khẩu để kết nối cổng QLHT',
   });
 
-  if (!response.ok || (parsed && parsed.result === false && parsed.code === 401)) {
+  if (isQldttxAuthError(response, parsed)) {
     throw new Error(
-      `Cổng QLHT phản hồi lỗi khi lấy thông tin sinh viên (${response.status}): ${
-        typeof parsed === 'string' ? parsed : parsed?.message || JSON.stringify(parsed)
-      }`
+      'Phiên đăng nhập Cổng QLHT đã hết hạn hoặc mật khẩu QLHT đã thay đổi. Vui lòng cập nhật lại tài khoản tại mục Tài khoản liên kết.'
     );
   }
 
+  if (!response.ok) {
+    const detail =
+      typeof parsed === 'string'
+        ? parsed.slice(0, 180)
+        : parsed?.message || JSON.stringify(parsed);
+    throw new Error(
+      `Cổng QLHT phản hồi lỗi khi lấy thông tin sinh viên (${response.status}): ${detail}`
+    );
+  }
+
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Cổng QLHT trả về định dạng phản hồi không hợp lệ khi lấy thông tin sinh viên.');
+  }
+
+  if (parsed.result === false) {
+    throw new Error(
+      `Cổng QLHT từ chối yêu cầu đồng bộ hồ sơ: ${parsed.message || `Mã lỗi ${parsed.code ?? 'không xác định'}`}`
+    );
+  }
+
+  if (Object.prototype.hasOwnProperty.call(parsed, 'data') && (!parsed.data || typeof parsed.data !== 'object' || Array.isArray(parsed.data))) {
+    throw new Error('Cổng QLHT không trả về dữ liệu hồ sơ sinh viên.');
+  }
+
   const dataObj: Record<string, any> =
-    (parsed && typeof parsed === 'object' && parsed.data && typeof parsed.data === 'object'
+    parsed.data && typeof parsed.data === 'object' && !Array.isArray(parsed.data)
       ? parsed.data
-      : parsed && typeof parsed === 'object'
-      ? parsed
-      : {}) || {};
+      : parsed;
+
+  if (!hasRecognizedStudentFields(dataObj)) {
+    throw new Error('Phản hồi từ Cổng QLHT không chứa trường thông tin hồ sơ sinh viên hợp lệ.');
+  }
 
   const profile: QldttxStudentProfileInfo = {
+    hoTen: pickFirstString(dataObj, ['ten_day_du', 'ho_ten', 'hoTen']),
+    maLop: pickFirstString(dataObj, ['lop', 'ma_lop', 'maLop']),
     ngaySinh: pickFirstString(dataObj, ['ngay_sinh', 'ngaysinh', 'ngaySinh']),
-    gioiTinh: pickFirstString(dataObj, ['gioi_tinh', 'gioitinh', 'gioiTinh', 'phai']),
+    gioiTinh: pickFirstGender(dataObj, ['gioi_tinh', 'gioitinh', 'gioiTinh', 'phai']),
     soDienThoai: pickFirstString(dataObj, [
       'dien_thoai',
       'so_dien_thoai',

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { ExternalAccountFormMap } from './types';
 import {
   buildInitialExternalFormMap,
@@ -15,37 +15,41 @@ interface UseExternalAccountsParams {
   currentUsername: string;
   setSuccessMsg: React.Dispatch<React.SetStateAction<string>>;
   setErrorMsg: React.Dispatch<React.SetStateAction<string>>;
+  onProfileSyncRefresh?: () => Promise<void> | void;
 }
 
 export function useExternalAccounts({
   currentUsername,
   setSuccessMsg,
   setErrorMsg,
+  onProfileSyncRefresh,
 }: UseExternalAccountsParams) {
   const [externalAccounts, setExternalAccounts] = useState<any[]>([]);
   const [isLoadingExternal, setIsLoadingExternal] = useState(false);
   const [extForm, setExtForm] = useState<ExternalAccountFormMap>({});
 
   // Fetch External Accounts
-  const fetchExternalAccounts = async () => {
+  const fetchExternalAccounts = useCallback(async (resetForm?: boolean | unknown) => {
     setIsLoadingExternal(true);
     try {
       const res = await fetch('/api/external-accounts');
       const data = await res.json();
       if (res.ok && data.accounts) {
         setExternalAccounts(data.accounts);
-        setExtForm((prev) => buildInitialExternalFormMap(data.accounts, prev, currentUsername));
+        setExtForm((prev) =>
+          buildInitialExternalFormMap(data.accounts, resetForm === true ? {} : prev, currentUsername)
+        );
       }
     } catch (err) {
       console.error('Fetch external accounts error:', err);
     } finally {
       setIsLoadingExternal(false);
     }
-  };
+  }, [currentUsername]);
 
   useEffect(() => {
-    fetchExternalAccounts();
-  }, []);
+    fetchExternalAccounts(true);
+  }, [fetchExternalAccounts]);
 
   // Save / Connect External Account
   const handleSaveExternalAccount = async (sys: any) => {
@@ -76,6 +80,9 @@ export function useExternalAccounts({
       if (res.ok && data.success) {
         setSuccessMsg(data.message || 'Lưu cấu hình tài khoản thành công!');
         fetchExternalAccounts();
+        if (sys.systemKey === 'QLDTTX_PTTC1') {
+          await onProfileSyncRefresh?.();
+        }
         setTimeout(() => setSuccessMsg(''), 4000);
       } else {
         setErrorMsg(data.error || 'Có lỗi xảy ra khi lưu tài khoản');

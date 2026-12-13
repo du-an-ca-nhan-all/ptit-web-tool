@@ -200,14 +200,18 @@ export async function executeProfileSync(
       },
     });
   } else {
+    const isSkipped =
+      res.reason === 'STUDENT_NOT_FOUND' || res.reason === 'NO_EXTERNAL_ACCOUNT';
     await prisma.globalSyncQueueItem.update({
       where: { id: itemId },
       data: {
-        status: res.reason === 'STUDENT_NOT_FOUND' ? 'SKIPPED' : 'FAILED',
+        status: isSkipped ? 'SKIPPED' : 'FAILED',
         resultMessage:
-          res.reason === 'STUDENT_NOT_FOUND'
+          res.reason === 'NO_EXTERNAL_ACCOUNT'
+            ? 'Bỏ qua: Chưa liên kết tài khoản Cổng QLHT'
+            : res.reason === 'STUDENT_NOT_FOUND'
             ? 'Bỏ qua: Không tìm thấy hồ sơ sinh viên trong bảng Student'
-            : 'Không thể đồng bộ thông tin sinh viên từ QLHT',
+            : res.reason || 'Không thể đồng bộ thông tin sinh viên từ QLHT',
         finishedAt: new Date(),
       },
     });

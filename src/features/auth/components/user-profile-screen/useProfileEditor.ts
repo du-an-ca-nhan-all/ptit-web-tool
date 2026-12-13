@@ -1,7 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { LoginUser } from '../../types/auth.types';
+
+const PLACEHOLDER_CLIENT_VALUES = new Set(['null', 'undefined', 'n/a', 'na', 'none']);
+
+function cleanClientValue(value: unknown): string {
+  if (value === null || value === undefined || typeof value === 'boolean') return '';
+  const trimmed = String(value).trim();
+  if (!trimmed || PLACEHOLDER_CLIENT_VALUES.has(trimmed.toLowerCase())) return '';
+  return trimmed;
+}
 
 interface UseProfileEditorParams {
   currentUser: LoginUser & { student?: any };
@@ -19,10 +28,33 @@ export function useProfileEditor({
   setErrorMsg,
 }: UseProfileEditorParams) {
   const [isEditing, setIsEditing] = useState(false);
-  const [phone, setPhone] = useState(student?.soDienThoai || currentUser?.phoneNumber || '');
-  const [note, setNote] = useState(student?.ghiChu || '');
+  const [phone, setPhone] = useState(() =>
+    cleanClientValue(student?.soDienThoai || currentUser?.phoneNumber)
+  );
+  const [note, setNote] = useState(() => cleanClientValue(student?.ghiChu));
   const [isSaving, setIsSaving] = useState(false);
   const [isSyncingProfile, setIsSyncingProfile] = useState(false);
+  const lastUsernameRef = useRef<string>(currentUser?.username || '');
+
+  // Keep phone & note synced when currentUser/student updates or account switches
+  useEffect(() => {
+    const nextPhone = cleanClientValue(student?.soDienThoai || currentUser?.phoneNumber);
+    const nextNote = cleanClientValue(student?.ghiChu);
+    const switchedUser = lastUsernameRef.current !== (currentUser?.username || '');
+
+    if (switchedUser) {
+      lastUsernameRef.current = currentUser?.username || '';
+      setIsEditing(false);
+      setPhone(nextPhone);
+      setNote(nextNote);
+      return;
+    }
+
+    if (!isEditing) {
+      setPhone(nextPhone);
+      setNote(nextNote);
+    }
+  }, [currentUser?.username, currentUser?.phoneNumber, student?.soDienThoai, student?.ghiChu, isEditing]);
 
   // Save profile info (phone & note)
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -31,28 +63,35 @@ export function useProfileEditor({
     setErrorMsg('');
     setSuccessMsg('');
 
+    const cleanedPhone = cleanClientValue(phone);
+    const cleanedNote = cleanClientValue(note);
+
     try {
       const res = await fetch('/api/auth/me', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          soDienThoai: phone.trim(),
-          ghiChu: note.trim(),
+          soDienThoai: cleanedPhone || null,
+          ghiChu: cleanedNote || null,
         }),
       });
 
       const data = await res.json();
       if (res.ok && data.success) {
+        const savedPhone = cleanClientValue(data.student?.soDienThoai ?? cleanedPhone);
+        const savedNote = cleanClientValue(data.student?.ghiChu ?? cleanedNote);
+        setPhone(savedPhone);
+        setNote(savedNote);
         setSuccessMsg('Đã lưu thông tin cá nhân thành công!');
         setIsEditing(false);
         if (onProfileUpdated) {
           onProfileUpdated({
             ...currentUser,
-            phoneNumber: phone.trim(),
+            phoneNumber: savedPhone || null,
             student: {
               ...student,
-              soDienThoai: phone.trim(),
-              ghiChu: note.trim(),
+              soDienThoai: savedPhone || null,
+              ghiChu: savedNote,
             },
           });
         }
@@ -60,7 +99,7 @@ export function useProfileEditor({
       } else {
         setErrorMsg(data.error || 'Có lỗi xảy ra khi lưu.');
       }
-    } catch (err: any) {
+    } catch {
       setErrorMsg('Không thể kết nối đến máy chủ.');
     } finally {
       setIsSaving(false);
@@ -81,15 +120,19 @@ export function useProfileEditor({
       const data = await res.json();
       if (res.ok && data.success && data.student) {
         setSuccessMsg(data.message || 'Đã đồng bộ thông tin cá nhân từ Cổng QLHT thành công!');
-        if (data.student.soDienThoai) {
-          setPhone(data.student.soDienThoai);
+        const syncedPhone = cleanClientValue(data.student.soDienThoai);
+        if (syncedPhone) {
+          setPhone(syncedPhone);
         }
         if (onProfileUpdated) {
           onProfileUpdated({
             ...currentUser,
-            phoneNumber: data.student.soDienThoai || currentUser.phoneNumber,
+            phoneNumber: syncedPhone || cleanClientValue(currentUser.phoneNumber) || null,
             student: {
               ...student,
+              maSV: data.student.maSV || student.maSV || currentUser.username,
+              hoTen: data.student.hoTen || student.hoTen || currentUser.fullName,
+              maLop: data.student.maLop || student.maLop || currentUser.lop || '',
               ngaySinh: data.student.ngaySinh ?? student.ngaySinh ?? null,
               gioiTinh: data.student.gioiTinh ?? student.gioiTinh ?? null,
               soDienThoai: data.student.soDienThoai ?? student.soDienThoai ?? null,

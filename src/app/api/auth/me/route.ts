@@ -6,6 +6,8 @@ import { prisma } from '@/src/lib/prisma';
 import { logActivity } from '@/src/features/activity-logs/server/activityLogServerService';
 import { ACTIVITY_LOG_ACTIONS } from '@/src/features/activity-logs/types/activityLogActions';
 import { syncStudentProfileFromQLDTTX } from '@/src/features/external-portal/server/studentProfileSyncService';
+import { formatStudentSessionProfile } from '@/src/features/auth/server/userSessionPayload';
+import { cleanProfileString } from '@/src/features/external-portal/server/qldttx-server-service/profileSanitizer';
 
 const updateMeSchema = z.object({
   soDienThoai: z.union([z.string(), z.number()]).nullish(),
@@ -49,6 +51,8 @@ export async function GET(req: NextRequest) {
     const isMonitor = checkIsMonitor(user.role);
     const roles = authUser.roles || getUserRoles(user.role);
 
+    const formattedStudent = formatStudentSessionProfile(user.student);
+
     return NextResponse.json({
       user: {
         id: user.id,
@@ -57,40 +61,11 @@ export async function GET(req: NextRequest) {
         roles,
         isAdmin,
         isMonitor,
-        fullName: user.student?.hoTen || user.student?.ten || user.username,
-        phoneNumber: user.student?.soDienThoai || null,
-        lop: user.student?.maLop || null,
+        fullName: formattedStudent?.hoTen || user.student?.ten || user.username,
+        phoneNumber: formattedStudent?.soDienThoai || null,
+        lop: formattedStudent?.maLop || null,
         impersonatedBy: authUser.impersonatedBy || null,
-        student: user.student
-          ? {
-              maSV: user.student.maSV,
-              hoLot: user.student.hoLot || '',
-              ten: user.student.ten || '',
-              hoTen: user.student.hoTen || `${user.student.hoLot || ''} ${user.student.ten || ''}`.trim(),
-              gioiTinh: user.student.gioiTinh || null,
-              ngaySinh: user.student.ngaySinh || null,
-              maLop: user.student.maLop || '',
-              soDienThoai: user.student.soDienThoai || null,
-              soCMND: user.student.soCMND || null,
-              email1: user.student.email1 || null,
-              email2: user.student.email2 || null,
-              noiSinh: user.student.noiSinh || null,
-              quocTich: user.student.quocTich || null,
-              ghiChu: user.student.ghiChu || '',
-              examCount: user.student.examRecords.length,
-              exams: user.student.examRecords.map((r) => ({
-                id: r.id,
-                MaMH: r.maMH || '',
-                TenMH: r.tenMH || '',
-                MAPTHI: r.mapThi || '',
-                NgayThi: r.ngayThi || '',
-                GioThi: r.gioThi || '',
-                MaHTThi: r.maHTThi || '',
-                SoPhutThi: r.soPhutThi || '',
-                isPostponed: Boolean(r.isPostponed),
-              })),
-            }
-          : null,
+        student: formattedStudent,
       },
     });
   } catch (error: any) {
@@ -119,12 +94,22 @@ export async function PUT(req: NextRequest) {
     const body = parsed.data;
     const { soDienThoai, ghiChu } = body;
 
-    // Update student info
-    const updatedStudent = await prisma.student.update({
+    const sanitizedPhone =
+      soDienThoai !== undefined ? cleanProfileString(soDienThoai) : undefined;
+    const sanitizedNote =
+      ghiChu !== undefined ? cleanProfileString(ghiChu) : undefined;
+
+    // Update or create student contact info (never persisting literal "null")
+    const updatedStudent = await prisma.student.upsert({
       where: { maSV: authUser.username },
-      data: {
-        soDienThoai: soDienThoai !== undefined ? String(soDienThoai).trim() : undefined,
-        ghiChu: ghiChu !== undefined ? String(ghiChu).trim() : undefined,
+      create: {
+        maSV: authUser.username,
+        soDienThoai: sanitizedPhone ?? null,
+        ghiChu: sanitizedNote ?? null,
+      },
+      update: {
+        soDienThoai: sanitizedPhone,
+        ghiChu: sanitizedNote,
       },
     });
 
@@ -175,10 +160,11 @@ export async function POST(req: NextRequest) {
     });
 
     if (!syncRes.synced || !syncRes.student) {
-      return NextResponse.json(
-        { error: 'Không thể đồng bộ thông tin sinh viên từ QLHT' },
-        { status: 400 }
-      );
+      const reasonMsg =
+        syncRes.reason === 'NO_EXTERNAL_ACCOUNT'
+          ? 'Chưa liên kết tài khoản Cổng QLHT (QLDTTX PTTC1). Vui lòng sang tab Tài khoản liên kết để thiết lập.'
+          : syncRes.reason || 'Không thể đồng bộ thông tin sinh viên từ QLHT';
+      return NextResponse.json({ error: reasonMsg }, { status: 400 });
     }
 
     await logActivity({

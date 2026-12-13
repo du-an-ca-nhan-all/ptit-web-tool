@@ -9,6 +9,8 @@ export interface QldttxAccountInput {
 }
 
 export interface QldttxStudentProfileInfo {
+  hoTen?: string | null;
+  maLop?: string | null;
   ngaySinh: string | null;
   gioiTinh: string | null;
   soDienThoai: string | null;
