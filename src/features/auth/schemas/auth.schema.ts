@@ -22,12 +22,6 @@ export const registerSchema = z.object({
   password: z
     .string()
     .min(1, 'Vui lòng nhập mật khẩu Cổng QLDTTX (QLHT)'),
-  phoneNumber: z
-    .string()
-    .trim()
-    .max(20, 'Số điện thoại không hợp lệ')
-    .optional()
-    .nullable(),
   note: z
     .string()
     .trim()

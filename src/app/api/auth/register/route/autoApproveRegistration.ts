@@ -3,6 +3,11 @@ import { prisma } from '@/src/lib/prisma';
 import { logActivity } from '@/src/features/activity-logs/server/activityLogServerService';
 import { dispatchNewUserRegistered } from '@/src/features/telegram/server/telegramDispatcher';
 import {
+  syncStudentProfileFromQLDTTX,
+  SyncStudentProfileResult,
+} from '@/src/features/external-portal/server/studentProfileSyncService';
+import { cleanProfileString } from '@/src/features/external-portal/server/qldttx-server-service/profileSanitizer';
+import {
   AUTO_APPROVE_NOTE_SUFFIX,
   AUTO_APPROVE_REVIEWER,
   QLDTTX_SYSTEM_CONFIG,
@@ -20,7 +25,6 @@ export interface AutoApproveRegistrationParams {
   qldtToken: string;
   finalFullName: string;
   finalLop: string | null;
-  finalPhone: string;
   note?: string | null;
 }
 
@@ -34,7 +38,6 @@ export async function executeAutoApproveRegistration({
   qldtToken,
   finalFullName,
   finalLop,
-  finalPhone,
   note,
 }: AutoApproveRegistrationParams) {
   // 6. Check if an existing registration request exists
@@ -46,12 +49,11 @@ export async function executeAutoApproveRegistration({
   });
 
   // ─────────────────────────────────────────────────────────────────────────
-  // Mật khẩu KHỚP với QLHT -> Tự động kích hoạt & liên kết ExternalAccount ngay lập tức
+  // Mật khẩu KHỚP với QLHT -> Tự động kích hoạt, liên kết ExternalAccount & đồng bộ thông tin QLHT
   // ─────────────────────────────────────────────────────────────────────────
-  // 6.1 Update student info if missing
+  // 6.1 Update student basic info if missing
   const studentUpdate: any = {};
   if (finalFullName && !student.hoTen) studentUpdate.hoTen = finalFullName;
-  if (finalPhone && !student.soDienThoai) studentUpdate.soDienThoai = finalPhone;
   if (finalLop && !student.maLop) studentUpdate.maLop = finalLop;
   if (Object.keys(studentUpdate).length > 0) {
     await prisma.student.update({
@@ -107,7 +109,39 @@ export async function executeAutoApproveRegistration({
     },
   });
 
-  // 6.4 Record RegistrationRequest as APPROVED
+  // 6.4 Auto-pull student profile info (SĐT, ngày sinh, giới tính, CMND, email, nơi sinh, quốc tịch...) from QLDTTX
+  let profileSynced = false;
+  let syncedStudent: SyncStudentProfileResult['student'] | null = null;
+  try {
+    const syncRes = await syncStudentProfileFromQLDTTX({
+      username: cleanUsername,
+      token: qldtToken,
+      extUsername: cleanUsername,
+      extPassword: cleanPassword,
+    });
+    profileSynced = syncRes.synced;
+    syncedStudent = syncRes.student ?? null;
+  } catch (syncErr: any) {
+    console.warn(
+      `[Registration] Auto sync QLHT profile failed for ${cleanUsername}:`,
+      syncErr?.message || syncErr
+    );
+  }
+
+  const resolvedFullName = cleanProfileString(syncedStudent?.hoTen) || finalFullName;
+  const resolvedLop = cleanProfileString(syncedStudent?.maLop) || finalLop;
+  const resolvedPhone =
+    cleanProfileString(syncedStudent?.soDienThoai) ||
+    cleanProfileString(student.soDienThoai) ||
+    null;
+  const resolvedEmail =
+    cleanProfileString(syncedStudent?.email1) ||
+    cleanProfileString(syncedStudent?.email2) ||
+    cleanProfileString(student.email1) ||
+    cleanProfileString(student.email2) ||
+    null;
+
+  // 6.5 Record RegistrationRequest as APPROVED
   const regNoteText = note ? String(note).trim() : null;
   const autoNote = regNoteText
     ? `${regNoteText} | ${AUTO_APPROVE_NOTE_SUFFIX}`
@@ -118,9 +152,10 @@ export async function executeAutoApproveRegistration({
     regRequest = await prisma.registrationRequest.update({
       where: { id: existingPending.id },
       data: {
-        fullName: finalFullName,
-        lop: finalLop,
-        phoneNumber: finalPhone || null,
+        fullName: resolvedFullName,
+        lop: resolvedLop,
+        phoneNumber: resolvedPhone,
+        email: resolvedEmail,
         passwordHash: hashedPassword,
         note: autoNote,
         status: 'APPROVED',
@@ -132,9 +167,10 @@ export async function executeAutoApproveRegistration({
     regRequest = await prisma.registrationRequest.create({
       data: {
         username: cleanUsername,
-        fullName: finalFullName,
-        lop: finalLop,
-        phoneNumber: finalPhone || null,
+        fullName: resolvedFullName,
+        lop: resolvedLop,
+        phoneNumber: resolvedPhone,
+        email: resolvedEmail,
         passwordHash: hashedPassword,
         note: autoNote,
         status: 'APPROVED',
@@ -144,35 +180,41 @@ export async function executeAutoApproveRegistration({
     });
   }
 
-  // 6.5 Log activity
+  // 6.6 Log activity
   await logActivity({
     req,
     username: cleanUsername,
     action: 'AUTO_APPROVE_REGISTRATION',
     targetType: 'REGISTRATION',
     targetId: String(regRequest.id),
-    description: `Tài khoản sinh viên ${cleanUsername} (${finalFullName} - Lớp ${finalLop || 'Chưa rõ'}) được TỰ ĐỘNG DUYỆT & LIÊN KẾT QLHT thành công do mật khẩu khớp Cổng QLDTTX`,
+    description: `Tài khoản sinh viên ${cleanUsername} (${resolvedFullName} - Lớp ${resolvedLop || 'Chưa rõ'}) được TỰ ĐỘNG DUYỆT & LIÊN KẾT QLHT${profileSynced ? ' + ĐỒNG BỘ THÔNG TIN QLHT' : ''} thành công do mật khẩu khớp Cổng QLDTTX`,
     metadata: {
       username: cleanUsername,
-      fullName: finalFullName,
-      lop: finalLop,
-      phoneNumber: finalPhone,
+      fullName: resolvedFullName,
+      lop: resolvedLop,
+      phoneNumber: resolvedPhone,
+      email: resolvedEmail,
       requestId: regRequest.id,
       autoApproved: true,
       hasToken: true,
+      profileSynced,
     },
   });
 
-  // 6.6 Dispatch Telegram Notification to Admin
+  // 6.7 Dispatch Telegram Notification to Admin
   dispatchNewUserRegistered({
     username: cleanUsername,
-    fullName: finalFullName,
-    lop: finalLop,
-    phoneNumber: finalPhone,
+    fullName: resolvedFullName,
+    lop: resolvedLop,
+    phoneNumber: resolvedPhone,
     note: autoNote,
     status: 'APPROVED',
     ip,
   }).catch((err) => console.error('[Registration] Failed to dispatch telegram notification:', err));
 
-  return regRequest;
+  return {
+    regRequest,
+    profileSynced,
+    syncedStudent,
+  };
 }

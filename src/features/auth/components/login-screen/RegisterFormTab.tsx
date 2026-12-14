@@ -5,7 +5,6 @@ import {
   Lock,
   User,
   UserPlus,
-  Phone,
   CheckCircle2,
   AlertCircle,
   Eye,
@@ -19,19 +18,18 @@ import RegisterSuccessView from './RegisterSuccessView';
 
 interface RegisterFormTabProps {
   regUsername: string;
-  regPhone: string;
   regPassword: string;
   regNote: string;
   showRegPassword: boolean;
   regSuccessMsg: string;
   isAutoApproved: boolean;
+  isProfileSynced: boolean;
   regError: string;
   isRegistering: boolean;
   isCheckingStudent: boolean;
   studentInfo: StudentLookupInfo | null;
   studentLookupError: string;
   onRegUsernameChange: (value: string) => void;
-  onRegPhoneChange: (value: string) => void;
   onRegPasswordChange: (value: string) => void;
   onRegNoteChange: (value: string) => void;
   onToggleShowRegPassword: () => void;
@@ -43,19 +41,18 @@ interface RegisterFormTabProps {
 
 export default function RegisterFormTab({
   regUsername,
-  regPhone,
   regPassword,
   regNote,
   showRegPassword,
   regSuccessMsg,
   isAutoApproved,
+  isProfileSynced,
   regError,
   isRegistering,
   isCheckingStudent,
   studentInfo,
   studentLookupError,
   onRegUsernameChange,
-  onRegPhoneChange,
   onRegPasswordChange,
   onRegNoteChange,
   onToggleShowRegPassword,
@@ -70,6 +67,7 @@ export default function RegisterFormTab({
         <RegisterSuccessView
           regSuccessMsg={regSuccessMsg}
           isAutoApproved={isAutoApproved}
+          isProfileSynced={isProfileSynced}
           regUsername={regUsername}
           studentInfo={studentInfo}
           onBackToLogin={onBackToLoginFromSuccess}
@@ -146,26 +144,6 @@ export default function RegisterFormTab({
             )}
           </div>
 
-          {/* SĐT liên hệ */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Số Điện Thoại Liên Hệ (Tùy chọn)
-            </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Phone className="h-3.5 w-3.5 text-slate-400" />
-              </div>
-              <input
-                type="tel"
-                value={regPhone}
-                onChange={(e) => onRegPhoneChange(e.target.value)}
-                className="block w-full pl-9 pr-3 py-2 sm:py-2.5 border border-slate-300 rounded-xl bg-slate-50 text-sm sm:text-xs font-mono text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
-                placeholder="0912345678"
-                disabled={isRegistering}
-              />
-            </div>
-          </div>
-
           {/* QLHT Password field */}
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -219,7 +197,8 @@ export default function RegisterFormTab({
             <span className="leading-snug">
               <strong className="text-indigo-900">Xác thực tự động qua QLHT:</strong> Bắt buộc nhập
               đúng mật khẩu đang sử dụng trên <strong>Cổng QLDTTX (qldttx.pttc1.edu.vn)</strong> để
-              hệ thống xác thực, <strong>tự động kích hoạt & liên kết QLHT ngay lập tức</strong>.
+              hệ thống xác thực,{' '}
+              <strong>tự động kích hoạt, liên kết &amp; đồng bộ thông tin sinh viên từ QLHT</strong>.
             </span>
           </div>
 
@@ -231,7 +210,7 @@ export default function RegisterFormTab({
             {isRegistering ? (
               <div className="flex items-center justify-center gap-2">
                 <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                <span className="text-xs">Đang xác thực QLHT & kích hoạt...</span>
+                <span className="text-xs">Đang xác thực &amp; đồng bộ QLHT...</span>
               </div>
             ) : (
               <>

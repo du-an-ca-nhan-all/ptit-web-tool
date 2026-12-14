@@ -48,7 +48,6 @@ export async function GET(req: NextRequest) {
         maSV: student.maSV,
         hoTen: student.hoTen || student.ten || student.maSV,
         maLop: student.maLop,
-        soDienThoai: student.soDienThoai,
         hasPassword,
       },
     });
@@ -87,7 +86,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { username: cleanUsername, password: cleanPassword, phoneNumber, note } = validation.data;
+    const { username: cleanUsername, password: cleanPassword, note } = validation.data;
 
     // 1. Check if student exists in Student table (MANDATORY)
     const student = await prisma.student.findUnique({
@@ -120,7 +119,6 @@ export async function POST(req: NextRequest) {
     // 3. Extract info directly from Student record
     const finalFullName = String(student.hoTen || student.ten || cleanUsername).trim();
     const finalLop = student.maLop ? String(student.maLop).trim() : null;
-    const finalPhone = String(phoneNumber || student.soDienThoai || '').trim();
 
     // 4. Hash password with SHA-512 (128 hex chars)
     const hashedPassword = hashSHA512(cleanPassword);
@@ -152,7 +150,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const regRequest = await executeAutoApproveRegistration({
+    const { regRequest, profileSynced } = await executeAutoApproveRegistration({
       req,
       ip,
       student,
@@ -162,15 +160,18 @@ export async function POST(req: NextRequest) {
       qldtToken,
       finalFullName,
       finalLop,
-      finalPhone,
       note,
     });
+
+    const successMessage = profileSynced
+      ? 'Đăng ký tài khoản thành công! Mật khẩu đã được xác thực với Cổng QLDTTX (QLHT), tài khoản đã được TỰ ĐỘNG KÍCH HOẠT, liên kết và đồng bộ thông tin sinh viên từ QLHT. Bạn có thể đăng nhập ngay bây giờ!'
+      : 'Đăng ký tài khoản thành công! Mật khẩu đã được xác thực với Cổng QLDTTX (QLHT), tài khoản của bạn đã được TỰ ĐỘNG KÍCH HOẠT và liên kết QLHT ngay lập tức. Bạn có thể đăng nhập ngay bây giờ!';
 
     return NextResponse.json({
       success: true,
       autoApproved: true,
-      message:
-        'Đăng ký tài khoản thành công! Mật khẩu đã được xác thực với Cổng QLDTTX (QLHT), tài khoản của bạn đã được TỰ ĐỘNG KÍCH HOẠT và liên kết QLHT ngay lập tức. Bạn có thể đăng nhập ngay bây giờ!',
+      profileSynced,
+      message: successMessage,
       request: {
         id: regRequest.id,
         username: regRequest.username,

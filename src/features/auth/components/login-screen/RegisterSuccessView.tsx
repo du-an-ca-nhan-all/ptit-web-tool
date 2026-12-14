@@ -7,6 +7,7 @@ import { StudentLookupInfo } from './types';
 interface RegisterSuccessViewProps {
   regSuccessMsg: string;
   isAutoApproved: boolean;
+  isProfileSynced?: boolean;
   regUsername: string;
   studentInfo: StudentLookupInfo | null;
   onBackToLogin: () => void;
@@ -15,6 +16,7 @@ interface RegisterSuccessViewProps {
 export default function RegisterSuccessView({
   regSuccessMsg,
   isAutoApproved,
+  isProfileSynced = false,
   regUsername,
   studentInfo,
   onBackToLogin,
@@ -72,7 +74,9 @@ export default function RegisterSuccessView({
           {isAutoApproved ? (
             <span className="inline-flex items-center gap-1 font-bold text-[11px] text-emerald-700 bg-emerald-100/90 px-2 py-0.5 rounded-md">
               <Zap className="w-3 h-3 text-amber-500 fill-amber-500" />
-              Đã kích hoạt & Liên kết QLHT
+              {isProfileSynced
+                ? 'Đã kích hoạt & Đồng bộ QLHT'
+                : 'Đã kích hoạt & Liên kết QLHT'}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 font-bold text-[11px] text-amber-700 bg-amber-100/90 px-2 py-0.5 rounded-md">

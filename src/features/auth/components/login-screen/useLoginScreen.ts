@@ -28,12 +28,12 @@ export function useLoginScreen({ initialError, onLogin }: UseLoginScreenParams) 
 
   // Register form state
   const [regUsername, setRegUsername] = useState('');
-  const [regPhone, setRegPhone] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regNote, setRegNote] = useState('');
   const [showRegPassword, setShowRegPassword] = useState(false);
   const [regSuccessMsg, setRegSuccessMsg] = useState('');
   const [isAutoApproved, setIsAutoApproved] = useState(false);
+  const [isProfileSynced, setIsProfileSynced] = useState(false);
   const [regError, setRegError] = useState('');
   const [isRegistering, setIsRegistering] = useState(false);
 
@@ -59,9 +59,6 @@ export function useLoginScreen({ initialError, onLogin }: UseLoginScreenParams) 
         const data = await res.json();
         if (res.ok && data.found && data.student) {
           setStudentInfo(data.student);
-          if (data.student.soDienThoai && !regPhone) {
-            setRegPhone(data.student.soDienThoai);
-          }
           if (data.student.hasPassword) {
             setStudentLookupError(
               'Tài khoản này đã có mật khẩu hoạt động. Nếu bạn quên mật khẩu, có thể khôi phục ngay bằng Mật khẩu Cổng QLHT.'
@@ -132,6 +129,7 @@ export function useLoginScreen({ initialError, onLogin }: UseLoginScreenParams) 
     setRegError('');
     setRegSuccessMsg('');
     setIsAutoApproved(false);
+    setIsProfileSynced(false);
 
     if (!regUsername.trim() || !regPassword.trim()) {
       setRegError('Vui lòng điền Mã sinh viên và Mật khẩu Cổng QLHT');
@@ -152,7 +150,6 @@ export function useLoginScreen({ initialError, onLogin }: UseLoginScreenParams) 
         body: JSON.stringify({
           username: regUsername.trim(),
           password: regPassword.trim(),
-          phoneNumber: regPhone.trim() || undefined,
           note: regNote.trim() || undefined,
         }),
       });
@@ -161,9 +158,18 @@ export function useLoginScreen({ initialError, onLogin }: UseLoginScreenParams) 
 
       if (res.ok && data.success) {
         setIsAutoApproved(true);
+        setIsProfileSynced(Boolean(data.profileSynced));
+        if (data.request) {
+          setStudentInfo((prev) => ({
+            maSV: data.request.username || prev?.maSV || regUsername.trim().toUpperCase(),
+            hoTen: data.request.fullName || prev?.hoTen || regUsername.trim().toUpperCase(),
+            maLop: data.request.lop ?? prev?.maLop ?? null,
+            hasPassword: prev?.hasPassword,
+          }));
+        }
         setRegSuccessMsg(
           data.message ||
-            'Tài khoản của bạn đã được TỰ ĐỘNG KÍCH HOẠT và liên kết QLHT thành công!'
+            'Tài khoản của bạn đã được TỰ ĐỘNG KÍCH HOẠT, liên kết và đồng bộ thông tin QLHT thành công!'
         );
         // Clear form
         setRegPassword('');
@@ -187,6 +193,7 @@ export function useLoginScreen({ initialError, onLogin }: UseLoginScreenParams) 
     setRegError('');
     setRegSuccessMsg('');
     setIsAutoApproved(false);
+    setIsProfileSynced(false);
   };
 
   const handleSelectRegisterTab = () => {
@@ -195,6 +202,7 @@ export function useLoginScreen({ initialError, onLogin }: UseLoginScreenParams) 
     setRegError('');
     setRegSuccessMsg('');
     setIsAutoApproved(false);
+    setIsProfileSynced(false);
     if (username && !regUsername) setRegUsername(username);
   };
 
@@ -208,6 +216,7 @@ export function useLoginScreen({ initialError, onLogin }: UseLoginScreenParams) 
     setUsername(regUsername);
     setRegSuccessMsg('');
     setIsAutoApproved(false);
+    setIsProfileSynced(false);
   };
 
   const handleForgotPasswordSuccess = (resetUser: string, newPass?: string) => {
@@ -235,8 +244,6 @@ export function useLoginScreen({ initialError, onLogin }: UseLoginScreenParams) 
     setIsForgotModalOpen,
     regUsername,
     setRegUsername,
-    regPhone,
-    setRegPhone,
     regPassword,
     setRegPassword,
     regNote,
@@ -245,6 +252,7 @@ export function useLoginScreen({ initialError, onLogin }: UseLoginScreenParams) 
     setShowRegPassword,
     regSuccessMsg,
     isAutoApproved,
+    isProfileSynced,
     regError,
     isRegistering,
     isCheckingStudent,

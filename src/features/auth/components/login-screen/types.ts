@@ -6,7 +6,6 @@ export interface StudentLookupInfo {
   maSV: string;
   hoTen: string;
   maLop?: string | null;
-  soDienThoai?: string | null;
   hasPassword?: boolean;
 }
 

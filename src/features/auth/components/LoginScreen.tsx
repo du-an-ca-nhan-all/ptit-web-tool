@@ -72,19 +72,18 @@ export default function LoginScreen({
         {state.mode === 'REGISTER' && (
           <RegisterFormTab
             regUsername={state.regUsername}
-            regPhone={state.regPhone}
             regPassword={state.regPassword}
             regNote={state.regNote}
             showRegPassword={state.showRegPassword}
             regSuccessMsg={state.regSuccessMsg}
             isAutoApproved={state.isAutoApproved}
+            isProfileSynced={state.isProfileSynced}
             regError={state.regError}
             isRegistering={state.isRegistering}
             isCheckingStudent={state.isCheckingStudent}
             studentInfo={state.studentInfo}
             studentLookupError={state.studentLookupError}
             onRegUsernameChange={state.setRegUsername}
-            onRegPhoneChange={state.setRegPhone}
             onRegPasswordChange={state.setRegPassword}
             onRegNoteChange={state.setRegNote}
             onToggleShowRegPassword={() => state.setShowRegPassword(!state.showRegPassword)}
