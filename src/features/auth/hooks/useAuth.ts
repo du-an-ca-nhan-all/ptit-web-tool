@@ -9,6 +9,7 @@ import {
   handleAuthExpired,
   initAuthInterceptor,
 } from '../../../lib/authClient';
+import { clearAllBrowserData } from '../../../lib/browserStorageCleanup';
 
 export function useAuth() {
   const [currentUser, setCurrentUser] = useState<LoginUser | null>(() => {
@@ -131,18 +132,21 @@ export function useAuth() {
   const logout = useCallback(async () => {
     try {
       const token = getStoredToken();
-      if (token) {
-        await fetch('/api/auth/logout', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-        });
-      }
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+        cache: 'no-store',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
     } catch (caughtError) {
       console.warn(`[useAuth] Non-fatal error:`, caughtError);
     }
-    clearStoredAuth();
+    await clearAllBrowserData();
     setCurrentUser(null);
     setAuthError(null);
+    if (typeof window !== 'undefined') {
+      window.location.replace('/');
+    }
   }, []);
 
   return {

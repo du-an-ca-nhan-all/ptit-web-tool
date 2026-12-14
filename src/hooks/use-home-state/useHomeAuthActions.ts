@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useCallback } from 'react';
+import { getStoredToken } from '../../lib/authClient';
+import { clearAllBrowserData } from '../../lib/browserStorageCleanup';
 import {
   ADMIN_ONLY_TABS,
   MONITOR_AND_ADMIN_TABS,
@@ -139,17 +141,22 @@ export function useHomeAuthActions({
     }
   }, [setCurrentUser, setMonitorClass, handleTabChange]);
 
-  // Logout handler
+  // Logout handler: revoke server session + wipe all browser storage/cache/cookies/SW
   const handleLogout = useCallback(async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
+      const token = getStoredToken();
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+        cache: 'no-store',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
     } catch (caughtError) {
       console.warn(`[useHomeAuthActions] Non-fatal error:`, caughtError);
     }
-    localStorage.removeItem('currentUser');
-    localStorage.removeItem('auth_token');
+    await clearAllBrowserData();
     setCurrentUser(null);
-    window.location.href = '/';
+    window.location.replace('/');
   }, [setCurrentUser]);
 
   return {

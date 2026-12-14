@@ -1,5 +1,5 @@
 // Service Worker for PTIT EduSync PWA
-const CACHE_VERSION = 'ptit-edusync-v1.0.0';
+const CACHE_VERSION = 'ptit-edusync-v1.0.1';
 const STATIC_CACHE_NAME = `static-${CACHE_VERSION}`;
 const DYNAMIC_CACHE_NAME = `dynamic-${CACHE_VERSION}`;
 const API_CACHE_NAME = `api-${CACHE_VERSION}`;
@@ -18,13 +18,7 @@ const PRECACHE_ASSETS = [
 
 // URLs/Patterns to ignore
 const EXCLUDE_URL_PATTERNS = [
-  /\/api\/auth\/login/,
-  /\/api\/auth\/logout/,
-  /\/api\/auth\/register/,
-  /\/api\/auth\/impersonate/,
-  /\/api\/auth\/revert-impersonate/,
-  /\/api\/auth\/change-password/,
-  /\/api\/auth\/reset-password/,
+  /\/api\/auth\//,
   /\/api\/cron\//,
   /\/api\/init-db/,
 ];
@@ -67,10 +61,17 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Message Event - Handle skipWaiting
+// Message Event - Handle skipWaiting and full cache purge on logout
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
+  if (!event.data) return;
+  if (event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
+  } else if (event.data.type === 'CLEAR_ALL_CACHES') {
+    event.waitUntil(
+      caches.keys().then((cacheNames) =>
+        Promise.all(cacheNames.map((cacheName) => caches.delete(cacheName)))
+      )
+    );
   }
 });
 

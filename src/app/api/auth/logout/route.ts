@@ -28,10 +28,32 @@ export async function POST(req: NextRequest) {
   }
 
   const response = NextResponse.json({ success: true, message: 'Đăng xuất thành công' });
+  const isProd = process.env.NODE_ENV === 'production';
+
+  // Expire every cookie sent with the request
+  for (const cookie of req.cookies.getAll()) {
+    response.cookies.set(cookie.name, '', {
+      expires: new Date(0),
+      maxAge: 0,
+      path: '/',
+    });
+  }
+
+  // Explicitly expire auth_token with the exact attributes used at login
   response.cookies.set('auth_token', '', {
     httpOnly: true,
+    secure: isProd,
+    sameSite: 'lax',
     expires: new Date(0),
+    maxAge: 0,
     path: '/',
   });
+
+  // Instruct secure browsers to wipe HTTP cache, cookies, and site storage for this origin
+  response.headers.set('Clear-Site-Data', '"cache", "cookies", "storage"');
+  response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  response.headers.set('Pragma', 'no-cache');
+  response.headers.set('Expires', '0');
+
   return response;
 }
