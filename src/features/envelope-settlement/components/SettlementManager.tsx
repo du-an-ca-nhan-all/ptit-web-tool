@@ -12,6 +12,7 @@ export default function SettlementManager({
   records,
   sessions = [],
   loginUsers = [],
+  currentUser,
   onTogglePostpone,
   isAdmin,
 }: SettlementManagerProps) {
@@ -54,6 +55,7 @@ export default function SettlementManager({
     records,
     sessions,
     loginUsers,
+    currentUser,
     onTogglePostpone,
     isAdmin,
   });

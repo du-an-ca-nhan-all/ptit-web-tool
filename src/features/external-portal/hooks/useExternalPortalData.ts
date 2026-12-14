@@ -17,7 +17,7 @@ export function useExternalPortalData() {
       const headers: Record<string, string> = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const res = await fetch('/api/course-compare', { headers });
+      const res = await fetch('/api/course-compare', { headers, cache: 'no-store' });
       const data = await res.json();
       if (res.ok && data.success) {
         setCourseCompareData(data);

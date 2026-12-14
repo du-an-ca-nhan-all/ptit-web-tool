@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { jwtVerify } from 'jose/jwt/verify';
 import { getJwtSecret } from './lib/jwtSecret';
+import { NO_STORE_API_HEADERS, shouldApplyNoStoreHeaders } from './lib/apiCacheHeaders';
 
 // Public API endpoints that do not require authentication
 const PUBLIC_API_PREFIXES = [
@@ -35,8 +36,14 @@ export async function middleware(request: NextRequest) {
     );
   }
 
-  // 3. API Protection Layer
+  // 3. API Protection & Anti-Cache Layer
   if (pathname.startsWith('/api/')) {
+    if (shouldApplyNoStoreHeaders(pathname)) {
+      for (const [key, value] of Object.entries(NO_STORE_API_HEADERS)) {
+        response.headers.set(key, value);
+      }
+    }
+
     const isPublicApi = PUBLIC_API_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
     if (!isPublicApi) {

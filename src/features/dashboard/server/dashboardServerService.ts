@@ -90,9 +90,10 @@ export async function getDashboardData(
 
   const classMonitorPromise = fetchClassMonitorSummary(isMonitor, studentLop, activeBatch);
   const adminHealthPromise = fetchAdminSystemHealth(isAdmin, activeBatch);
+  const hasRequestedValidRole = Boolean(requestedRole && allRoles.includes(requestedRole));
   const announcementsPromise = fetchActiveAnnouncements({
-    userRole: user.role,
-    roles,
+    userRole: effectiveRole,
+    roles: hasRequestedValidRole ? [effectiveRole] : roles,
     studentLop,
     now,
   });

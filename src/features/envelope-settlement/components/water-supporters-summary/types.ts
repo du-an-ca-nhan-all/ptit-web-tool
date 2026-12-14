@@ -11,6 +11,7 @@ export interface WaterSupportersSummaryProps {
   sessions?: ExamSession[];
   records?: ExamRecord[];
   loginUsers?: LoginUser[];
+  currentUser?: LoginUser | null;
   activeBatch?: ExamBatchItem | null;
   onBack?: () => void;
 }

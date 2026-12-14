@@ -77,12 +77,7 @@ export default function MyClassWaterSummary({
       if (matchedMonitor?.lop) return matchedMonitor.lop.trim().toUpperCase();
     }
 
-    try {
-      const saved = typeof window !== 'undefined' ? localStorage.getItem('currentUser') : null;
-      return saved ? (JSON.parse(saved)?.lop || '').trim().toUpperCase() : '';
-    } catch {
-      return '';
-    }
+    return '';
   }, [currentUser, loginUsers]);
 
   // Chỉ lấy dữ liệu của lớp trưởng và thành viên thuộc đúng lớp myClass

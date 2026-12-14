@@ -16,7 +16,7 @@ export function useExamBatches() {
   const fetchBatches = useCallback(async () => {
     try {
       setIsLoadingBatches(true);
-      const res = await fetch('/api/exam-batches');
+      const res = await fetch('/api/exam-batches', { cache: 'no-store' });
       const data = await res.json();
       if (res.ok && data.batches) {
         setExamBatches(data.batches);

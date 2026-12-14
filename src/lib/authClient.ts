@@ -139,17 +139,23 @@ export function initAuthInterceptor(): void {
 
     let modifiedInit = init;
 
-    if (isInternalApi && !isAuthBypassEndpoint && storedTokenBeforeRequest) {
-      const headers = new Headers(
-        init?.headers || (input instanceof Request ? input.headers : undefined)
-      );
-      if (!headers.has('Authorization')) {
-        headers.set('Authorization', `Bearer ${storedTokenBeforeRequest}`);
-        modifiedInit = {
-          ...init,
-          headers,
-        };
+    if (isInternalApi) {
+      const nextInit: RequestInit = { ...init };
+      if (!nextInit.cache) {
+        nextInit.cache = 'no-store';
       }
+
+      if (!isAuthBypassEndpoint && storedTokenBeforeRequest) {
+        const headers = new Headers(
+          init?.headers || (input instanceof Request ? input.headers : undefined)
+        );
+        if (!headers.has('Authorization')) {
+          headers.set('Authorization', `Bearer ${storedTokenBeforeRequest}`);
+          nextInit.headers = headers;
+        }
+      }
+
+      modifiedInit = nextInit;
     }
 
     const response = await originalFetch(input, modifiedInit);

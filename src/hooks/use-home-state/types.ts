@@ -47,13 +47,17 @@ export interface UseHomeExamRecordsParams {
   pageSize: number;
 }
 
+import { ApplySessionUserOptions } from '../../features/auth/hooks/useAuth';
+
 export interface UseHomeAuthActionsParams {
   currentUser: LoginUser | null;
   setCurrentUser: Dispatch<SetStateAction<LoginUser | null>>;
+  applySessionUser: (user: LoginUser | null, options?: ApplySessionUserOptions) => void;
   activeRole: string;
   setActiveRole: Dispatch<SetStateAction<string>>;
   userRoles: string[];
   activeTab: NavigationTab;
   handleTabChange: HandleTabChange;
   setMonitorClass: Dispatch<SetStateAction<string>>;
+  resetSessionData?: () => void;
 }

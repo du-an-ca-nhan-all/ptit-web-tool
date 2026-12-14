@@ -184,6 +184,7 @@ export function renderClassAndMonitorTabs(
         records={records}
         sessions={sessions}
         loginUsers={loginUsers}
+        currentUser={effectiveUser}
         activeBatch={activeBatch}
         onBack={() => handleTabChange('envelope_all')}
       />
@@ -209,6 +210,7 @@ export function renderClassAndMonitorTabs(
         records={records}
         sessions={sessions}
         loginUsers={loginUsers}
+        currentUser={effectiveUser}
         onTogglePostpone={handleToggleExamPostpone}
         isAdmin={isAdmin}
       />

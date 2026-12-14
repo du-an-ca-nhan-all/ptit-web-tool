@@ -17,6 +17,20 @@ import {
   UseHomeNavigationParams,
 } from './types';
 
+export function resolveAuthorizedTab(
+  tab: NavigationTab,
+  isAdmin: boolean,
+  canAccessMonitorTools: boolean
+): NavigationTab {
+  if (ADMIN_ONLY_TABS.includes(tab) && !isAdmin) {
+    return canAccessMonitorTools ? 'members' : 'dashboard';
+  }
+  if (MONITOR_ONLY_TABS.includes(tab) && !canAccessMonitorTools) {
+    return 'dashboard';
+  }
+  return tab;
+}
+
 export function useHomeNavigation({
   initialState,
   isAdmin,
@@ -130,9 +144,19 @@ export function useHomeNavigation({
     [activeTab, isAdmin, canAccessMonitorTools, monitorClass, currentUser, setMonitorClass]
   );
 
-  // Sync browser URL
+  // Redirect away from unauthorized tabs whenever role/permissions change
   useEffect(() => {
-    if (!isMounted || typeof window === 'undefined') return;
+    if (!currentUser) return;
+    const authorizedTab = resolveAuthorizedTab(activeTab, isAdmin, canAccessMonitorTools);
+    if (authorizedTab !== activeTab) {
+      setActiveTab(authorizedTab);
+      setIsMobileMenuOpen(false);
+    }
+  }, [activeTab, isAdmin, canAccessMonitorTools, currentUser]);
+
+  // Sync browser URL only when authenticated
+  useEffect(() => {
+    if (!isMounted || !currentUser || typeof window === 'undefined') return;
     const url = getNavigationPath(activeTab, profileSubTab, {
       search: filters.search,
       classCode: filters.classCode,
@@ -144,7 +168,7 @@ export function useHomeNavigation({
     if (window.location.pathname + window.location.search !== url) {
       window.history.replaceState(null, '', url);
     }
-  }, [activeTab, profileSubTab, filters, monitorClass, page, isMounted]);
+  }, [activeTab, profileSubTab, filters, monitorClass, page, isMounted, currentUser]);
 
   return {
     page,

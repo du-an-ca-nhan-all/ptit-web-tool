@@ -122,6 +122,7 @@ export async function POST(req: NextRequest) {
       name: 'auth_token',
       value: token,
       httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
       path: '/',
       maxAge: AUTH_COOKIE_MAX_AGE,
       sameSite: 'lax',

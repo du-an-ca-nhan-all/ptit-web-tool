@@ -37,7 +37,7 @@ export function useClassMonitor(initialClass?: string) {
 
         const qs = query.toString();
         const url = qs ? `/api/class-monitors?${qs}` : '/api/class-monitors';
-        const res = await fetch(url);
+        const res = await fetch(url, { cache: 'no-store' });
         const data = await res.json();
         const monitorList = data.monitors || data.users || [];
         if (res.ok && Array.isArray(monitorList)) {

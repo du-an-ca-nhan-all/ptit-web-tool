@@ -17,17 +17,7 @@ export function usePricingConfigModal({ isOpen, onClose, isAdmin }: PricingConfi
   const [sessionOverrides, setSessionOverrides] = useState<Record<string, number>>({});
   const [savedMsg, setSavedMsg] = useState<string>('');
 
-  const effectiveIsAdmin = useMemo(() => {
-    if (typeof isAdmin === 'boolean') return isAdmin;
-    try {
-      const saved = typeof window !== 'undefined' ? localStorage.getItem('currentUser') : null;
-      if (!saved) return false;
-      const u = JSON.parse(saved);
-      return Boolean(u?.isAdmin || u?.role === 'admin' || u?.activeRole === 'admin');
-    } catch {
-      return false;
-    }
-  }, [isAdmin]);
+  const effectiveIsAdmin = Boolean(isAdmin);
 
   const loadCurrentSettings = () => {
     const cfg = getPricingConfig();

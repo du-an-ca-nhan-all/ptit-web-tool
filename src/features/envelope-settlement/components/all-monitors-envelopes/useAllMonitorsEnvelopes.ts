@@ -55,15 +55,7 @@ export function useAllMonitorsEnvelopes({
   const actions = useEnvelopeActions();
   const { envelopeAssignments, pricingVersion } = actions;
 
-  const currentUser = useMemo(() => {
-    if (currentUserProp) return currentUserProp;
-    try {
-      const saved = typeof window !== 'undefined' ? localStorage.getItem('currentUser') : null;
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  }, [currentUserProp]);
+  const currentUser = currentUserProp ?? null;
 
   const userClass = useMemo(() => {
     if (currentUser?.lop?.trim()) return currentUser.lop.trim();
@@ -79,15 +71,12 @@ export function useAllMonitorsEnvelopes({
 
   const effectiveIsAdmin = useMemo(() => {
     if (typeof isAdmin === 'boolean') return isAdmin;
-    try {
-      const saved = typeof window !== 'undefined' ? localStorage.getItem('currentUser') : null;
-      if (!saved) return false;
-      const u = JSON.parse(saved);
-      return Boolean(u?.isAdmin || u?.role === 'admin' || u?.activeRole === 'admin');
-    } catch {
-      return false;
-    }
-  }, [isAdmin]);
+    return Boolean(
+      currentUser?.isAdmin ||
+        currentUser?.role === 'admin' ||
+        currentUser?.activeRole === 'admin'
+    );
+  }, [isAdmin, currentUser]);
 
   const monitorClasses = useMemo<Set<string>>(() => {
     const set = new Set<string>();

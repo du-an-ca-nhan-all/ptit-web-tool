@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
 
     const isAdmin = checkIsAdmin(user.role);
     const isMonitor = checkIsMonitor(user.role);
-    const roles = authUser.roles || getUserRoles(user.role);
+    const roles = getUserRoles(user.role);
 
     const formattedStudent = formatStudentSessionProfile(user.student);
 

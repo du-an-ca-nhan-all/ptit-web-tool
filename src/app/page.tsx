@@ -31,12 +31,7 @@ export default function Home() {
         users={state.loginUsers}
         records={state.records}
         initialError={state.authError}
-        onLogin={(user) => {
-          state.setAuthError?.(null);
-          state.setCurrentUser(user);
-          localStorage.setItem('currentUser', JSON.stringify(user));
-          if (!state.monitorClass && user.lop) state.setMonitorClass(user.lop);
-        }}
+        onLogin={state.handleLoginSuccess}
       />
     );
   }
@@ -100,6 +95,7 @@ export default function Home() {
         />
 
         <HomeMainContent
+          key={`${state.currentUser.username}:${state.activeRole}`}
           isLoading={state.isLoading}
           activeTab={state.activeTab}
           currentUser={state.currentUser}

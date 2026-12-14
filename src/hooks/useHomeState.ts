@@ -1,9 +1,11 @@
 'use client';
 
-import { useMemo, useEffect } from 'react';
-import { ExamBatchItem } from '../types';
+import { useMemo, useEffect, useCallback, useRef } from 'react';
+import { ExamBatchItem, LoginUser } from '../types';
 import { getInitialHomeState } from '../types/navigation';
 import { fetchPricingFromBackend } from '../config/pricingConfig';
+import { resetEnvelopeAssignmentsCache } from '../config/envelopeAssignmentConfig';
+import { clearRuntimeCaches } from '../lib/browserStorageCleanup';
 import { useAuth } from '../features/auth/hooks/useAuth';
 import { useExamBatches } from '../features/exam-schedule/hooks/useExamBatches';
 import { useClassMonitor } from '../features/classes-monitor/hooks/useClassMonitor';
@@ -22,22 +24,34 @@ export function useHomeState() {
   const batches = useExamBatches();
   const monitor = useClassMonitor(initialState.monitorClass);
   const externalPortal = useExternalPortalData();
-  const { announcements } = useAnnouncements(Boolean(auth.currentUser));
+  const { announcements, setAnnouncements } = useAnnouncements({
+    enabled: Boolean(auth.currentUser),
+    username: auth.currentUser?.username,
+    activeRole: auth.activeRole,
+  });
   const waterSupportCount = useMyWaterSupportCount(
     auth.currentUser,
     batches.activeBatch?.code
   );
 
-  const { currentUser, setCurrentUser } = auth;
+  const { currentUser, setCurrentUser, applySessionUser, setAuthError } = auth;
   const { setExamBatches, activeBatch, setActiveBatch } = batches;
-  const { monitorClass, setMonitorClass, fetchMonitorsData } = monitor;
+  const { monitorClass, setMonitorClass, setLoginUsers, fetchMonitorsData } = monitor;
+  const { setCourseCompareData } = externalPortal;
 
-  // Set default monitorClass from currentUser only if empty
+  // Keep monitorClass aligned when the authenticated user changes (login / impersonate / logout)
+  const previousUsernameRef = useRef<string | null>(currentUser?.username || null);
   useEffect(() => {
+    const nextUsername = currentUser?.username || null;
+    if (previousUsernameRef.current !== nextUsername) {
+      previousUsernameRef.current = nextUsername;
+      setMonitorClass(currentUser?.lop || '');
+      return;
+    }
     if (!monitorClass && currentUser?.lop) {
       setMonitorClass(currentUser.lop);
     }
-  }, [currentUser?.lop, monitorClass, setMonitorClass]);
+  }, [currentUser?.username, currentUser?.lop, monitorClass, setMonitorClass]);
 
   // 2. Navigation, Filters, Sorting & Pagination
   const nav = useHomeNavigation({
@@ -61,20 +75,53 @@ export function useHomeState() {
     pageSize: nav.pageSize,
   });
 
+  const { resetExamRecords, setIsLoading } = examRecords;
+
+  const resetSessionData = useCallback(() => {
+    resetExamRecords();
+    setExamBatches([]);
+    setActiveBatch(null);
+    setLoginUsers([]);
+    setCourseCompareData(null);
+    setAnnouncements([]);
+    setMonitorClass('');
+  }, [
+    resetExamRecords,
+    setExamBatches,
+    setActiveBatch,
+    setLoginUsers,
+    setCourseCompareData,
+    setAnnouncements,
+    setMonitorClass,
+  ]);
+
   // 4. Role Switching, Impersonation & Logout
   const authActions = useHomeAuthActions({
     currentUser,
     setCurrentUser,
+    applySessionUser,
     activeRole: auth.activeRole,
     setActiveRole: auth.setActiveRole,
     userRoles: auth.userRoles,
     activeTab: nav.activeTab,
     handleTabChange: nav.handleTabChange,
     setMonitorClass,
+    resetSessionData,
   });
 
+  const handleLoginSuccess = useCallback(
+    (user: LoginUser) => {
+      setAuthError(null);
+      resetEnvelopeAssignmentsCache(true);
+      resetSessionData();
+      void clearRuntimeCaches();
+      applySessionUser(user, { resetRole: true });
+      setMonitorClass(user.lop || '');
+    },
+    [setAuthError, resetSessionData, applySessionUser, setMonitorClass]
+  );
+
   const { setIsMounted } = nav;
-  const { setIsLoading } = examRecords;
 
   // Mark mounted immediately
   useEffect(() => {
@@ -85,26 +132,38 @@ export function useHomeState() {
   const activeUsername = currentUser?.username || null;
   useEffect(() => {
     if (!activeUsername) {
+      resetSessionData();
       setIsLoading(false);
       return;
     }
+
+    let cancelled = false;
 
     fetchPricingFromBackend().catch((err) => console.warn("[useHomeState] Non-fatal async error:", err));
     fetchMonitorsData().catch((err) => console.warn("[useHomeState] Non-fatal async error:", err));
 
     // Fetch batches
-    fetch('/api/exam-batches')
+    fetch('/api/exam-batches', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
+        if (cancelled) return;
         if (d?.batches) {
           setExamBatches(d.batches);
           const active = d.batches.find((b: ExamBatchItem) => b.isActive);
-          if (active) setActiveBatch(active);
+          setActiveBatch(active || null);
         }
       })
       .catch((err) => console.warn("[useHomeState] Non-fatal async error:", err))
-      .finally(() => setIsLoading(false));
-  }, [activeUsername, fetchMonitorsData, setExamBatches, setActiveBatch, setIsLoading]);
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeUsername, fetchMonitorsData, setExamBatches, setActiveBatch, setIsLoading, resetSessionData]);
 
   const hasExamSchedule =
     batches.hasActiveBatch &&
@@ -121,6 +180,8 @@ export function useHomeState() {
     // Auth & Roles
     currentUser,
     setCurrentUser,
+    applySessionUser,
+    handleLoginSuccess,
     effectiveUser: auth.effectiveUser,
     activeRole: auth.activeRole,
     setActiveRole: auth.setActiveRole,

@@ -47,7 +47,7 @@ export async function fetchPricingFromBackend(): Promise<{
     return { globalPricing: DEFAULT_PRICING_CONFIG, overrides: {} };
   }
   try {
-    const res = await fetch('/api/exam-rooms');
+    const res = await fetch('/api/exam-rooms', { cache: 'no-store' });
     if (!res.ok) throw new Error('Failed to fetch pricing');
     const data = await res.json();
 

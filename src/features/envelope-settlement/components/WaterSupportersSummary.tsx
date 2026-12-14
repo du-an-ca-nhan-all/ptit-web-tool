@@ -28,6 +28,7 @@ export default function WaterSupportersSummary({
   sessions = [],
   records = [],
   loginUsers = [],
+  currentUser,
   activeBatch,
   onBack,
 }: WaterSupportersSummaryProps) {
@@ -64,13 +65,16 @@ export default function WaterSupportersSummary({
   }, []);
 
   const userClass = useMemo(() => {
-    try {
-      const saved = typeof window !== 'undefined' ? localStorage.getItem('currentUser') : null;
-      return saved ? (JSON.parse(saved)?.lop || '').trim() : '';
-    } catch {
-      return '';
+    if (currentUser?.lop?.trim()) return currentUser.lop.trim();
+    const uname = (currentUser?.username || '').trim().toUpperCase();
+    if (uname) {
+      const matched = loginUsers.find(
+        (u) => (u.username || '').trim().toUpperCase() === uname && u.lop?.trim()
+      );
+      if (matched?.lop) return matched.lop.trim();
     }
-  }, []);
+    return '';
+  }, [currentUser, loginUsers]);
 
   const allSupporters = useMemo(() => {
     void pricingVersion;

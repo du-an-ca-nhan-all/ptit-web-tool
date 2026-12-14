@@ -4,6 +4,7 @@ import {
   getAllAnnouncementsAdmin,
   incrementAnnouncementViews,
 } from '@/src/features/announcements/server/announcementsServerService';
+import { getUserRoles } from '@/src/lib/auth';
 import { getAuthUser } from './auth';
 
 export async function handleGetAnnouncements(req: NextRequest) {
@@ -45,8 +46,13 @@ export async function handleGetAnnouncements(req: NextRequest) {
       });
     }
 
-    // Public / End-user view
-    const userRole = authUser?.role || 'sinh_vien';
+    // Public / End-user view (respect validated active role when provided)
+    const allowedRoles = getUserRoles(authUser?.role);
+    const requestedRole = searchParams.get('role')?.trim().toLowerCase() || null;
+    const userRole =
+      requestedRole && allowedRoles.includes(requestedRole)
+        ? requestedRole
+        : authUser?.role || 'sinh_vien';
     const userClass = authUser?.lop || undefined;
 
     const announcements = await getActiveAnnouncements({

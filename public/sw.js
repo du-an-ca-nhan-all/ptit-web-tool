@@ -1,12 +1,10 @@
 // Service Worker for PTIT EduSync PWA
-const CACHE_VERSION = 'ptit-edusync-v1.0.1';
+const CACHE_VERSION = 'ptit-edusync-v1.0.2';
 const STATIC_CACHE_NAME = `static-${CACHE_VERSION}`;
 const DYNAMIC_CACHE_NAME = `dynamic-${CACHE_VERSION}`;
-const API_CACHE_NAME = `api-${CACHE_VERSION}`;
 
-// Critical assets to precache on install
+// Critical static assets to precache on install (never precache auth-dependent pages or APIs)
 const PRECACHE_ASSETS = [
-  '/',
   '/offline.html',
   '/site.webmanifest',
   '/favicon.ico',
@@ -23,7 +21,7 @@ const EXCLUDE_URL_PATTERNS = [
   /\/api\/init-db/,
 ];
 
-// Install Event - Precache critical App Shell
+// Install Event - Precache critical static assets
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(STATIC_CACHE_NAME).then(async (cache) => {
@@ -44,9 +42,9 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
 
-// Activate Event - Clean up stale caches and claim clients
+// Activate Event - Clean up obsolete caches (including legacy API caches) and claim clients
 self.addEventListener('activate', (event) => {
-  const currentCaches = [STATIC_CACHE_NAME, DYNAMIC_CACHE_NAME, API_CACHE_NAME];
+  const currentCaches = [STATIC_CACHE_NAME, DYNAMIC_CACHE_NAME];
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
@@ -61,7 +59,7 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Message Event - Handle skipWaiting and full cache purge on logout
+// Message Event - Handle skipWaiting and full cache purge on auth/role changes
 self.addEventListener('message', (event) => {
   if (!event.data) return;
   if (event.data.type === 'SKIP_WAITING') {
@@ -93,36 +91,25 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. API Requests Strategy (Network-First with Cache Fallback for Read APIs)
+  // 3. API Requests Strategy -> Strictly Network-Only (never cache authenticated/role-scoped APIs)
   if (url.pathname.startsWith('/api/')) {
     event.respondWith(
-      fetch(request)
-        .then(async (networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(API_CACHE_NAME).then((cache) => {
-              cache.put(request, responseClone);
-            });
+      fetch(request, { cache: 'no-store' }).catch(() => {
+        return new Response(
+          JSON.stringify({
+            error: 'Offline mode active',
+            message: 'Bạn đang ngoại tuyến. Vui lòng kiểm tra kết nối mạng để tải dữ liệu mới nhất.',
+            offline: true,
+          }),
+          {
+            status: 503,
+            headers: {
+              'Content-Type': 'application/json',
+              'Cache-Control': 'no-store',
+            },
           }
-          return networkResponse;
-        })
-        .catch(async () => {
-          const cachedResponse = await caches.match(request);
-          if (cachedResponse) {
-            return cachedResponse;
-          }
-          return new Response(
-            JSON.stringify({
-              error: 'Offline mode active',
-              message: 'Bạn đang ngoại tuyến. Dữ liệu này chưa được lưu vào bộ nhớ đệm.',
-              offline: true,
-            }),
-            {
-              status: 503,
-              headers: { 'Content-Type': 'application/json' },
-            }
-          );
-        })
+        );
+      })
     );
     return;
   }
@@ -163,59 +150,25 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 5. HTML Navigation Strategy (Network-First with Offline Fallback)
+  // 5. HTML Navigation Strategy (Network-First with Offline Fallback; never replay stale HTML shells)
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
-        .then(async (networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(DYNAMIC_CACHE_NAME).then((cache) => {
-              cache.put(request, responseClone);
-            });
-          }
-          return networkResponse;
-        })
-        .catch(async () => {
-          const cachedResponse = await caches.match(request);
-          if (cachedResponse) {
-            return cachedResponse;
-          }
-          // Try root cached page
-          const rootCached = await caches.match('/');
-          if (rootCached) {
-            return rootCached;
-          }
-          // Return offline fallback HTML
-          const offlinePage = await caches.match('/offline.html');
-          if (offlinePage) {
-            return offlinePage;
-          }
-          return new Response(
-            '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Offline</title></head><body><h1>Bạn đang ngoại tuyến</h1><p>Vui lòng kiểm tra kết nối mạng.</p></body></html>',
-            { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
-          );
-        })
+      fetch(request, { cache: 'no-store' }).catch(async () => {
+        const offlinePage = await caches.match('/offline.html');
+        if (offlinePage) {
+          return offlinePage;
+        }
+        return new Response(
+          '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Offline</title></head><body><h1>Bạn đang ngoại tuyến</h1><p>Vui lòng kiểm tra kết nối mạng.</p></body></html>',
+          { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+        );
+      })
     );
     return;
   }
 
-  // Default: Stale-While-Revalidate
+  // Default: Network-First for other dynamic requests
   event.respondWith(
-    caches.match(request).then((cachedResponse) => {
-      const fetchPromise = fetch(request)
-        .then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            const responseClone = networkResponse.clone();
-            caches.open(DYNAMIC_CACHE_NAME).then((cache) => {
-              cache.put(request, responseClone);
-            });
-          }
-          return networkResponse;
-        })
-        .catch(() => cachedResponse);
-
-      return cachedResponse || fetchPromise;
-    })
+    fetch(request).catch(() => caches.match(request))
   );
 });

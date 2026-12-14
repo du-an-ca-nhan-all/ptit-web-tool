@@ -50,6 +50,7 @@ export default function UserProfileScreen({
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
       const res = await fetch('/api/auth/me', {
+        cache: 'no-store',
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
       if (!res.ok) return;

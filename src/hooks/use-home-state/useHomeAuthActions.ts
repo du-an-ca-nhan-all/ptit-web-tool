@@ -2,6 +2,9 @@
 
 import { useState, useCallback } from 'react';
 import { performFullClientLogout } from '../../lib/authClient';
+import { clearRuntimeCaches } from '../../lib/browserStorageCleanup';
+import { resetEnvelopeAssignmentsCache } from '../../config/envelopeAssignmentConfig';
+import { persistActiveRoleForUser } from '../../features/auth/utils/roleResolution';
 import {
   ADMIN_ONLY_TABS,
   MONITOR_AND_ADMIN_TABS,
@@ -11,13 +14,14 @@ import { UseHomeAuthActionsParams } from './types';
 
 export function useHomeAuthActions({
   currentUser,
-  setCurrentUser,
+  applySessionUser,
   activeRole,
   setActiveRole,
   userRoles,
   activeTab,
   handleTabChange,
   setMonitorClass,
+  resetSessionData,
 }: UseHomeAuthActionsParams) {
   const [isRoleDropdownOpen, setIsRoleDropdownOpen] = useState(false);
 
@@ -31,17 +35,22 @@ export function useHomeAuthActions({
   // Role select handler
   const handleSelectRole = useCallback(
     (newRole: string) => {
-      if (!userRoles.includes(newRole)) return;
+      if (!userRoles.includes(newRole) || newRole === activeRole) return;
       setActiveRole(newRole);
       if (currentUser) {
-        localStorage.setItem('active_role_' + currentUser.username, newRole);
+        persistActiveRoleForUser(currentUser.username, newRole);
       }
+
+      // Clear runtime caches so role-dependent API views fetch fresh data
+      resetEnvelopeAssignmentsCache();
+      void clearRuntimeCaches();
 
       try {
         const token =
           typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
         fetch('/api/activity-logs', {
           method: 'POST',
+          cache: 'no-store',
           headers: {
             'Content-Type': 'application/json',
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -81,6 +90,7 @@ export function useHomeAuthActions({
           typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
         const res = await fetch('/api/auth/impersonate', {
           method: 'POST',
+          cache: 'no-store',
           headers: {
             'Content-Type': 'application/json',
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -93,22 +103,25 @@ export function useHomeAuthActions({
           setImpersonateError(data.error || 'Giả lập tài khoản thất bại');
           return;
         }
+        await clearRuntimeCaches();
+        resetEnvelopeAssignmentsCache(true);
+        resetSessionData?.();
+
         if (data.token) localStorage.setItem('auth_token', data.token);
         if (data.user) {
-          setCurrentUser(data.user);
-          localStorage.setItem('currentUser', JSON.stringify(data.user));
-          if (data.user.lop) setMonitorClass(data.user.lop);
+          applySessionUser(data.user, { resetRole: true });
+          setMonitorClass(data.user.lop || '');
         }
         setShowImpersonateModal(false);
         setImpersonateTargetInput('');
-        handleTabChange('schedule');
+        handleTabChange('dashboard');
       } catch (err: any) {
         setImpersonateError(err.message || 'Lỗi mạng khi giả lập tài khoản');
       } finally {
         setIsImpersonating(false);
       }
     },
-    [setCurrentUser, setMonitorClass, handleTabChange]
+    [applySessionUser, setMonitorClass, handleTabChange, resetSessionData]
   );
 
   const handleRevertImpersonate = useCallback(async () => {
@@ -118,6 +131,7 @@ export function useHomeAuthActions({
         typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
       const res = await fetch('/api/auth/revert-impersonate', {
         method: 'POST',
+        cache: 'no-store',
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -126,25 +140,30 @@ export function useHomeAuthActions({
 
       const data = await res.json();
       if (!res.ok || !data.success) return;
+      await clearRuntimeCaches();
+      resetEnvelopeAssignmentsCache(true);
+      resetSessionData?.();
+
       if (data.token) localStorage.setItem('auth_token', data.token);
       if (data.user) {
-        setCurrentUser(data.user);
-        localStorage.setItem('currentUser', JSON.stringify(data.user));
-        if (data.user.lop) setMonitorClass(data.user.lop);
+        applySessionUser(data.user, { resetRole: true });
+        setMonitorClass(data.user.lop || '');
       }
-      handleTabChange('schedule');
+      handleTabChange('dashboard');
     } catch (err) {
       console.error('Error reverting impersonation:', err);
     } finally {
       setIsRevertingImpersonate(false);
     }
-  }, [setCurrentUser, setMonitorClass, handleTabChange]);
+  }, [applySessionUser, setMonitorClass, handleTabChange, resetSessionData]);
 
-  // Logout handler: revoke server session + wipe all browser storage/cache/cookies/SW
+  // Logout handler: clear local state + revoke server session + wipe all browser storage/cache/cookies/SW
   const handleLogout = useCallback(async () => {
-    setCurrentUser(null);
+    resetEnvelopeAssignmentsCache(true);
+    resetSessionData?.();
+    applySessionUser(null);
     await performFullClientLogout({ redirectTo: '/' });
-  }, [setCurrentUser]);
+  }, [applySessionUser, resetSessionData]);
 
   return {
     isRoleDropdownOpen,

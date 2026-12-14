@@ -137,6 +137,37 @@ async function clearServiceWorkers(): Promise<void> {
 }
 
 /**
+ * Clear Cache Storage entries (and instruct active Service Workers to purge caches)
+ * without wiping active auth tokens or unregistering the Service Worker.
+ * Safe to invoke during login, role switch, and impersonation transitions.
+ */
+export async function clearRuntimeCaches(): Promise<void> {
+  if (typeof window === 'undefined') return;
+
+  const notifyServiceWorkers = async () => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    try {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      for (const reg of registrations) {
+        try {
+          reg.active?.postMessage({ type: 'CLEAR_ALL_CACHES' });
+          reg.waiting?.postMessage({ type: 'CLEAR_ALL_CACHES' });
+        } catch {
+          // Ignore postMessage failures
+        }
+      }
+    } catch {
+      // Ignore SW lookup failures
+    }
+  };
+
+  await Promise.race([
+    Promise.allSettled([notifyServiceWorkers(), clearAllCacheStorage()]),
+    new Promise<void>((resolve) => setTimeout(resolve, CLEANUP_TIMEOUT_MS)),
+  ]);
+}
+
+/**
  * Synchronously clear localStorage, sessionStorage, and all client-accessible cookies.
  */
 export function clearWebStorageAndCookies(): void {

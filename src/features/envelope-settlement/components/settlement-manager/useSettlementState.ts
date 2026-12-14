@@ -17,6 +17,7 @@ interface UseSettlementStateParams {
   records: ExamRecord[];
   sessions: ExamSession[];
   loginUsers: LoginUser[];
+  currentUser?: LoginUser | null;
   onTogglePostpone?: (record: ExamRecord, newStatus: boolean) => Promise<void> | void;
   isAdmin?: boolean;
 }
@@ -25,6 +26,7 @@ export function useSettlementState({
   records,
   sessions,
   loginUsers,
+  currentUser,
   onTogglePostpone,
   isAdmin,
 }: UseSettlementStateParams) {
@@ -56,15 +58,15 @@ export function useSettlementState({
 
   const effectiveIsAdmin = useMemo(() => {
     if (typeof isAdmin === 'boolean') return isAdmin;
-    try {
-      const saved = typeof window !== 'undefined' ? localStorage.getItem('currentUser') : null;
-      if (!saved) return false;
-      const u = JSON.parse(saved);
-      return Boolean(u?.isAdmin || u?.role === 'admin' || u?.activeRole === 'admin');
-    } catch {
-      return false;
+    if (currentUser) {
+      return Boolean(
+        currentUser.isAdmin ||
+          currentUser.role === 'admin' ||
+          currentUser.activeRole === 'admin'
+      );
     }
-  }, [isAdmin]);
+    return false;
+  }, [isAdmin, currentUser]);
 
   useEffect(() => {
     fetchPricingFromBackend().catch((err) => console.warn("[useSettlementState] Non-fatal async error:", err));
@@ -154,16 +156,10 @@ export function useSettlementState({
   useEffect(() => {
     if (selectedClass) return;
 
-    try {
-      const saved = localStorage.getItem('currentUser');
-      const user = saved ? JSON.parse(saved) : null;
-      const userLop = user?.lop?.trim();
-      if (userLop && availableClasses.allClasses.includes(userLop)) {
-        setSelectedClass(userLop);
-        return;
-      }
-    } catch (e) {
-      console.warn(`[useSettlementState] Non-fatal error:`, e);
+    const userLop = currentUser?.lop?.trim();
+    if (userLop && availableClasses.allClasses.includes(userLop)) {
+      setSelectedClass(userLop);
+      return;
     }
 
     if (availableClasses.monClasses.length > 0) {
@@ -171,7 +167,7 @@ export function useSettlementState({
     } else if (availableClasses.otherClasses.length > 0) {
       setSelectedClass(availableClasses.otherClasses[0]);
     }
-  }, [availableClasses, selectedClass]);
+  }, [availableClasses, selectedClass, currentUser?.lop]);
 
   const totalClaimedRoomsAll = useMemo(() => {
     return sessions.filter((s) => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { ExamRecord, ExamSession } from '../../types';
 import { buildSessions } from '../../utils/dataModel';
 import { TABS_REQUIRING_EXAM_RECORDS } from './constants';
@@ -21,14 +21,28 @@ export function useHomeExamRecords({
   const [isLoading, setIsLoading] = useState(true);
   const [totalRecords, setTotalRecords] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const resetExamRecords = useCallback(() => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setRecords([]);
+    setSessions([]);
+    setTotalRecords(0);
+    setTotalPages(1);
+  }, []);
 
   // Load data from API for active batch
   const loadDataFromApi = useCallback(
     async (batchCodeArg?: string) => {
-      if (!TABS_REQUIRING_EXAM_RECORDS.includes(activeTab)) {
+      if (!effectiveUser?.username || !TABS_REQUIRING_EXAM_RECORDS.includes(activeTab)) {
         setIsLoading(false);
         return;
       }
+
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
 
       setIsLoading(true);
       try {
@@ -77,19 +91,27 @@ export function useHomeExamRecords({
           params.set('all', 'true');
         }
 
-        const res = await fetch(`/api/exam-records?${params.toString()}`);
-        if (res.ok) {
+        const res = await fetch(`/api/exam-records?${params.toString()}`, {
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        if (res.ok && !controller.signal.aborted) {
           const data = await res.json();
+          if (controller.signal.aborted) return;
           const rawRecords: ExamRecord[] = data.records || [];
           setRecords(rawRecords);
           setTotalRecords(data.total || rawRecords.length);
           setTotalPages(data.totalPages || 1);
           setSessions(buildSessions(rawRecords));
         }
-      } catch (err) {
-        console.error('Error loading exam records:', err);
+      } catch (err: any) {
+        if (err?.name !== 'AbortError') {
+          console.error('Error loading exam records:', err);
+        }
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
       }
     },
     [
@@ -104,6 +126,13 @@ export function useHomeExamRecords({
     ]
   );
 
+  // Clear exam records when user logs out
+  useEffect(() => {
+    if (!effectiveUser?.username) {
+      resetExamRecords();
+    }
+  }, [effectiveUser?.username, resetExamRecords]);
+
   // Toggle postponement
   const handleToggleExamPostpone = useCallback(
     async (record: ExamRecord, newStatus: boolean) => {
@@ -112,6 +141,7 @@ export function useHomeExamRecords({
           typeof window !== 'undefined' ? localStorage.getItem('auth_token') : null;
         const res = await fetch('/api/exam-records', {
           method: 'PATCH',
+          cache: 'no-store',
           headers: {
             'Content-Type': 'application/json',
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -153,10 +183,13 @@ export function useHomeExamRecords({
 
   // Load records when active batch or filters change
   useEffect(() => {
-    if (activeBatch && TABS_REQUIRING_EXAM_RECORDS.includes(activeTab)) {
+    if (effectiveUser?.username && activeBatch && TABS_REQUIRING_EXAM_RECORDS.includes(activeTab)) {
       loadDataFromApi();
     }
-  }, [activeBatch, filters, sortConfig, page, pageSize, activeTab, loadDataFromApi]);
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, [effectiveUser?.username, activeBatch, filters, sortConfig, page, pageSize, activeTab, loadDataFromApi]);
 
   return {
     records,
@@ -169,5 +202,6 @@ export function useHomeExamRecords({
     totalPages,
     loadDataFromApi,
     handleToggleExamPostpone,
+    resetExamRecords,
   };
 }

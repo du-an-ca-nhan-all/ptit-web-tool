@@ -4,6 +4,7 @@ export interface SettlementManagerProps {
   records: ExamRecord[];
   sessions?: ExamSession[];
   loginUsers?: LoginUser[];
+  currentUser?: LoginUser | null;
   onTogglePostpone?: (record: ExamRecord, newStatus: boolean) => Promise<void> | void;
   isAdmin?: boolean;
 }

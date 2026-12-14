@@ -26,6 +26,20 @@ const STORAGE_KEY = 'ptit_envelope_assignments';
 
 let memoryCache: EnvelopeAssignmentsMap | null = null;
 
+/**
+ * Reset in-memory (and optionally persisted) envelope assignment cache on auth/role transitions.
+ */
+export function resetEnvelopeAssignmentsCache(clearPersisted: boolean = false): void {
+  memoryCache = null;
+  if (clearPersisted && typeof window !== 'undefined') {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+}
+
 export function getStoredEnvelopeAssignments(): EnvelopeAssignmentsMap {
   if (memoryCache) return memoryCache;
   if (typeof window === 'undefined') return {};
