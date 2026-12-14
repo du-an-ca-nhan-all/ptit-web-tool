@@ -34,7 +34,8 @@ export async function GET(req: NextRequest) {
     if (!student) {
       return NextResponse.json({
         found: false,
-        error: `Mã sinh viên "${username}" không tồn tại trong hệ thống.`,
+        canAutoSyncFromQlht: true,
+        error: `Mã sinh viên "${username}" chưa tồn tại trên hệ thống.`,
       });
     }
 
@@ -88,21 +89,7 @@ export async function POST(req: NextRequest) {
 
     const { username: cleanUsername, password: cleanPassword, note } = validation.data;
 
-    // 1. Check if student exists in Student table (MANDATORY)
-    const student = await prisma.student.findUnique({
-      where: { maSV: cleanUsername },
-    });
-
-    if (!student) {
-      return NextResponse.json(
-        {
-          error: `Mã sinh viên "${cleanUsername}" không tồn tại trong danh sách sinh viên trường. Vui lòng kiểm tra lại hoặc liên hệ Quản trị viên để được hỗ trợ.`,
-        },
-        { status: 400 }
-      );
-    }
-
-    // 2. Check existing User account password status
+    // 1. Check existing User account password status
     const existingUser = await prisma.user.findUnique({
       where: { username: cleanUsername },
     });
@@ -116,9 +103,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 3. Extract info directly from Student record
-    const finalFullName = String(student.hoTen || student.ten || cleanUsername).trim();
-    const finalLop = student.maLop ? String(student.maLop).trim() : null;
+    // 2. Lookup Student record (optional - if missing, will be auto-created & pulled from QLDTTX after auth)
+    const student = await prisma.student.findUnique({
+      where: { maSV: cleanUsername },
+    });
+
+    // 3. Extract existing info from Student record if available
+    const finalFullName = student
+      ? String(student.hoTen || student.ten || cleanUsername).trim()
+      : cleanUsername;
+    const finalLop = student?.maLop ? String(student.maLop).trim() : null;
 
     // 4. Hash password with SHA-512 (128 hex chars)
     const hashedPassword = hashSHA512(cleanPassword);
@@ -134,7 +128,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             error:
-              'Không thể kết nối đến Cổng QLDTTX (QLHT) để xác thực mật khẩu (quá thời gian chờ). Vui lòng thử lại sau ít phút.',
+              'Không thể kết nối đến Cổng QLDTTX (QLHT) để xác thực tài khoản (quá thời gian chờ). Vui lòng thử lại sau ít phút.',
           },
           { status: 503 }
         );
@@ -142,15 +136,16 @@ export async function POST(req: NextRequest) {
 
       return NextResponse.json(
         {
-          error:
-            'Mật khẩu không khớp với tài khoản Cổng QLDTTX (QLHT). Vui lòng nhập đúng mật khẩu đang dùng trên qldttx.pttc1.edu.vn để được kích hoạt tự động.',
+          error: student
+            ? 'Mật khẩu không khớp với tài khoản Cổng QLDTTX (QLHT). Vui lòng nhập đúng mật khẩu đang dùng trên qldttx.pttc1.edu.vn để được kích hoạt tự động.'
+            : 'Mã sinh viên hoặc mật khẩu không khớp với tài khoản Cổng QLDTTX (QLHT). Vui lòng kiểm tra lại đúng MSV và mật khẩu đang dùng trên qldttx.pttc1.edu.vn để hệ thống tự động lấy dữ liệu về.',
           detail: qlhtErrorMsg || undefined,
         },
         { status: 400 }
       );
     }
 
-    const { regRequest, profileSynced } = await executeAutoApproveRegistration({
+    const { regRequest, profileSynced, isNewStudent } = await executeAutoApproveRegistration({
       req,
       ip,
       student,
@@ -164,13 +159,16 @@ export async function POST(req: NextRequest) {
     });
 
     const successMessage = profileSynced
-      ? 'Đăng ký tài khoản thành công! Mật khẩu đã được xác thực với Cổng QLDTTX (QLHT), tài khoản đã được TỰ ĐỘNG KÍCH HOẠT, liên kết và đồng bộ thông tin sinh viên từ QLHT. Bạn có thể đăng nhập ngay bây giờ!'
+      ? isNewStudent
+        ? 'Đăng ký tài khoản thành công! Hệ thống đã xác thực Cổng QLDTTX (QLHT), tự động tạo hồ sơ, lấy đầy đủ dữ liệu sinh viên về và kích hoạt tài khoản. Bạn có thể đăng nhập ngay bây giờ!'
+        : 'Đăng ký tài khoản thành công! Mật khẩu đã được xác thực với Cổng QLDTTX (QLHT), tài khoản đã được TỰ ĐỘNG KÍCH HOẠT, liên kết và đồng bộ thông tin sinh viên từ QLHT. Bạn có thể đăng nhập ngay bây giờ!'
       : 'Đăng ký tài khoản thành công! Mật khẩu đã được xác thực với Cổng QLDTTX (QLHT), tài khoản của bạn đã được TỰ ĐỘNG KÍCH HOẠT và liên kết QLHT ngay lập tức. Bạn có thể đăng nhập ngay bây giờ!';
 
     return NextResponse.json({
       success: true,
       autoApproved: true,
       profileSynced,
+      isNewStudent,
       message: successMessage,
       request: {
         id: regRequest.id,

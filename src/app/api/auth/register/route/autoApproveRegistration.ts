@@ -18,7 +18,7 @@ type StudentRecord = NonNullable<Awaited<ReturnType<typeof prisma.student.findUn
 export interface AutoApproveRegistrationParams {
   req: NextRequest;
   ip: string;
-  student: StudentRecord;
+  student: StudentRecord | null;
   cleanUsername: string;
   cleanPassword: string;
   hashedPassword: string;
@@ -51,15 +51,28 @@ export async function executeAutoApproveRegistration({
   // ─────────────────────────────────────────────────────────────────────────
   // Mật khẩu KHỚP với QLHT -> Tự động kích hoạt, liên kết ExternalAccount & đồng bộ thông tin QLHT
   // ─────────────────────────────────────────────────────────────────────────
-  // 6.1 Update student basic info if missing
-  const studentUpdate: any = {};
-  if (finalFullName && !student.hoTen) studentUpdate.hoTen = finalFullName;
-  if (finalLop && !student.maLop) studentUpdate.maLop = finalLop;
-  if (Object.keys(studentUpdate).length > 0) {
-    await prisma.student.update({
-      where: { id: student.id },
-      data: studentUpdate,
+  const isNewStudent = !student;
+
+  // 6.1 Ensure Student record exists BEFORE upserting User (required by User.username -> Student.maSV FK)
+  // Leave hoTen/maLop null on newly created records so syncStudentProfileFromQLDTTX fills them from QLHT
+  let studentRecord = student;
+  if (!studentRecord) {
+    studentRecord = await prisma.student.create({
+      data: {
+        maSV: cleanUsername,
+        trangThai: 'DANG_HOC',
+      },
     });
+  } else {
+    const studentUpdate: any = {};
+    if (finalFullName && !studentRecord.hoTen) studentUpdate.hoTen = finalFullName;
+    if (finalLop && !studentRecord.maLop) studentUpdate.maLop = finalLop;
+    if (Object.keys(studentUpdate).length > 0) {
+      studentRecord = await prisma.student.update({
+        where: { id: studentRecord.id },
+        data: studentUpdate,
+      });
+    }
   }
 
   // 6.2 Upsert User (Activate immediately)
@@ -128,17 +141,33 @@ export async function executeAutoApproveRegistration({
     );
   }
 
-  const resolvedFullName = cleanProfileString(syncedStudent?.hoTen) || finalFullName;
+  const syncedFullName = cleanProfileString(syncedStudent?.hoTen);
+  if (syncedFullName && !studentRecord.ten) {
+    const nameParts = syncedFullName.split(/\s+/).filter(Boolean);
+    const derivedTen = nameParts.length > 0 ? nameParts[nameParts.length - 1] : null;
+    const derivedHoLot = nameParts.length > 1 ? nameParts.slice(0, -1).join(' ') : null;
+    if (derivedTen) {
+      await prisma.student.update({
+        where: { id: studentRecord.id },
+        data: {
+          hoLot: studentRecord.hoLot || derivedHoLot,
+          ten: derivedTen,
+        },
+      });
+    }
+  }
+
+  const resolvedFullName = syncedFullName || finalFullName;
   const resolvedLop = cleanProfileString(syncedStudent?.maLop) || finalLop;
   const resolvedPhone =
     cleanProfileString(syncedStudent?.soDienThoai) ||
-    cleanProfileString(student.soDienThoai) ||
+    cleanProfileString(studentRecord.soDienThoai) ||
     null;
   const resolvedEmail =
     cleanProfileString(syncedStudent?.email1) ||
     cleanProfileString(syncedStudent?.email2) ||
-    cleanProfileString(student.email1) ||
-    cleanProfileString(student.email2) ||
+    cleanProfileString(studentRecord.email1) ||
+    cleanProfileString(studentRecord.email2) ||
     null;
 
   // 6.5 Record RegistrationRequest as APPROVED
@@ -187,7 +216,7 @@ export async function executeAutoApproveRegistration({
     action: 'AUTO_APPROVE_REGISTRATION',
     targetType: 'REGISTRATION',
     targetId: String(regRequest.id),
-    description: `Tài khoản sinh viên ${cleanUsername} (${resolvedFullName} - Lớp ${resolvedLop || 'Chưa rõ'}) được TỰ ĐỘNG DUYỆT & LIÊN KẾT QLHT${profileSynced ? ' + ĐỒNG BỘ THÔNG TIN QLHT' : ''} thành công do mật khẩu khớp Cổng QLDTTX`,
+    description: `Tài khoản sinh viên ${cleanUsername} (${resolvedFullName} - Lớp ${resolvedLop || 'Chưa rõ'}) được TỰ ĐỘNG ${isNewStudent ? 'TẠO HỒ SƠ, ' : ''}DUYỆT & LIÊN KẾT QLHT${profileSynced ? ' + ĐỒNG BỘ THÔNG TIN QLHT' : ''} thành công do mật khẩu khớp Cổng QLDTTX`,
     metadata: {
       username: cleanUsername,
       fullName: resolvedFullName,
@@ -198,6 +227,7 @@ export async function executeAutoApproveRegistration({
       autoApproved: true,
       hasToken: true,
       profileSynced,
+      isNewStudent,
     },
   });
 
@@ -215,6 +245,7 @@ export async function executeAutoApproveRegistration({
   return {
     regRequest,
     profileSynced,
+    isNewStudent,
     syncedStudent,
   };
 }

@@ -83,6 +83,7 @@ export default function LoginScreen({
             isCheckingStudent={state.isCheckingStudent}
             studentInfo={state.studentInfo}
             studentLookupError={state.studentLookupError}
+            studentLookupNotice={state.studentLookupNotice}
             onRegUsernameChange={state.setRegUsername}
             onRegPasswordChange={state.setRegPassword}
             onRegNoteChange={state.setRegNote}

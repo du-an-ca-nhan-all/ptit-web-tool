@@ -41,6 +41,7 @@ export function useLoginScreen({ initialError, onLogin }: UseLoginScreenParams) 
   const [isCheckingStudent, setIsCheckingStudent] = useState(false);
   const [studentInfo, setStudentInfo] = useState<StudentLookupInfo | null>(null);
   const [studentLookupError, setStudentLookupError] = useState('');
+  const [studentLookupNotice, setStudentLookupNotice] = useState('');
 
   // Debounced student lookup when regUsername changes
   useEffect(() => {
@@ -48,17 +49,20 @@ export function useLoginScreen({ initialError, onLogin }: UseLoginScreenParams) 
     if (!clean || clean.length < 3) {
       setStudentInfo(null);
       setStudentLookupError('');
+      setStudentLookupNotice('');
       return;
     }
 
     const timer = setTimeout(async () => {
       setIsCheckingStudent(true);
       setStudentLookupError('');
+      setStudentLookupNotice('');
       try {
         const res = await fetch(`/api/auth/register?username=${encodeURIComponent(clean)}`);
         const data = await res.json();
         if (res.ok && data.found && data.student) {
           setStudentInfo(data.student);
+          setStudentLookupNotice('');
           if (data.student.hasPassword) {
             setStudentLookupError(
               'Tài khoản này đã có mật khẩu hoạt động. Nếu bạn quên mật khẩu, có thể khôi phục ngay bằng Mật khẩu Cổng QLHT.'
@@ -66,14 +70,20 @@ export function useLoginScreen({ initialError, onLogin }: UseLoginScreenParams) 
           } else {
             setStudentLookupError('');
           }
+        } else if (res.ok && !data.found) {
+          setStudentInfo(null);
+          setStudentLookupError('');
+          setStudentLookupNotice(
+            'Vui lòng nhập đúng Mã sinh viên và Mật khẩu Cổng QLHT (qldttx.pttc1.edu.vn), hệ thống sẽ tự động xác thực và lấy dữ liệu sinh viên về.'
+          );
         } else {
           setStudentInfo(null);
-          setStudentLookupError(
-            data.error || 'Mã sinh viên không tồn tại trong danh sách của trường.'
-          );
+          setStudentLookupNotice('');
+          setStudentLookupError(data.error || 'Mã sinh viên không hợp lệ.');
         }
       } catch (err) {
         setStudentInfo(null);
+        setStudentLookupNotice('');
       } finally {
         setIsCheckingStudent(false);
       }
@@ -159,6 +169,7 @@ export function useLoginScreen({ initialError, onLogin }: UseLoginScreenParams) 
       if (res.ok && data.success) {
         setIsAutoApproved(true);
         setIsProfileSynced(Boolean(data.profileSynced));
+        setStudentLookupNotice('');
         if (data.request) {
           setStudentInfo((prev) => ({
             maSV: data.request.username || prev?.maSV || regUsername.trim().toUpperCase(),
@@ -258,6 +269,7 @@ export function useLoginScreen({ initialError, onLogin }: UseLoginScreenParams) 
     isCheckingStudent,
     studentInfo,
     studentLookupError,
+    studentLookupNotice,
     handleLoginSubmit,
     handleRegisterSubmit,
     handleSelectLoginTab,

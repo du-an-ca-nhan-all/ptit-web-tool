@@ -7,6 +7,7 @@ import {
   UserPlus,
   CheckCircle2,
   AlertCircle,
+  Info,
   Eye,
   EyeOff,
   Loader2,
@@ -29,6 +30,7 @@ interface RegisterFormTabProps {
   isCheckingStudent: boolean;
   studentInfo: StudentLookupInfo | null;
   studentLookupError: string;
+  studentLookupNotice: string;
   onRegUsernameChange: (value: string) => void;
   onRegPasswordChange: (value: string) => void;
   onRegNoteChange: (value: string) => void;
@@ -52,6 +54,7 @@ export default function RegisterFormTab({
   isCheckingStudent,
   studentInfo,
   studentLookupError,
+  studentLookupNotice,
   onRegUsernameChange,
   onRegPasswordChange,
   onRegNoteChange,
@@ -121,6 +124,18 @@ export default function RegisterFormTab({
                 <span className="self-start sm:self-center text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-md shrink-0">
                   Đã xác nhận SV
                 </span>
+              </div>
+            )}
+
+            {studentLookupNotice && !studentLookupError && (
+              <div className="mt-2 p-2.5 bg-amber-50/90 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-start gap-2 animate-in fade-in">
+                <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div className="leading-snug">
+                  <div className="font-bold text-amber-900">
+                    Mã sinh viên chưa có trên hệ thống
+                  </div>
+                  <p className="text-[11px] text-amber-800 mt-0.5">{studentLookupNotice}</p>
+                </div>
               </div>
             )}
 
