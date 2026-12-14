@@ -1,6 +1,13 @@
 import { LoginUser } from '../features/auth/types/auth.types';
+import {
+  clearAllBrowserData,
+  clearWebStorageAndCookies,
+} from './browserStorageCleanup';
 
 export const AUTH_EXPIRED_EVENT = 'ptit:auth_expired';
+export const AUTH_EXPIRED_QUERY_PARAM = 'auth_expired';
+
+let isHandlingAuthExpiry = false;
 
 /**
  * Get saved auth token from localStorage (client-side only)
@@ -28,37 +35,80 @@ export function getStoredUser(): LoginUser | null {
 }
 
 /**
- * Clear all authentication data from localStorage
+ * Synchronously clear all client storage and cookies
  */
 export function clearStoredAuth(): void {
   if (typeof window === 'undefined') return;
-  try {
-    localStorage.removeItem('auth_token');
-    localStorage.removeItem('currentUser');
-  } catch (caughtError) {
-    console.warn(`[authClient] Non-fatal error:`, caughtError);
-  }
+  clearWebStorageAndCookies();
 }
 
 /**
- * Trigger auth expiration event and clear stored credentials
+ * Revoke server session, wipe all browser data (localStorage, sessionStorage,
+ * cookies, Cache Storage, IndexedDB, Service Workers), and hard-replace to a clean URL.
+ */
+export async function performFullClientLogout(options?: {
+  redirectTo?: string;
+}): Promise<void> {
+  if (typeof window === 'undefined') return;
+
+  const token = getStoredToken();
+
+  try {
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    });
+  } catch (caughtError) {
+    console.warn(`[authClient] Non-fatal logout API error:`, caughtError);
+  }
+
+  await clearAllBrowserData();
+  window.location.replace(options?.redirectTo || '/');
+}
+
+/**
+ * Trigger auth expiration: immediately wipe synchronous storage, notify UI,
+ * revoke server cookies + wipe all browser caches/IndexedDB/SW, and reload fresh.
  */
 export function handleAuthExpired(
   message: string = 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.'
 ): void {
   if (typeof window === 'undefined') return;
-  clearStoredAuth();
+  if (isHandlingAuthExpiry) return;
+  isHandlingAuthExpiry = true;
+
+  const token = getStoredToken();
+
+  clearWebStorageAndCookies();
   window.dispatchEvent(
     new CustomEvent(AUTH_EXPIRED_EVENT, {
       detail: { message },
     })
   );
+
+  void (async () => {
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+        cache: 'no-store',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+    } catch (caughtError) {
+      console.warn(`[authClient] Non-fatal logout API error on expiry:`, caughtError);
+    }
+
+    await clearAllBrowserData();
+    window.location.replace(`/?${AUTH_EXPIRED_QUERY_PARAM}=1`);
+  })();
 }
 
 /**
  * Initializes a global fetch interceptor in the browser to:
  * 1. Automatically attach `Authorization: Bearer <token>` to internal `/api/*` requests
- * 2. Detect 401 Unauthorized responses from protected endpoints and redirect/switch to login
+ * 2. Detect 401 Unauthorized responses for active sessions and wipe all browser data cleanly
  */
 export function initAuthInterceptor(): void {
   if (typeof window === 'undefined') return;
@@ -81,30 +131,32 @@ export function initAuthInterceptor(): void {
     const isAuthBypassEndpoint =
       rawUrl.includes('/api/auth/login') ||
       rawUrl.includes('/api/auth/register') ||
+      rawUrl.includes('/api/auth/forgot-password') ||
       rawUrl.includes('/api/auth/logout');
+
+    const storedTokenBeforeRequest = getStoredToken();
+    const hadActiveSession = Boolean(storedTokenBeforeRequest || getStoredUser());
 
     let modifiedInit = init;
 
-    if (isInternalApi && !isAuthBypassEndpoint) {
-      const token = getStoredToken();
-      if (token) {
-        const headers = new Headers(
-          init?.headers || (input instanceof Request ? input.headers : undefined)
-        );
-        if (!headers.has('Authorization')) {
-          headers.set('Authorization', `Bearer ${token}`);
-          modifiedInit = {
-            ...init,
-            headers,
-          };
-        }
+    if (isInternalApi && !isAuthBypassEndpoint && storedTokenBeforeRequest) {
+      const headers = new Headers(
+        init?.headers || (input instanceof Request ? input.headers : undefined)
+      );
+      if (!headers.has('Authorization')) {
+        headers.set('Authorization', `Bearer ${storedTokenBeforeRequest}`);
+        modifiedInit = {
+          ...init,
+          headers,
+        };
       }
     }
 
     const response = await originalFetch(input, modifiedInit);
 
-    // If any protected API responds with 401 Unauthorized, trigger auth expiration
-    if (response.status === 401 && isInternalApi && !isAuthBypassEndpoint) {
+    // If any protected API responds with 401 Unauthorized while a session was active,
+    // wipe all browser data and force a clean reload to login.
+    if (response.status === 401 && isInternalApi && !isAuthBypassEndpoint && hadActiveSession) {
       handleAuthExpired('Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.');
     }
 

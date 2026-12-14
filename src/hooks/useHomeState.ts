@@ -22,7 +22,7 @@ export function useHomeState() {
   const batches = useExamBatches();
   const monitor = useClassMonitor(initialState.monitorClass);
   const externalPortal = useExternalPortalData();
-  const { announcements } = useAnnouncements();
+  const { announcements } = useAnnouncements(Boolean(auth.currentUser));
   const waterSupportCount = useMyWaterSupportCount(
     auth.currentUser,
     batches.activeBatch?.code
@@ -76,9 +76,19 @@ export function useHomeState() {
   const { setIsMounted } = nav;
   const { setIsLoading } = examRecords;
 
-  // Initial mount load
+  // Mark mounted immediately
   useEffect(() => {
     setIsMounted(true);
+  }, [setIsMounted]);
+
+  // Fetch authenticated initial data only when user is logged in (keeps logged-out storage 100% clean)
+  const activeUsername = currentUser?.username || null;
+  useEffect(() => {
+    if (!activeUsername) {
+      setIsLoading(false);
+      return;
+    }
+
     fetchPricingFromBackend().catch((err) => console.warn("[useHomeState] Non-fatal async error:", err));
     fetchMonitorsData().catch((err) => console.warn("[useHomeState] Non-fatal async error:", err));
 
@@ -94,7 +104,7 @@ export function useHomeState() {
       })
       .catch((err) => console.warn("[useHomeState] Non-fatal async error:", err))
       .finally(() => setIsLoading(false));
-  }, [fetchMonitorsData, setExamBatches, setActiveBatch, setIsMounted, setIsLoading]);
+  }, [activeUsername, fetchMonitorsData, setExamBatches, setActiveBatch, setIsLoading]);
 
   const hasExamSchedule =
     batches.hasActiveBatch &&

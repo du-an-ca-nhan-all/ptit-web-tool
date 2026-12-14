@@ -4,12 +4,12 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { LoginUser } from '../types/auth.types';
 import {
   AUTH_EXPIRED_EVENT,
+  AUTH_EXPIRED_QUERY_PARAM,
   getStoredToken,
-  clearStoredAuth,
   handleAuthExpired,
   initAuthInterceptor,
+  performFullClientLogout,
 } from '../../../lib/authClient';
-import { clearAllBrowserData } from '../../../lib/browserStorageCleanup';
 
 export function useAuth() {
   const [currentUser, setCurrentUser] = useState<LoginUser | null>(() => {
@@ -22,12 +22,33 @@ export function useAuth() {
     }
   });
 
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get(AUTH_EXPIRED_QUERY_PARAM) === '1') {
+        return 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.';
+      }
+    } catch {
+      // ignore URL parsing errors
+    }
+    return null;
+  });
   const [isVerifyingAuth, setIsVerifyingAuth] = useState(true);
 
-  // Initialize global fetch interceptor on client
+  // Initialize global fetch interceptor on client & clean auth_expired query param
   useEffect(() => {
     initAuthInterceptor();
+    if (typeof window !== 'undefined') {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.has(AUTH_EXPIRED_QUERY_PARAM)) {
+          window.history.replaceState({}, '', '/');
+        }
+      } catch {
+        // ignore
+      }
+    }
   }, []);
 
   // Listen for auth expiration events
@@ -54,8 +75,8 @@ export function useAuth() {
     const token = getStoredToken();
     if (!token) {
       if (currentUser) {
-        clearStoredAuth();
-        setCurrentUser(null);
+        handleAuthExpired('Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.');
+        return;
       }
       setIsVerifyingAuth(false);
       return;
@@ -130,23 +151,9 @@ export function useAuth() {
   }, [currentUser, activeRole]);
 
   const logout = useCallback(async () => {
-    try {
-      const token = getStoredToken();
-      await fetch('/api/auth/logout', {
-        method: 'POST',
-        credentials: 'include',
-        cache: 'no-store',
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      });
-    } catch (caughtError) {
-      console.warn(`[useAuth] Non-fatal error:`, caughtError);
-    }
-    await clearAllBrowserData();
     setCurrentUser(null);
     setAuthError(null);
-    if (typeof window !== 'undefined') {
-      window.location.replace('/');
-    }
+    await performFullClientLogout({ redirectTo: '/' });
   }, []);
 
   return {

@@ -137,13 +137,20 @@ async function clearServiceWorkers(): Promise<void> {
 }
 
 /**
+ * Synchronously clear localStorage, sessionStorage, and all client-accessible cookies.
+ */
+export function clearWebStorageAndCookies(): void {
+  clearWebStorage();
+  clearAllClientCookies();
+}
+
+/**
  * Wipe all browser-side data for the current origin safely and bounded in time.
  */
 export async function clearAllBrowserData(): Promise<void> {
   if (typeof window === 'undefined') return;
 
-  clearWebStorage();
-  clearAllClientCookies();
+  clearWebStorageAndCookies();
 
   const asyncCleanup = Promise.allSettled([
     clearServiceWorkers(),
@@ -157,6 +164,5 @@ export async function clearAllBrowserData(): Promise<void> {
   ]);
 
   // Final synchronous sweep in case any background listener re-populated storage
-  clearWebStorage();
-  clearAllClientCookies();
+  clearWebStorageAndCookies();
 }

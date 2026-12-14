@@ -3,7 +3,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { AnnouncementItem } from '../types/announcement.types';
 
-export function useAnnouncements() {
+export function useAnnouncements(enabled: boolean = true) {
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [isLoadingAnnouncements, setIsLoadingAnnouncements] = useState(false);
 
@@ -27,8 +27,12 @@ export function useAnnouncements() {
   }, []);
 
   useEffect(() => {
+    if (!enabled) {
+      setAnnouncements([]);
+      return;
+    }
     fetchActiveAnnouncements();
-  }, [fetchActiveAnnouncements]);
+  }, [enabled, fetchActiveAnnouncements]);
 
   return {
     announcements,
