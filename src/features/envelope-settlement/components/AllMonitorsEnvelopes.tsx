@@ -51,6 +51,7 @@ export default function AllMonitorsEnvelopes({
     userClass,
     effectiveIsAdmin,
     monitorClasses,
+    monitorByClassMap,
     enhancedSessions,
     availableDates,
     availableClasses,
@@ -175,6 +176,7 @@ export default function AllMonitorsEnvelopes({
               page={page}
               pageSize={pageSize}
               monitorClasses={monitorClasses}
+              monitorByClassMap={monitorByClassMap}
               userClass={userClass}
               loginUsers={loginUsers}
               loadingClaimId={loadingClaimId}
@@ -190,6 +192,7 @@ export default function AllMonitorsEnvelopes({
               page={page}
               pageSize={pageSize}
               monitorClasses={monitorClasses}
+              monitorByClassMap={monitorByClassMap}
               userClass={userClass}
               loginUsers={loginUsers}
               loadingClaimId={loadingClaimId}
@@ -212,46 +215,52 @@ export default function AllMonitorsEnvelopes({
         )}
       </div>
 
-      <AssignEnvelopeModal
-        isOpen={Boolean(assigningSession)}
-        onClose={() => setAssigningSession(null)}
-        session={assigningSession}
-        initialClass={assigningInitialClass}
-        records={records}
-        loginUsers={loginUsers}
-        currentAssignment={
-          assigningSession
-            ? envelopeAssignments[assigningSession.id] ||
-              envelopeAssignments[assigningSession.id.trim()]
-            : undefined
-        }
-        onConfirm={handleConfirmAssign}
-        isLoading={loadingClaimId === assigningSession?.id}
-      />
+      {assigningSession && (
+        <AssignEnvelopeModal
+          isOpen
+          onClose={() => setAssigningSession(null)}
+          session={assigningSession}
+          initialClass={assigningInitialClass}
+          records={records}
+          loginUsers={loginUsers}
+          currentAssignment={
+            envelopeAssignments[assigningSession.id] ||
+            envelopeAssignments[assigningSession.id.trim()]
+          }
+          onConfirm={handleConfirmAssign}
+          isLoading={loadingClaimId === assigningSession.id}
+        />
+      )}
 
-      <RoomStudentsModal
-        isOpen={Boolean(viewingStudentsSession)}
-        onClose={() => setViewingStudentsSession(null)}
-        session={viewingStudentsSession}
-        records={records}
-        loginUsers={loginUsers}
-        userClass={userClass}
-        initialClassFilter={viewingStudentsClassFilter}
-      />
+      {viewingStudentsSession && (
+        <RoomStudentsModal
+          isOpen
+          onClose={() => setViewingStudentsSession(null)}
+          session={viewingStudentsSession}
+          records={records}
+          loginUsers={loginUsers}
+          userClass={userClass}
+          initialClassFilter={viewingStudentsClassFilter}
+        />
+      )}
 
-      <QuickEditPriceModal
-        isOpen={Boolean(quickEditSession)}
-        onClose={() => setQuickEditSession(null)}
-        session={quickEditSession}
-        onSave={handleSaveQuickPrice}
-        isLoading={loadingClaimId === quickEditSession?.id}
-      />
+      {quickEditSession && (
+        <QuickEditPriceModal
+          isOpen
+          onClose={() => setQuickEditSession(null)}
+          session={quickEditSession}
+          onSave={handleSaveQuickPrice}
+          isLoading={loadingClaimId === quickEditSession.id}
+        />
+      )}
 
-      <PricingConfigModal
-        isOpen={isPricingModalOpen && effectiveIsAdmin}
-        onClose={() => setIsPricingModalOpen(false)}
-        isAdmin={effectiveIsAdmin}
-      />
+      {isPricingModalOpen && effectiveIsAdmin && (
+        <PricingConfigModal
+          isOpen
+          onClose={() => setIsPricingModalOpen(false)}
+          isAdmin={effectiveIsAdmin}
+        />
+      )}
     </div>
   );
 }

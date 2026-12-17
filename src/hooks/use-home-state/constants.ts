@@ -40,6 +40,19 @@ export const TABS_REQUIRING_EXAM_RECORDS: NavigationTab[] = [
   'settlement',
 ];
 
+export const TABS_USING_SESSION_SUMMARY: NavigationTab[] = [
+  'envelope',
+  'envelope_all',
+];
+
+export const ENVELOPE_DATA_TABS: NavigationTab[] = [
+  'envelope',
+  'envelope_all',
+  'envelope_supporters',
+  'my_class_supporters',
+  'settlement',
+];
+
 export function getRoleDisplayLabel(role: string): string {
   if (role === 'admin') {
     return '👑 Quản Trị Viên (Admin)';

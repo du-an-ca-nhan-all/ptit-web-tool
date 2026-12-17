@@ -6,6 +6,7 @@ import { EnhancedExamSession } from './types';
 interface MobileResponsibilitySectionProps {
   session: EnhancedExamSession;
   loginUsers: LoginUser[];
+  monitorByClassMap?: Map<string, LoginUser>;
   userClass: string;
   loadingClaimId: string | null;
   onOpenAssignModal: (session: EnhancedExamSession, initialClass?: string) => void;
@@ -15,6 +16,7 @@ interface MobileResponsibilitySectionProps {
 export default function MobileResponsibilitySection({
   session,
   loginUsers,
+  monitorByClassMap,
   userClass,
   loadingClaimId,
   onOpenAssignModal,
@@ -24,9 +26,11 @@ export default function MobileResponsibilitySection({
     <div className="flex flex-col gap-2 pt-1 border-t border-slate-100">
       {session.responsibleClasses.map((cls) => {
         const cleanCls = cls.trim().toUpperCase();
-        const monitorUser = loginUsers.find(
-          (u) => isUserMonitor(u) && u.lop && u.lop.trim().toUpperCase() === cleanCls
-        );
+        const monitorUser = monitorByClassMap
+          ? monitorByClassMap.get(cleanCls)
+          : loginUsers.find(
+              (u) => isUserMonitor(u) && u.lop && u.lop.trim().toUpperCase() === cleanCls
+            );
         const isMyClass = userClass && cleanCls === userClass.trim().toUpperCase();
 
         if (session.isClaimedManual) {

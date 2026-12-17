@@ -1,7 +1,12 @@
 import React from 'react';
 import { CheckCircle2, Users, Edit3, Sparkles } from 'lucide-react';
 import { LoginUser } from '../../../../types';
-import { calculateRoomPrice, formatCurrency } from '../../../../config/pricingConfig';
+import {
+  calculateRoomPrice,
+  formatCurrency,
+  getPricingConfig,
+  getSessionPriceOverrides,
+} from '../../../../config/pricingConfig';
 import { EnhancedExamSession } from './types';
 import MobileResponsibilitySection from './MobileResponsibilitySection';
 
@@ -10,6 +15,7 @@ interface MobileEnvelopeListProps {
   page: number;
   pageSize: number;
   monitorClasses: Set<string>;
+  monitorByClassMap?: Map<string, LoginUser>;
   userClass: string;
   loginUsers: LoginUser[];
   loadingClaimId: string | null;
@@ -25,6 +31,7 @@ export default function MobileEnvelopeList({
   page,
   pageSize,
   monitorClasses,
+  monitorByClassMap,
   userClass,
   loginUsers,
   loadingClaimId,
@@ -34,6 +41,9 @@ export default function MobileEnvelopeList({
   onCancelClaim,
   hideWaterFund = false,
 }: MobileEnvelopeListProps) {
+  const customConfig = getPricingConfig();
+  const overrides = getSessionPriceOverrides();
+
   return (
     <div className="block md:hidden p-3 space-y-3.5">
       {paginatedSessions.map((session, index) => {
@@ -44,6 +54,8 @@ export default function MobileEnvelopeList({
           room: session.room,
           examFormat: session.examFormat,
           sessionKey: session.id,
+          customConfig,
+          overrides,
         });
 
         const hasAbsentWarning = Boolean(session.assigneeRoomWarning?.isAbsentFromRoom);
@@ -167,6 +179,7 @@ export default function MobileEnvelopeList({
             <MobileResponsibilitySection
               session={session}
               loginUsers={loginUsers}
+              monitorByClassMap={monitorByClassMap}
               userClass={userClass}
               loadingClaimId={loadingClaimId}
               onOpenAssignModal={onOpenAssignModal}

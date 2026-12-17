@@ -36,6 +36,7 @@ export default function AssignEnvelopeModal({
     roomClasses,
     classMonitor,
     filteredStudents,
+    isLoadingStudents,
     currentPriceVal,
     handlePriceChange,
     handleSelectPresetPrice,
@@ -111,6 +112,7 @@ export default function AssignEnvelopeModal({
             studentSearch={studentSearch}
             onChangeStudentSearch={setStudentSearch}
             filteredStudents={filteredStudents}
+            isLoadingStudents={isLoadingStudents}
           />
 
           {/* 3. Room Price / Custom Price */}

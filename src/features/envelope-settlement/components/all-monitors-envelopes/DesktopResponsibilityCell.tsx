@@ -6,6 +6,7 @@ import { EnhancedExamSession } from './types';
 interface DesktopResponsibilityCellProps {
   session: EnhancedExamSession;
   loginUsers: LoginUser[];
+  monitorByClassMap?: Map<string, LoginUser>;
   userClass: string;
   loadingClaimId: string | null;
   onOpenAssignModal: (session: EnhancedExamSession, initialClass?: string) => void;
@@ -15,6 +16,7 @@ interface DesktopResponsibilityCellProps {
 export default function DesktopResponsibilityCell({
   session,
   loginUsers,
+  monitorByClassMap,
   userClass,
   loadingClaimId,
   onOpenAssignModal,
@@ -25,9 +27,11 @@ export default function DesktopResponsibilityCell({
       <div className="flex flex-col gap-2">
         {session.responsibleClasses.map((cls) => {
           const cleanCls = cls.trim().toUpperCase();
-          const monitorUser = loginUsers.find(
-            (u) => isUserMonitor(u) && u.lop && u.lop.trim().toUpperCase() === cleanCls
-          );
+          const monitorUser = monitorByClassMap
+            ? monitorByClassMap.get(cleanCls)
+            : loginUsers.find(
+                (u) => isUserMonitor(u) && u.lop && u.lop.trim().toUpperCase() === cleanCls
+              );
           const isMyClass = userClass && cleanCls === userClass.trim().toUpperCase();
 
           if (session.isClaimedManual) {

@@ -1,7 +1,13 @@
 import React from 'react';
 import { Users, Edit3, Tag, Clock } from 'lucide-react';
 import { LoginUser } from '../../../../types';
-import { calculateRoomPrice, getDefaultRoomPrice, formatCurrency } from '../../../../config/pricingConfig';
+import {
+  calculateRoomPrice,
+  getDefaultRoomPrice,
+  formatCurrency,
+  getPricingConfig,
+  getSessionPriceOverrides,
+} from '../../../../config/pricingConfig';
 import { EnhancedExamSession } from './types';
 import DesktopResponsibilityCell from './DesktopResponsibilityCell';
 
@@ -10,6 +16,7 @@ interface DesktopEnvelopeTableProps {
   page: number;
   pageSize: number;
   monitorClasses: Set<string>;
+  monitorByClassMap?: Map<string, LoginUser>;
   userClass: string;
   loginUsers: LoginUser[];
   loadingClaimId: string | null;
@@ -25,6 +32,7 @@ export default function DesktopEnvelopeTable({
   page,
   pageSize,
   monitorClasses,
+  monitorByClassMap,
   userClass,
   loginUsers,
   loadingClaimId,
@@ -34,6 +42,9 @@ export default function DesktopEnvelopeTable({
   onCancelClaim,
   hideWaterFund = false,
 }: DesktopEnvelopeTableProps) {
+  const customConfig = getPricingConfig();
+  const overrides = getSessionPriceOverrides();
+
   return (
     <div className="hidden md:block overflow-x-auto">
       <table className={`w-full text-left border-collapse ${hideWaterFund ? 'min-w-[820px]' : 'min-w-[960px]'}`}>
@@ -63,12 +74,15 @@ export default function DesktopEnvelopeTable({
               room: session.room,
               examFormat: session.examFormat,
               sessionKey: session.id,
+              customConfig,
+              overrides,
             });
             const defaultRoomPrice = getDefaultRoomPrice({
               subject: session.subject,
               subjectCode: session.subjectCode,
               room: session.room,
               examFormat: session.examFormat,
+              customConfig,
             });
             const isCustomPrice = roomPrice !== defaultRoomPrice;
             const hasAbsentWarning = Boolean(session.assigneeRoomWarning?.isAbsentFromRoom);
@@ -201,6 +215,7 @@ export default function DesktopEnvelopeTable({
                 <DesktopResponsibilityCell
                   session={session}
                   loginUsers={loginUsers}
+                  monitorByClassMap={monitorByClassMap}
                   userClass={userClass}
                   loadingClaimId={loadingClaimId}
                   onOpenAssignModal={onOpenAssignModal}

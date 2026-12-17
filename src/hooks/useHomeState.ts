@@ -4,7 +4,14 @@ import { useMemo, useEffect, useCallback, useRef } from 'react';
 import { ExamBatchItem, LoginUser } from '../types';
 import { getInitialHomeState } from '../types/navigation';
 import { fetchPricingFromBackend } from '../config/pricingConfig';
-import { resetEnvelopeAssignmentsCache } from '../config/envelopeAssignmentConfig';
+import {
+  fetchEnvelopeAssignments,
+  resetEnvelopeAssignmentsCache,
+} from '../config/envelopeAssignmentConfig';
+import {
+  ENVELOPE_DATA_TABS,
+  TABS_REQUIRING_EXAM_RECORDS,
+} from './use-home-state/constants';
 import { clearRuntimeCaches } from '../lib/browserStorageCleanup';
 import { useAuth } from '../features/auth/hooks/useAuth';
 import { useExamBatches } from '../features/exam-schedule/hooks/useExamBatches';
@@ -130,6 +137,9 @@ export function useHomeState() {
 
   // Fetch authenticated initial data only when user is logged in (keeps logged-out storage 100% clean)
   const activeUsername = currentUser?.username || null;
+  const activeTabRef = useRef(nav.activeTab);
+  activeTabRef.current = nav.activeTab;
+
   useEffect(() => {
     if (!activeUsername) {
       resetSessionData();
@@ -142,7 +152,15 @@ export function useHomeState() {
     fetchPricingFromBackend().catch((err) => console.warn("[useHomeState] Non-fatal async error:", err));
     fetchMonitorsData().catch((err) => console.warn("[useHomeState] Non-fatal async error:", err));
 
+    // Pre-fetch envelope assignments in parallel when landing on an envelope/settlement tab
+    if (ENVELOPE_DATA_TABS.includes(activeTabRef.current)) {
+      fetchEnvelopeAssignments().catch((err) =>
+        console.warn("[useHomeState] Non-fatal async error:", err)
+      );
+    }
+
     // Fetch batches
+    let hasResolvedActiveBatch = false;
     fetch('/api/exam-batches', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
@@ -150,12 +168,15 @@ export function useHomeState() {
         if (d?.batches) {
           setExamBatches(d.batches);
           const active = d.batches.find((b: ExamBatchItem) => b.isActive);
+          hasResolvedActiveBatch = Boolean(active);
           setActiveBatch(active || null);
         }
       })
       .catch((err) => console.warn("[useHomeState] Non-fatal async error:", err))
       .finally(() => {
-        if (!cancelled) {
+        if (cancelled) return;
+        const tabNeedsRecords = TABS_REQUIRING_EXAM_RECORDS.includes(activeTabRef.current);
+        if (!hasResolvedActiveBatch || !tabNeedsRecords) {
           setIsLoading(false);
         }
       });

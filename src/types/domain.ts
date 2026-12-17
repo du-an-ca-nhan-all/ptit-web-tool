@@ -129,9 +129,12 @@ export interface ExamSession {
   subject: string;
   subjectCode: string;
   examFormat: string;
+  batchCode?: string;
   classCounts: SessionClassCount[];
   totalStudents: number;
   records: ExamRecord[];
+  activeStudentIds?: string[];
+  postponedStudentIds?: string[];
 }
 
 export interface ExternalAccountItem {

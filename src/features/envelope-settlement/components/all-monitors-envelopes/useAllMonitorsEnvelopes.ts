@@ -1,6 +1,10 @@
 import { useMemo, useState, useEffect } from 'react';
 import { ExamRecord, LoginUser, ExamSession, isUserMonitor } from '../../../../types';
-import { calculateRoomPrice } from '../../../../config/pricingConfig';
+import {
+  calculateRoomPrice,
+  getPricingConfig,
+  getSessionPriceOverrides,
+} from '../../../../config/pricingConfig';
 import { getEffectiveResponsibleClass } from '../../../../config/envelopeAssignmentConfig';
 import { EnhancedExamSession, EnvelopeFilterStatus } from './types';
 import { computeEnvelopeCounts, filterEnvelopeSessions, parseDate } from './utils';
@@ -78,14 +82,30 @@ export function useAllMonitorsEnvelopes({
     );
   }, [isAdmin, currentUser]);
 
-  const monitorClasses = useMemo<Set<string>>(() => {
-    const set = new Set<string>();
+  const { monitorClasses, monitorByClassMap, userByUsernameMap } = useMemo(() => {
+    const classSet = new Set<string>();
+    const monitorMap = new Map<string, LoginUser>();
+    const userMap = new Map<string, LoginUser>();
+
     loginUsers.forEach((u) => {
+      const uname = (u.username || '').trim().toUpperCase();
+      if (uname && !userMap.has(uname)) {
+        userMap.set(uname, u);
+      }
       if (isUserMonitor(u) && u.lop && u.lop.trim()) {
-        set.add(u.lop.trim().toUpperCase());
+        const cls = u.lop.trim().toUpperCase();
+        classSet.add(cls);
+        if (!monitorMap.has(cls)) {
+          monitorMap.set(cls, u);
+        }
       }
     });
-    return set;
+
+    return {
+      monitorClasses: classSet,
+      monitorByClassMap: monitorMap,
+      userByUsernameMap: userMap,
+    };
   }, [loginUsers]);
 
   // Compute responsible classes and assignee room-presence warning for each session
@@ -107,6 +127,8 @@ export function useAllMonitorsEnvelopes({
         responsibleClasses,
         loginUsers,
         allRecords: records,
+        monitorByClassMap,
+        userByUsernameMap,
       });
       return {
         ...session,
@@ -116,7 +138,15 @@ export function useAllMonitorsEnvelopes({
         assigneeRoomWarning,
       };
     });
-  }, [sessions, records, monitorClasses, envelopeAssignments, loginUsers]);
+  }, [
+    sessions,
+    records,
+    monitorClasses,
+    monitorByClassMap,
+    userByUsernameMap,
+    envelopeAssignments,
+    loginUsers,
+  ]);
 
   const availableDates = useMemo(() => {
     const datesSet = new Set<string>();
@@ -182,6 +212,8 @@ export function useAllMonitorsEnvelopes({
   };
 
   const totalExpectedMoney = useMemo(() => {
+    const customConfig = getPricingConfig();
+    const overrides = getSessionPriceOverrides();
     return displayedSessions.reduce(
       (sum, s) =>
         sum +
@@ -191,6 +223,8 @@ export function useAllMonitorsEnvelopes({
           room: s.room,
           examFormat: s.examFormat,
           sessionKey: s.id,
+          customConfig,
+          overrides,
         }),
       0
     );
@@ -219,6 +253,7 @@ export function useAllMonitorsEnvelopes({
     userClass,
     effectiveIsAdmin,
     monitorClasses,
+    monitorByClassMap,
     enhancedSessions,
     availableDates,
     availableClasses,

@@ -16,6 +16,7 @@ export function buildExamRecordWhere(searchParams: URLSearchParams): any {
     searchParams.get('maLop') ||
     undefined;
   const subjectCode = searchParams.get('subjectCode') || undefined;
+  const tenMH = searchParams.get('tenMH') || undefined;
   const date = searchParams.get('date') || undefined;
   const mapThi = searchParams.get('mapThi') || undefined;
   const gioThi = searchParams.get('gioThi') || undefined;
@@ -36,6 +37,9 @@ export function buildExamRecordWhere(searchParams: URLSearchParams): any {
   }
   if (subjectCode) {
     andConditions.push({ maMH: subjectCode });
+  }
+  if (tenMH) {
+    andConditions.push({ tenMH });
   }
   if (date) {
     andConditions.push({ ngayThi: date });

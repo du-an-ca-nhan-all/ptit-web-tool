@@ -23,14 +23,19 @@ export type EnvelopeAssignmentsMap = Record<string, EnvelopeAssignment>;
 export const ENVELOPE_ASSIGNMENTS_CHANGED_EVENT = 'envelope_assignments_changed';
 
 const STORAGE_KEY = 'ptit_envelope_assignments';
+const ASSIGNMENTS_FRESH_TTL_MS = 5_000;
 
 let memoryCache: EnvelopeAssignmentsMap | null = null;
+let inFlightAssignmentsFetch: Promise<EnvelopeAssignmentsMap> | null = null;
+let lastAssignmentsFetchedAt = 0;
 
 /**
  * Reset in-memory (and optionally persisted) envelope assignment cache on auth/role transitions.
  */
 export function resetEnvelopeAssignmentsCache(clearPersisted: boolean = false): void {
   memoryCache = null;
+  inFlightAssignmentsFetch = null;
+  lastAssignmentsFetchedAt = 0;
   if (clearPersisted && typeof window !== 'undefined') {
     try {
       localStorage.removeItem(STORAGE_KEY);
@@ -55,27 +60,53 @@ export function getStoredEnvelopeAssignments(): EnvelopeAssignmentsMap {
   return {};
 }
 
-export async function fetchEnvelopeAssignments(): Promise<EnvelopeAssignmentsMap> {
-  try {
-    const res = await fetch('/api/envelope-assignments', {
-      cache: 'no-store',
-    });
-    if (!res.ok) return getStoredEnvelopeAssignments();
-    const data = await res.json();
-    if (!data.assignments || typeof data.assignments !== 'object') {
-      return getStoredEnvelopeAssignments();
-    }
-    memoryCache = data.assignments;
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data.assignments));
-      window.dispatchEvent(new CustomEvent(ENVELOPE_ASSIGNMENTS_CHANGED_EVENT, { detail: data.assignments }));
-      window.dispatchEvent(new CustomEvent('pricing_config_changed'));
-    }
-    return data.assignments;
-  } catch (e) {
-    console.error('Failed to fetch envelope assignments from API:', e);
+export async function fetchEnvelopeAssignments(force = false): Promise<EnvelopeAssignmentsMap> {
+  if (
+    !force &&
+    memoryCache &&
+    Date.now() - lastAssignmentsFetchedAt < ASSIGNMENTS_FRESH_TTL_MS
+  ) {
+    return memoryCache;
   }
-  return getStoredEnvelopeAssignments();
+
+  if (inFlightAssignmentsFetch && !force) {
+    return inFlightAssignmentsFetch;
+  }
+
+  const request = (async () => {
+    try {
+      const res = await fetch('/api/envelope-assignments', {
+        cache: 'no-store',
+      });
+      if (!res.ok) return getStoredEnvelopeAssignments();
+      const data = await res.json();
+      if (!data.assignments || typeof data.assignments !== 'object') {
+        return getStoredEnvelopeAssignments();
+      }
+      memoryCache = data.assignments;
+      lastAssignmentsFetchedAt = Date.now();
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data.assignments));
+        } catch {
+          // Ignore storage quota errors
+        }
+        window.dispatchEvent(new CustomEvent(ENVELOPE_ASSIGNMENTS_CHANGED_EVENT, { detail: data.assignments }));
+        window.dispatchEvent(new CustomEvent('pricing_config_changed'));
+      }
+      return data.assignments;
+    } catch (e) {
+      console.error('Failed to fetch envelope assignments from API:', e);
+    } finally {
+      if (inFlightAssignmentsFetch === request) {
+        inFlightAssignmentsFetch = null;
+      }
+    }
+    return getStoredEnvelopeAssignments();
+  })();
+
+  inFlightAssignmentsFetch = request;
+  return request;
 }
 
 export interface SaveEnvelopeOptions {
@@ -114,6 +145,7 @@ export async function saveEnvelopeAssignment(
 
     if (data.assignments) {
       memoryCache = data.assignments;
+      lastAssignmentsFetchedAt = Date.now();
       if (typeof window !== 'undefined') {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data.assignments));
         window.dispatchEvent(new CustomEvent(ENVELOPE_ASSIGNMENTS_CHANGED_EVENT, { detail: data.assignments }));
@@ -141,6 +173,7 @@ export async function removeEnvelopeAssignment(
 
     if (data.assignments) {
       memoryCache = data.assignments;
+      lastAssignmentsFetchedAt = Date.now();
       if (typeof window !== 'undefined') {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data.assignments));
         window.dispatchEvent(new CustomEvent(ENVELOPE_ASSIGNMENTS_CHANGED_EVENT, { detail: data.assignments }));

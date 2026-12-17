@@ -64,6 +64,46 @@ function formatDisplayTarget(targetName: string, targetId: string): string {
   return targetName || targetId || '';
 }
 
+type PresenceCheckResult =
+  | { status: 'PRESENT' }
+  | { status: 'POSTPONED' }
+  | { status: 'ABSENT' }
+  | { status: 'UNKNOWN' };
+
+function checkTargetPresence(
+  session: ExamSession,
+  roomRecords: ExamRecord[],
+  hasLightweightIds: boolean,
+  targetId: string,
+  targetName: string
+): PresenceCheckResult {
+  if (roomRecords.length > 0) {
+    const matches = findMatchingRecordsInRoom(roomRecords, targetId, targetName);
+    if (matches.some((r) => !r.isPostponed)) {
+      return { status: 'PRESENT' };
+    }
+    if (matches.length > 0 && matches.every((r) => Boolean(r.isPostponed))) {
+      return { status: 'POSTPONED' };
+    }
+    return { status: 'ABSENT' };
+  }
+
+  if (hasLightweightIds) {
+    if (!targetId) {
+      return { status: 'UNKNOWN' };
+    }
+    if (session.activeStudentIds?.includes(targetId)) {
+      return { status: 'PRESENT' };
+    }
+    if (session.postponedStudentIds?.includes(targetId)) {
+      return { status: 'POSTPONED' };
+    }
+    return { status: 'ABSENT' };
+  }
+
+  return { status: 'UNKNOWN' };
+}
+
 export interface EvaluateAssigneeRoomPresenceParams {
   session: ExamSession;
   isClaimedManual: boolean;
@@ -71,12 +111,13 @@ export interface EvaluateAssigneeRoomPresenceParams {
   responsibleClasses: string[];
   loginUsers: LoginUser[];
   allRecords?: ExamRecord[];
+  monitorByClassMap?: Map<string, LoginUser>;
+  userByUsernameMap?: Map<string, LoginUser>;
 }
 
 /**
  * Kiểm tra người nhận hoặc SV được gán hỗ trợ chuẩn bị nước có thực sự nằm trong phòng thi đó hay không.
- * Trả về AssigneeRoomWarning khi người phụ trách không có trong danh sách thi phòng đó (hoặc đã hoãn thi),
- * ngược lại trả về null.
+ * Hỗ trợ cả session đầy đủ (session.records) lẫn session tóm tắt từ server (activeStudentIds / postponedStudentIds).
  */
 export function evaluateAssigneeRoomPresence({
   session,
@@ -85,13 +126,22 @@ export function evaluateAssigneeRoomPresence({
   responsibleClasses,
   loginUsers,
   allRecords,
+  monitorByClassMap,
+  userByUsernameMap,
 }: EvaluateAssigneeRoomPresenceParams): AssigneeRoomWarning | null {
   if (!isClaimedManual || !assignmentInfo) {
     return null;
   }
 
   const roomRecords = getActiveRoomRecords(session, allRecords);
-  if (roomRecords.length === 0) {
+  const hasLightweightIds =
+    roomRecords.length === 0 &&
+    Array.isArray(session.activeStudentIds) &&
+    (session.totalStudents > 0 ||
+      session.activeStudentIds.length > 0 ||
+      (session.postponedStudentIds?.length ?? 0) > 0);
+
+  if (roomRecords.length === 0 && !hasLightweightIds) {
     return null;
   }
 
@@ -100,12 +150,18 @@ export function evaluateAssigneeRoomPresence({
   const hasAssistant = Boolean(assistantId || assistantName);
 
   if (hasAssistant) {
-    const matches = findMatchingRecordsInRoom(roomRecords, assistantId, assistantName);
-    if (matches.some((r) => !r.isPostponed)) {
+    const presence = checkTargetPresence(
+      session,
+      roomRecords,
+      hasLightweightIds,
+      assistantId,
+      assistantName
+    );
+    if (presence.status === 'PRESENT' || presence.status === 'UNKNOWN') {
       return null;
     }
 
-    const isPostponed = matches.length > 0 && matches.every((r) => Boolean(r.isPostponed));
+    const isPostponed = presence.status === 'POSTPONED';
     const displayTarget = formatDisplayTarget(assistantName, assistantId);
     const warningText = isPostponed
       ? 'SV hỗ trợ đã hoãn thi (không có mặt trong phòng này)'
@@ -130,10 +186,14 @@ export function evaluateAssigneeRoomPresence({
   const claimedByName = (assignmentInfo.claimedByName || '').trim();
 
   const monitorUser = assignedClass
-    ? loginUsers.find((u) => isUserMonitor(u) && normalizeCode(u.lop) === assignedClass)
+    ? monitorByClassMap
+      ? monitorByClassMap.get(assignedClass)
+      : loginUsers.find((u) => isUserMonitor(u) && normalizeCode(u.lop) === assignedClass)
     : undefined;
   const claimerUser = claimedByUsername
-    ? loginUsers.find((u) => normalizeCode(u.username) === claimedByUsername)
+    ? userByUsernameMap
+      ? userByUsernameMap.get(claimedByUsername)
+      : loginUsers.find((u) => normalizeCode(u.username) === claimedByUsername)
     : undefined;
 
   const claimerClass = normalizeCode(claimerUser?.lop);
@@ -163,12 +223,18 @@ export function evaluateAssigneeRoomPresence({
     return null;
   }
 
-  const matches = findMatchingRecordsInRoom(roomRecords, targetId, targetName);
-  if (matches.some((r) => !r.isPostponed)) {
+  const presence = checkTargetPresence(
+    session,
+    roomRecords,
+    hasLightweightIds,
+    targetId,
+    targetName
+  );
+  if (presence.status === 'PRESENT' || presence.status === 'UNKNOWN') {
     return null;
   }
 
-  const isPostponed = matches.length > 0 && matches.every((r) => Boolean(r.isPostponed));
+  const isPostponed = presence.status === 'POSTPONED';
   const displayTarget = formatDisplayTarget(targetName, targetId);
   const warningText = isPostponed
     ? `${labelPrefix} đã hoãn thi (không có mặt trong phòng này)`

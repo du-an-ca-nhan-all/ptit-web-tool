@@ -1,12 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/src/lib/prisma';
 import { enrichWithRoomClassStats } from './roomStatsService';
+import { handleGetExamSessions } from './sessionsHandler';
 import {
   buildExamRecordOrderBy,
   buildExamRecordWhere,
   compareVietnameseDateStrings,
   formatExamRecord,
 } from './utils';
+
+const LEAN_STUDENT_SELECT = {
+  hoLot: true,
+  ten: true,
+  gioiTinh: true,
+  ngaySinh: true,
+  maLop: true,
+  trangThai: true,
+} as const;
 
 async function fetchDistinctExamMetadata(batchCode?: string) {
   const classesRaw = await prisma.student.findMany({
@@ -44,6 +54,12 @@ export async function handleGetExamRecords(req: NextRequest): Promise<NextRespon
     const batchCode = searchParams.get('batchCode') || undefined;
     const includeClassmatesCount = searchParams.get('includeClassmatesCount') === 'true';
     const distinct = searchParams.get('distinct');
+    const mode = searchParams.get('mode');
+
+    // Server-aggregated exam sessions (lightweight summary for envelope-all)
+    if (mode === 'sessions') {
+      return await handleGetExamSessions(searchParams);
+    }
 
     // Distinct filter metadata
     if (distinct) {
@@ -58,7 +74,9 @@ export async function handleGetExamRecords(req: NextRequest): Promise<NextRespon
       const records = await prisma.examRecord.findMany({
         where,
         include: {
-          student: true,
+          student: {
+            select: LEAN_STUDENT_SELECT,
+          },
         },
         orderBy,
       });
@@ -82,7 +100,9 @@ export async function handleGetExamRecords(req: NextRequest): Promise<NextRespon
       prisma.examRecord.findMany({
         where,
         include: {
-          student: true,
+          student: {
+            select: LEAN_STUDENT_SELECT,
+          },
         },
         skip,
         take: limit,

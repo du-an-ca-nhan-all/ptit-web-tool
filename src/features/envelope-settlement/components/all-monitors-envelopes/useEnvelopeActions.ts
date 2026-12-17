@@ -109,7 +109,7 @@ export function useEnvelopeActions() {
           }
         }
         setPricingVersion((v) => v + 1);
-        fetchEnvelopeAssignments().then((res) => res && setEnvelopeAssignments(res));
+        fetchEnvelopeAssignments(true).then((res) => res && setEnvelopeAssignments(res));
       } catch (e) {
         console.error('Error saving quick price:', e);
       } finally {

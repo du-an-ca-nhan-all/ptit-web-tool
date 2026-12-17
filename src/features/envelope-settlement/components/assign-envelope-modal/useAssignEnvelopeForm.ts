@@ -3,6 +3,10 @@ import { ExamRecord, isUserMonitor } from '../../../../types';
 import { isActiveClassMember } from '../../../../utils/dataModel';
 import { SaveEnvelopeOptions } from '../../../../config/envelopeAssignmentConfig';
 import { getDefaultRoomPrice } from '../../../../config/pricingConfig';
+import {
+  fetchClassRecordsOnDemand,
+  fetchRoomRecordsOnDemand,
+} from '../all-monitors-envelopes/roomRecordsCache';
 import { AssignEnvelopeModalProps, AssigneeType, ClassStudentOption } from './types';
 
 function getStudentFullName(record: ExamRecord): string {
@@ -39,6 +43,9 @@ export function useAssignEnvelopeForm({
   const [isCustomPrice, setIsCustomPrice] = useState<boolean>(false);
   const [priceInput, setPriceInput] = useState<string>('600000');
   const [submitError, setSubmitError] = useState<string>('');
+  const [lazyRoomRecords, setLazyRoomRecords] = useState<ExamRecord[]>([]);
+  const [lazyClassRecords, setLazyClassRecords] = useState<ExamRecord[]>([]);
+  const [isLoadingStudents, setIsLoadingStudents] = useState<boolean>(false);
   const initializedKeyRef = useRef<string | null>(null);
 
   const defaultPrice = useMemo(() => {
@@ -106,6 +113,47 @@ export function useAssignEnvelopeForm({
     );
   }, [selectedClass, loginUsers]);
 
+  // Lazy-load room & class students on demand when operating on lightweight sessions
+  const hasInlineRecords = Boolean(
+    (session?.records && session.records.length > 0) || records.length > 0
+  );
+
+  useEffect(() => {
+    if (!isOpen || !session || !selectedClass || hasInlineRecords || assigneeType !== 'ASSISTANT') {
+      setIsLoadingStudents(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsLoadingStudents(true);
+
+    const batchCode = session.batchCode || currentAssignment?.batchCode || '';
+    Promise.all([
+      fetchRoomRecordsOnDemand(session, controller.signal),
+      fetchClassRecordsOnDemand(batchCode, selectedClass, controller.signal),
+    ])
+      .then(([roomRecs, classRecs]) => {
+        if (!controller.signal.aborted) {
+          setLazyRoomRecords(roomRecs);
+          setLazyClassRecords(classRecs);
+        }
+      })
+      .catch((err: any) => {
+        if (err?.name !== 'AbortError') {
+          console.error('[useAssignEnvelopeForm] Failed to load candidate students:', err);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsLoadingStudents(false);
+        }
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [isOpen, session, selectedClass, hasInlineRecords, assigneeType, currentAssignment?.batchCode]);
+
   // Get all students of selected class (from room records first, then batch records)
   const classStudents = useMemo(() => {
     if (!selectedClass) return [];
@@ -114,19 +162,21 @@ export function useAssignEnvelopeForm({
     // Map of maSV -> full name & room status
     const studentMap = new Map<string, ClassStudentOption>();
 
+    const effectiveRoomRecords =
+      session?.records && session.records.length > 0 ? session.records : lazyRoomRecords;
+    const effectiveBatchRecords = records.length > 0 ? records : lazyClassRecords;
+
     // 1. Students in this current exam room (chỉ lấy SV đang học thuộc quản lý của lớp)
-    if (session?.records) {
-      session.records.forEach((r) => {
-        if (!isActiveClassMember(r)) return;
-        if (r.MaLop && r.MaLop.trim().toUpperCase() === cleanCls && r.MaSV) {
-          const name = getStudentFullName(r);
-          studentMap.set(r.MaSV, { maSV: r.MaSV, name, inRoom: true });
-        }
-      });
-    }
+    effectiveRoomRecords.forEach((r) => {
+      if (!isActiveClassMember(r)) return;
+      if (r.MaLop && r.MaLop.trim().toUpperCase() === cleanCls && r.MaSV) {
+        const name = getStudentFullName(r);
+        studentMap.set(r.MaSV, { maSV: r.MaSV, name, inRoom: true });
+      }
+    });
 
     // 2. Other students of this class in the batch (chỉ lấy SV đang học thuộc quản lý của lớp)
-    records.forEach((r) => {
+    effectiveBatchRecords.forEach((r) => {
       if (!isActiveClassMember(r)) return;
       if (r.MaLop && r.MaLop.trim().toUpperCase() === cleanCls && r.MaSV && !studentMap.has(r.MaSV)) {
         const name = getStudentFullName(r);
@@ -138,7 +188,7 @@ export function useAssignEnvelopeForm({
       if (a.inRoom !== b.inRoom) return a.inRoom ? -1 : 1;
       return a.name.localeCompare(b.name, 'vi');
     });
-  }, [selectedClass, session, records]);
+  }, [selectedClass, session, records, lazyRoomRecords, lazyClassRecords]);
 
   // Filter students based on search query
   const filteredStudents = useMemo(() => {
@@ -190,6 +240,7 @@ export function useAssignEnvelopeForm({
     }
 
     const sessionBatchCode =
+      session.batchCode ||
       session.records?.find((r) => r.batchCode)?.batchCode ||
       currentAssignment?.batchCode ||
       undefined;
@@ -248,6 +299,7 @@ export function useAssignEnvelopeForm({
     roomClasses,
     classMonitor,
     filteredStudents,
+    isLoadingStudents,
     currentPriceVal,
     handlePriceChange,
     handleSelectPresetPrice,

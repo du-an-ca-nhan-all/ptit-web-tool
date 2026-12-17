@@ -39,37 +39,63 @@ export function computeEnvelopeCounts(
   enhancedSessions: EnhancedExamSession[],
   userClass: string
 ): EnvelopeCounts {
-  const total = enhancedSessions.filter((s) => s.responsibleClasses.length > 0).length;
-  const unclaimed = enhancedSessions.filter((s) => s.responsibleClasses.length > 0 && !s.isClaimedManual).length;
-  const claimed = enhancedSessions.filter((s) => s.responsibleClasses.length > 0 && s.isClaimedManual).length;
-  const absentAssignee = enhancedSessions.filter(
-    (s) => s.responsibleClasses.length > 0 && Boolean(s.assigneeRoomWarning?.isAbsentFromRoom)
-  ).length;
-  const myClass = userClass
-    ? enhancedSessions.filter(
-        (s) =>
-          s.responsibleClasses.length > 0 &&
-          (s.classCounts.some((c) => c.className.trim().toUpperCase() === userClass.trim().toUpperCase()) ||
-            s.responsibleClasses.some((rc) => rc.trim().toUpperCase() === userClass.trim().toUpperCase()))
-      ).length
-    : 0;
-  const myClassStrictLargest = userClass
-    ? enhancedSessions.filter(
-        (s) => s.responsibleClasses.length > 0 && isUserClassStrictLargestInSession(s, userClass)
-      ).length
-    : 0;
-  const myClassSuggested = userClass
-    ? enhancedSessions.filter(
-        (s) => s.responsibleClasses.length > 0 && isUserClassSuggestedInSession(s, userClass)
-      ).length
-    : 0;
-  const myClaimed = userClass
-    ? enhancedSessions.filter(
-        (s) =>
-          s.responsibleClasses.some((rc) => rc.trim().toUpperCase() === userClass.trim().toUpperCase()) &&
-          s.isClaimedManual
-      ).length
-    : 0;
+  const cleanUserClass = userClass ? userClass.trim().toUpperCase() : '';
+  let total = 0;
+  let unclaimed = 0;
+  let claimed = 0;
+  let absentAssignee = 0;
+  let myClass = 0;
+  let myClassStrictLargest = 0;
+  let myClassSuggested = 0;
+  let myClaimed = 0;
+
+  for (const s of enhancedSessions) {
+    const hasResponsible = s.responsibleClasses.length > 0;
+    const isResponsibleForUser =
+      Boolean(cleanUserClass) &&
+      s.responsibleClasses.some((rc) => rc.trim().toUpperCase() === cleanUserClass);
+
+    if (isResponsibleForUser && s.isClaimedManual) {
+      myClaimed++;
+    }
+
+    if (!hasResponsible) continue;
+
+    total++;
+    if (s.isClaimedManual) {
+      claimed++;
+    } else {
+      unclaimed++;
+    }
+
+    if (s.assigneeRoomWarning?.isAbsentFromRoom) {
+      absentAssignee++;
+    }
+
+    if (cleanUserClass) {
+      let userCount = 0;
+      let maxCount = 0;
+      let hasUserInRoom = false;
+
+      for (const c of s.classCounts) {
+        if (c.count > maxCount) maxCount = c.count;
+        if (c.className.trim().toUpperCase() === cleanUserClass) {
+          hasUserInRoom = true;
+          userCount = c.count;
+        }
+      }
+
+      if (hasUserInRoom || isResponsibleForUser) {
+        myClass++;
+      }
+      if (userCount > 0 && userCount === maxCount) {
+        myClassStrictLargest++;
+      }
+      if (isResponsibleForUser) {
+        myClassSuggested++;
+      }
+    }
+  }
 
   return { total, unclaimed, claimed, absentAssignee, myClass, myClassStrictLargest, myClassSuggested, myClaimed };
 }

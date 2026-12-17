@@ -26,6 +26,7 @@ export default function RoomStudentsModal({
     filteredStudents,
     monitorClassKeys,
     selectedClassMonitors,
+    isLoadingStudents,
     handleCopyAllMssv,
   } = useRoomStudentsModal({
     isOpen,
@@ -61,7 +62,7 @@ export default function RoomStudentsModal({
                   Phòng {session.room}
                 </span>
                 <span className="bg-blue-100 text-blue-800 border border-blue-200 text-xs font-bold px-2 py-0.5 rounded-lg">
-                  {roomRecords.length} SV
+                  {isLoadingStudents ? session.totalStudents : roomRecords.length} SV
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5 truncate max-w-[280px] sm:max-w-xl">
@@ -133,11 +134,18 @@ export default function RoomStudentsModal({
         />
 
         {/* Students Table */}
-        <RoomStudentsTable
-          students={filteredStudents}
-          searchQuery={searchQuery}
-          userClass={userClass}
-        />
+        {isLoadingStudents ? (
+          <div className="flex-1 flex flex-col items-center justify-center py-12 gap-2.5 text-slate-500">
+            <div className="w-7 h-7 border-3 border-blue-500 border-t-transparent rounded-full animate-spin" />
+            <p className="text-xs font-medium">Đang tải danh sách sinh viên phòng {session.room}...</p>
+          </div>
+        ) : (
+          <RoomStudentsTable
+            students={filteredStudents}
+            searchQuery={searchQuery}
+            userClass={userClass}
+          />
+        )}
 
         {/* Footer */}
         <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between text-xs text-slate-500 shrink-0">

@@ -14,6 +14,7 @@ interface AssigneeSelectorSectionProps {
   studentSearch: string;
   onChangeStudentSearch: (value: string) => void;
   filteredStudents: ClassStudentOption[];
+  isLoadingStudents?: boolean;
 }
 
 export function AssigneeSelectorSection({
@@ -27,6 +28,7 @@ export function AssigneeSelectorSection({
   studentSearch,
   onChangeStudentSearch,
   filteredStudents,
+  isLoadingStudents = false,
 }: AssigneeSelectorSectionProps) {
   return (
     <div>
@@ -103,7 +105,11 @@ export function AssigneeSelectorSection({
 
           {/* Student list picker */}
           <div className="max-h-40 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-100 bg-white">
-            {filteredStudents.length === 0 ? (
+            {isLoadingStudents ? (
+              <div className="p-3 text-center text-xs text-slate-400">
+                Đang tải danh sách sinh viên...
+              </div>
+            ) : filteredStudents.length === 0 ? (
               <div className="p-3 text-center text-xs text-slate-400">
                 Không tìm thấy sinh viên phù hợp
               </div>
