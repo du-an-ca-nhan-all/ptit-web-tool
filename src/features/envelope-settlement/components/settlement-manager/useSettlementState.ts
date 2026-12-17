@@ -12,6 +12,7 @@ import { SettlementScope } from './types';
 import { computeAvailableClasses, getExclusionKey } from './utils';
 import { computeSettlementData } from './settlementCalc';
 import { useDetailModalState } from './useDetailModalState';
+import { updateCachedRoomRecordPostponed } from '../all-monitors-envelopes/roomRecordsCache';
 
 interface UseSettlementStateParams {
   records: ExamRecord[];
@@ -37,6 +38,25 @@ export function useSettlementState({
   const [pricingVersion, setPricingVersion] = useState(0);
   const [envelopeAssignments, setEnvelopeAssignments] = useState<EnvelopeAssignmentsMap>(getStoredEnvelopeAssignments);
   const [settlementScope, setSettlementScope] = useState<SettlementScope>('CLAIMED_ONLY');
+  const [loadedSessionRecordsMap, setLoadedSessionRecordsMap] = useState<Map<string, ExamRecord[]>>(
+    () => new Map()
+  );
+
+  // Reset per-session loaded room map and local exclusion overrides only when switching exam batch
+  const currentSessionsBatchKey = sessions[0]?.batchCode || '';
+  useEffect(() => {
+    setLoadedSessionRecordsMap(new Map());
+    setExcludedOverrides(new Map());
+  }, [currentSessionsBatchKey]);
+
+  const handleRoomRecordsLoaded = useCallback((sessionId: string, loadedRecords: ExamRecord[]) => {
+    setLoadedSessionRecordsMap((prev) => {
+      if (prev.get(sessionId) === loadedRecords) return prev;
+      const next = new Map(prev);
+      next.set(sessionId, loadedRecords);
+      return next;
+    });
+  }, []);
 
   // Load and listen for envelope assignments
   useEffect(() => {
@@ -75,40 +95,44 @@ export function useSettlementState({
     return () => window.removeEventListener('pricing_config_changed', handler);
   }, []);
 
-  const getMonitorUser = useCallback((cls: string): LoginUser | null => {
-    if (!cls) return null;
-    const cleanCls = cls.trim().toUpperCase();
-    return (
-      loginUsers.find(
-        (u) =>
-          isUserMonitor(u) &&
-          u.lop &&
-          u.lop.trim().toUpperCase() === cleanCls
-      ) || null
-    );
-  }, [loginUsers]);
-
-  const getMonitorName = useCallback((cls: string): string => {
-    const mon = getMonitorUser(cls);
-    if (mon) {
-      return mon.fullName || mon.username;
-    }
-    return 'Chưa cập nhật';
-  }, [getMonitorUser]);
-
-  const monitorClasses = useMemo<Set<string>>(() => {
-    const set = new Set<string>();
+  const { monitorClasses, monitorByClassMap } = useMemo(() => {
+    const classSet = new Set<string>();
+    const monitorMap = new Map<string, LoginUser>();
     loginUsers.forEach((u) => {
       if (isUserMonitor(u) && u.lop && u.lop.trim()) {
-        set.add(u.lop.trim());
+        const trimmed = u.lop.trim();
+        classSet.add(trimmed);
+        const upper = trimmed.toUpperCase();
+        if (!monitorMap.has(upper)) {
+          monitorMap.set(upper, u);
+        }
       }
     });
-    return set;
+    return { monitorClasses: classSet, monitorByClassMap: monitorMap };
   }, [loginUsers]);
 
+  const getMonitorUser = useCallback(
+    (cls: string): LoginUser | null => {
+      if (!cls) return null;
+      return monitorByClassMap.get(cls.trim().toUpperCase()) || null;
+    },
+    [monitorByClassMap]
+  );
+
+  const getMonitorName = useCallback(
+    (cls: string): string => {
+      const mon = getMonitorUser(cls);
+      if (mon) {
+        return mon.fullName || mon.username;
+      }
+      return 'Chưa cập nhật';
+    },
+    [getMonitorUser]
+  );
+
   const availableClasses = useMemo(
-    () => computeAvailableClasses(monitorClasses, records),
-    [monitorClasses, records]
+    () => computeAvailableClasses(monitorClasses, records, sessions),
+    [monitorClasses, records, sessions]
   );
 
   // Helpers for exclusion
@@ -131,12 +155,19 @@ export function useSettlementState({
       return next;
     });
 
+    updateCachedRoomRecordPostponed(session.id, r.MaSV || '', newExcluded, session.batchCode);
+
     if (onTogglePostpone) {
       await onTogglePostpone(r, newExcluded);
     }
   };
 
   const clearSessionExclusions = (session: any) => {
+    const targetRecords: ExamRecord[] =
+      (Array.isArray(session.records) && session.records.length > 0
+        ? session.records
+        : loadedSessionRecordsMap.get(session.id)) || [];
+
     setExcludedOverrides(prev => {
       const next = new Map(prev);
       for (const key of Array.from(next.keys())) {
@@ -144,13 +175,15 @@ export function useSettlementState({
       }
       return next;
     });
-    if (onTogglePostpone && session.records) {
-      session.records.forEach((r: ExamRecord) => {
-        if (r.isPostponed) {
+
+    targetRecords.forEach((r: ExamRecord) => {
+      if (isStudentExcluded(session.id, r) || r.isPostponed) {
+        updateCachedRoomRecordPostponed(session.id, r.MaSV || '', false, session.batchCode);
+        if (onTogglePostpone) {
           onTogglePostpone(r, false);
         }
-      });
-    }
+      }
+    });
   };
 
   useEffect(() => {
@@ -188,6 +221,7 @@ export function useSettlementState({
         isStudentExcluded,
         envelopeAssignments,
         settlementScope,
+        loadedSessionRecordsMap,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
@@ -200,6 +234,7 @@ export function useSettlementState({
       pricingVersion,
       envelopeAssignments,
       settlementScope,
+      loadedSessionRecordsMap,
     ]
   );
 
@@ -220,6 +255,7 @@ export function useSettlementState({
     isStudentExcluded,
     pricingVersion,
     envelopeAssignments,
+    onRoomRecordsLoaded: handleRoomRecordsLoaded,
   });
 
   return {

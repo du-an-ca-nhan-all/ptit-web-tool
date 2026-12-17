@@ -1,5 +1,9 @@
 import { ExamRecord, ExamSession } from '../../../../types';
-import { calculateRoomPrice } from '../../../../config/pricingConfig';
+import {
+  calculateRoomPrice,
+  getPricingConfig,
+  getSessionPriceOverrides,
+} from '../../../../config/pricingConfig';
 import {
   getEffectiveResponsibleClass,
   EnvelopeAssignmentsMap,
@@ -21,6 +25,7 @@ export interface ComputeSettlementDataParams {
   isStudentExcluded: (sessionId: string, r: ExamRecord) => boolean;
   envelopeAssignments: EnvelopeAssignmentsMap;
   settlementScope: SettlementScope;
+  loadedSessionRecordsMap?: Map<string, ExamRecord[]>;
 }
 
 export function computeSettlementData({
@@ -32,6 +37,7 @@ export function computeSettlementData({
   isStudentExcluded,
   envelopeAssignments,
   settlementScope,
+  loadedSessionRecordsMap,
 }: ComputeSettlementDataParams): SettlementData {
   if (!selectedClass || sessions.length === 0) {
     return {
@@ -49,17 +55,32 @@ export function computeSettlementData({
   const allDebts: DebtDetail[] = [];
   const involvedRoomIds = new Set<string>();
   let claimedRoomsInvolvedCount = 0;
+  const customConfig = getPricingConfig();
+  const overrides = getSessionPriceOverrides();
 
   sessions.forEach((session) => {
-    // Recalculate effective class counts (excluding students marked as hoãn thi / excluded)
+    // Recalculate effective class counts (using loaded records when available, else server-aggregated classCounts)
     const effectiveCounts = new Map<string, number>();
-    session.records.forEach((r) => {
-      const isExcluded = isStudentExcluded(session.id, r);
-      if (!isExcluded) {
-        const cls = r.MaLop || 'Khác';
-        effectiveCounts.set(cls, (effectiveCounts.get(cls) || 0) + 1);
-      }
-    });
+    const sessionRecords =
+      session.records.length > 0
+        ? session.records
+        : loadedSessionRecordsMap?.get(session.id);
+
+    if (sessionRecords && sessionRecords.length > 0) {
+      sessionRecords.forEach((r) => {
+        const isExcluded = isStudentExcluded(session.id, r);
+        if (!isExcluded) {
+          const cls = r.MaLop || 'Khác';
+          effectiveCounts.set(cls, (effectiveCounts.get(cls) || 0) + 1);
+        }
+      });
+    } else {
+      session.classCounts.forEach((c) => {
+        if (c.count > 0) {
+          effectiveCounts.set(c.className || 'Khác', c.count);
+        }
+      });
+    }
 
     // Find classes with monitors in this session (using effective counts)
     const monitoredClassesInRoom = Array.from(effectiveCounts.entries())
@@ -98,6 +119,8 @@ export function computeSettlementData({
       room: session.room,
       examFormat: session.examFormat,
       sessionKey: session.id,
+      customConfig,
+      overrides,
     });
     const pricePerStudent = totalStudents > 0 ? roomPrice / totalStudents : 0;
 

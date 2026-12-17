@@ -50,6 +50,7 @@ export default function SettlementManager({
     effectiveClassCountsForModal,
     excludedCountForModal,
     activeDetailCalc,
+    isLoadingRoomRecords,
     toggleExpand,
   } = useSettlementState({
     records,
@@ -60,7 +61,7 @@ export default function SettlementManager({
     isAdmin,
   });
 
-  if (records.length === 0) {
+  if (sessions.length === 0 && records.length === 0) {
     return (
       <div className="p-4 md:p-8 max-w-7xl mx-auto w-full">
         <div className="bg-white rounded-3xl p-16 border border-slate-200 shadow-sm flex flex-col items-center justify-center min-h-[300px] text-slate-500 gap-3 text-center">
@@ -192,14 +193,17 @@ export default function SettlementManager({
           isStudentExcluded={isStudentExcluded}
           onToggleStudentExclusion={toggleStudentExclusion}
           onClearSessionExclusions={clearSessionExclusions}
+          isLoadingRoomRecords={isLoadingRoomRecords}
         />
       )}
 
-      <PricingConfigModal
-        isOpen={isPricingModalOpen && effectiveIsAdmin}
-        onClose={() => setIsPricingModalOpen(false)}
-        isAdmin={effectiveIsAdmin}
-      />
+      {isPricingModalOpen && effectiveIsAdmin && (
+        <PricingConfigModal
+          isOpen
+          onClose={() => setIsPricingModalOpen(false)}
+          isAdmin={effectiveIsAdmin}
+        />
+      )}
     </div>
   );
 }

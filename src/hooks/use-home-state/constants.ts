@@ -43,6 +43,7 @@ export const TABS_REQUIRING_EXAM_RECORDS: NavigationTab[] = [
 export const TABS_USING_SESSION_SUMMARY: NavigationTab[] = [
   'envelope',
   'envelope_all',
+  'settlement',
 ];
 
 export const ENVELOPE_DATA_TABS: NavigationTab[] = [

@@ -16,6 +16,7 @@ interface SettlementDetailStudentListProps {
   isStudentExcluded: (sessionId: string, r: ExamRecord) => boolean;
   onToggleStudentExclusion: (session: any, r: ExamRecord) => void;
   onClearSessionExclusions: (session: any) => void;
+  isLoadingRoomRecords?: boolean;
 }
 
 export function SettlementDetailStudentList({
@@ -31,6 +32,7 @@ export function SettlementDetailStudentList({
   isStudentExcluded,
   onToggleStudentExclusion,
   onClearSessionExclusions,
+  isLoadingRoomRecords = false,
 }: SettlementDetailStudentListProps) {
   return (
     <div ref={studentListRef} className="border border-slate-200 rounded-xl bg-slate-50/50 p-4 flex flex-col gap-4">
@@ -122,7 +124,16 @@ export function SettlementDetailStudentList({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {filteredStudentRecords.length === 0 ? (
+            {isLoadingRoomRecords ? (
+              <tr>
+                <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                  <div className="inline-flex items-center gap-2">
+                    <div className="w-4 h-4 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+                    <span className="text-xs font-medium">Đang tải danh sách sinh viên phòng {selectedDetail.session.room}...</span>
+                  </div>
+                </td>
+              </tr>
+            ) : filteredStudentRecords.length === 0 ? (
               <tr>
                 <td colSpan={7} className="px-4 py-6 text-center text-slate-400 italic">
                   Không tìm thấy sinh viên phù hợp.

@@ -22,6 +22,31 @@ export function clearEnvelopeRoomCaches(): void {
   classRecordsCache.clear();
 }
 
+export function updateCachedRoomRecordPostponed(
+  sessionId: string,
+  maSV: string,
+  isPostponed: boolean,
+  batchCode?: string
+): void {
+  const cleanMaSV = (maSV || '').trim().toUpperCase();
+  if (!cleanMaSV) return;
+
+  const targetKeys = batchCode
+    ? [`${batchCode.trim()}|${sessionId}`]
+    : Array.from(roomRecordsCache.keys()).filter((k) => k.endsWith(`|${sessionId}`));
+
+  for (const key of targetKeys) {
+    const existing = roomRecordsCache.get(key);
+    if (!existing) continue;
+    roomRecordsCache.set(
+      key,
+      existing.map((r) =>
+        (r.MaSV || '').trim().toUpperCase() === cleanMaSV ? { ...r, isPostponed } : r
+      )
+    );
+  }
+}
+
 export async function fetchRoomRecordsOnDemand(
   session: ExamSession,
   signal?: AbortSignal

@@ -27,6 +27,7 @@ interface SettlementDetailModalProps {
   isStudentExcluded: (sessionId: string, r: ExamRecord) => boolean;
   onToggleStudentExclusion: (session: any, r: ExamRecord) => void;
   onClearSessionExclusions: (session: any) => void;
+  isLoadingRoomRecords?: boolean;
 }
 
 export function SettlementDetailModal({
@@ -51,6 +52,7 @@ export function SettlementDetailModal({
   isStudentExcluded,
   onToggleStudentExclusion,
   onClearSessionExclusions,
+  isLoadingRoomRecords = false,
 }: SettlementDetailModalProps) {
   return (
     <div
@@ -132,7 +134,13 @@ export function SettlementDetailModal({
                 className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1.5 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-3 py-1.5 rounded-lg transition-colors"
               >
                 <Users className="w-3.5 h-3.5" />
-                {showStudentList ? 'Ẩn danh sách SV' : `Xem tất cả SV (${currentRoomRecords.length})`}
+                {showStudentList
+                  ? 'Ẩn danh sách SV'
+                  : `Xem tất cả SV (${
+                      isLoadingRoomRecords
+                        ? selectedDetail.session.totalStudents ?? 0
+                        : currentRoomRecords.length
+                    })`}
               </button>
             </div>
 
@@ -263,6 +271,7 @@ export function SettlementDetailModal({
               isStudentExcluded={isStudentExcluded}
               onToggleStudentExclusion={onToggleStudentExclusion}
               onClearSessionExclusions={onClearSessionExclusions}
+              isLoadingRoomRecords={isLoadingRoomRecords}
             />
           )}
 

@@ -278,6 +278,81 @@ export function useHomeExamRecords({
               return r;
             })
           );
+
+          // Keep lightweight session summaries in sync when toggling postponement from settlement
+          const sessionKey = `${record.MAPTHI}|${record.NgayThi}|${record.GioThi}|${record.TenMH}`;
+          const targetMaSV = (record.MaSV || '').trim().toUpperCase();
+          const targetClass = record.MaLop || 'Khác';
+          setSessions((prev) =>
+            prev.map((s) => {
+              if (s.id !== sessionKey) return s;
+
+              const updatedRecords = s.records.map((r) =>
+                (record.id && r.id === record.id) || (r.MaSV || '').trim().toUpperCase() === targetMaSV
+                  ? { ...r, isPostponed: newStatus }
+                  : r
+              );
+
+              if (s.records.length > 0) {
+                const counts = new Map<string, number>();
+                for (const r of updatedRecords) {
+                  const cls = r.MaLop || 'Khác';
+                  if (!counts.has(cls)) counts.set(cls, 0);
+                  if (!r.isPostponed) {
+                    counts.set(cls, (counts.get(cls) || 0) + 1);
+                  }
+                }
+                const recomputedCounts = Array.from(counts.entries())
+                  .map(([className, count]) => ({ className, count }))
+                  .sort((a, b) =>
+                    b.count !== a.count ? b.count - a.count : a.className.localeCompare(b.className)
+                  );
+                return {
+                  ...s,
+                  records: updatedRecords,
+                  classCounts: recomputedCounts,
+                };
+              }
+
+              const activeSet = new Set(s.activeStudentIds || []);
+              const postponedSet = new Set(s.postponedStudentIds || []);
+              if (targetMaSV) {
+                const currentlyPostponed =
+                  postponedSet.has(targetMaSV) && !activeSet.has(targetMaSV);
+                if (currentlyPostponed === newStatus) {
+                  return s;
+                }
+                if (newStatus) {
+                  activeSet.delete(targetMaSV);
+                  postponedSet.add(targetMaSV);
+                } else {
+                  postponedSet.delete(targetMaSV);
+                  activeSet.add(targetMaSV);
+                }
+              }
+
+              const delta = newStatus ? -1 : 1;
+              const updatedClassCounts = s.classCounts
+                .map((c) =>
+                  c.className === targetClass
+                    ? { ...c, count: Math.max(0, c.count + delta) }
+                    : c
+                )
+                .sort((a, b) =>
+                  b.count !== a.count ? b.count - a.count : a.className.localeCompare(b.className)
+                );
+
+              return {
+                ...s,
+                records: updatedRecords,
+                classCounts: updatedClassCounts,
+                ...(s.activeStudentIds ? { activeStudentIds: Array.from(activeSet) } : {}),
+                ...(postponedSet.size > 0
+                  ? { postponedStudentIds: Array.from(postponedSet) }
+                  : { postponedStudentIds: undefined }),
+              };
+            })
+          );
         }
       } catch (err) {
         console.error('Error toggling postponement:', err);
