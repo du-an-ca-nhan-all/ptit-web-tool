@@ -27,6 +27,7 @@ export default function GlobalSyncQueueManager({
     stats,
     config,
     scannedCourseGroupsCount,
+    linkedQldttxAccountsCount,
     activeBatchContactsSummary,
     defaultPasswordStats,
     activeBatchDefaultPwdSummary,
@@ -100,6 +101,7 @@ export default function GlobalSyncQueueManager({
       <QueueHeaderSection
         config={config}
         scannedCourseGroupsCount={scannedCourseGroupsCount}
+        linkedQldttxAccountsCount={linkedQldttxAccountsCount}
         defaultPasswordStats={defaultPasswordStats}
         hasActiveJobs={hasActiveJobs}
         isLoading={isLoading}

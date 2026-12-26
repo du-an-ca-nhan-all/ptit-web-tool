@@ -4,6 +4,7 @@ import {
   GLOBAL_JOB_DEFINITIONS,
 } from '../../types/globalSyncQueue.types';
 import { normalizeDobToDefaultPassword } from '../../utils/defaultPasswordNormalizer';
+import { mergeJob7AccountCandidates } from '../classmate-contacts-sync-service/candidateSelection';
 import { processGlobalSyncQueue } from './worker';
 
 /**
@@ -74,29 +75,14 @@ export async function enqueueSingleGlobalJobType(options: EnqueueGlobalSyncOptio
   const isLmsJob = options.jobType === 'SYNC_LMS';
   const isSlinkJob = options.jobType === 'SYNC_SLINK_GRADES';
 
-  // Ngăn hai đợt quét SĐT & Email từ TKB chạy song song gây chồng chéo (FR-012)
+  // JOB 7: Quét SĐT & Email từ TKB học kỳ (gom cả TK liên kết QLDTTX + SV đang dùng MK mặc định)
   if (options.jobType === 'SYNC_CLASSMATE_CONTACTS') {
-    const activeBatch = await prisma.globalSyncBatch.findFirst({
-      where: {
-        jobType: 'SYNC_CLASSMATE_CONTACTS',
-        status: { in: ['PENDING', 'PROCESSING'] },
-      },
-      orderBy: { createdAt: 'desc' },
-      select: { id: true },
+    return await enqueueClassmateContactsBatch({
+      options,
+      triggeredBy,
+      scheduledTime,
+      forceRescan,
     });
-
-    if (activeBatch) {
-      return {
-        success: false,
-        alreadyRunning: true,
-        batchId: activeBatch.id,
-        jobType: options.jobType,
-        forceRescan,
-        totalItems: 0,
-        message:
-          'Đang có một đợt Quét SĐT & Email từ TKB chưa hoàn tất. Vui lòng chờ đợt hiện tại kết thúc hoặc hủy hàng đợi trước khi tạo đợt mới.',
-      };
-    }
   }
 
   // JOB 8: Kiểm tra mật khẩu mặc định QLDTTX cho toàn bộ sinh viên chưa có tài khoản trong hệ thống
@@ -185,11 +171,9 @@ export async function enqueueSingleGlobalJobType(options: EnqueueGlobalSyncOptio
   // 3. Tạo Batch mới
   const nowVN = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
   const dateStr = `${nowVN.getDate()}/${nowVN.getMonth() + 1}/${nowVN.getFullYear()}`;
-  const rescanSuffix =
-    options.jobType === 'SYNC_CLASSMATE_CONTACTS' && forceRescan ? ' [Quét lại toàn bộ]' : '';
   const actionTitle =
     options.title ||
-    `${jobDef.name}${rescanSuffix} (${scheduledTime ? `${scheduledTime} ` : ''}${dateStr})`;
+    `${jobDef.name} (${scheduledTime ? `${scheduledTime} ` : ''}${dateStr})`;
 
   const batch = await prisma.globalSyncBatch.create({
     data: {
@@ -226,11 +210,189 @@ export async function enqueueSingleGlobalJobType(options: EnqueueGlobalSyncOptio
 
   return {
     success: true,
-    message: `Đã đưa ${usernames.length} sinh viên vào Hàng Đợi [${jobDef.shortName}${rescanSuffix}] (Batch ID: ${batch.id})`,
+    message: `Đã đưa ${usernames.length} sinh viên vào Hàng Đợi [${jobDef.shortName}] (Batch ID: ${batch.id})`,
     batchId: batch.id,
     jobType: options.jobType,
     forceRescan,
     totalItems: usernames.length,
+  };
+}
+
+/**
+ * Đưa Job 7 (SYNC_CLASSMATE_CONTACTS) vào hàng đợi với 2 nguồn tài khoản (FR-001, FR-002):
+ * 1. Toàn bộ tài khoản đã liên kết cổng QLDTTX hợp lệ (ưu tiên chạy trước)
+ * 2. Toàn bộ sinh viên có `qldttxDefaultPwdStatus === 'USING_DEFAULT'` và ngày sinh hợp lệ `ddmmyyyy`
+ *    (khử trùng theo MaSV, không phân biệt trạng thái học tập, không giới hạn số SV/lớp)
+ */
+async function enqueueClassmateContactsBatch(params: {
+  options: EnqueueGlobalSyncOptions;
+  triggeredBy: string;
+  scheduledTime: string;
+  forceRescan: boolean;
+}) {
+  const { options, triggeredBy, scheduledTime, forceRescan } = params;
+  const jobDef = GLOBAL_JOB_DEFINITIONS.SYNC_CLASSMATE_CONTACTS;
+
+  const activeBatch = await prisma.globalSyncBatch.findFirst({
+    where: {
+      jobType: 'SYNC_CLASSMATE_CONTACTS',
+      status: { in: ['PENDING', 'PROCESSING'] },
+    },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true },
+  });
+
+  if (activeBatch) {
+    return {
+      success: false,
+      alreadyRunning: true,
+      batchId: activeBatch.id,
+      jobType: 'SYNC_CLASSMATE_CONTACTS' as const,
+      forceRescan,
+      totalItems: 0,
+      message:
+        'Đang có một đợt Quét SĐT & Email từ TKB chưa hoàn tất. Vui lòng chờ đợt hiện tại kết thúc hoặc hủy hàng đợi trước khi tạo đợt mới.',
+    };
+  }
+
+  const [rawExtAccounts, defaultPwdStudents] = await Promise.all([
+    prisma.externalAccount.findMany({
+      where: { systemKey: 'QLDTTX_PTTC1' },
+      select: {
+        username: true,
+        extPassword: true,
+        token: true,
+        refreshToken: true,
+      },
+    }),
+    prisma.student.findMany({
+      where: { qldttxDefaultPwdStatus: 'USING_DEFAULT' },
+      select: {
+        id: true,
+        maSV: true,
+        hoTen: true,
+        hoLot: true,
+        ten: true,
+        ngaySinh: true,
+      },
+      orderBy: [{ maLop: 'asc' }, { maSV: 'asc' }],
+    }),
+  ]);
+
+  const linkedUsernames = rawExtAccounts
+    .filter(
+      (acc) =>
+        (acc.extPassword && acc.extPassword.trim()) ||
+        (acc.refreshToken && acc.refreshToken.trim()) ||
+        acc.token
+    )
+    .map((acc) => acc.username);
+
+  const merged = mergeJob7AccountCandidates({
+    linkedUsernames,
+    defaultPwdStudents,
+    targetUsernames: options.targetUsernames,
+  });
+
+  // Cập nhật INVALID_DOB cho SV nguồn MK mặc định bị thiếu/sai ngày sinh (FR-008)
+  if (merged.invalidDobStudents.length > 0) {
+    const now = new Date();
+    const groupedByReason = new Map<string, number[]>();
+    for (const item of merged.invalidDobStudents) {
+      const ids = groupedByReason.get(item.reason) || [];
+      ids.push(item.id);
+      groupedByReason.set(item.reason, ids);
+    }
+    for (const [reason, ids] of groupedByReason.entries()) {
+      await prisma.student.updateMany({
+        where: { id: { in: ids } },
+        data: {
+          qldttxDefaultPwdStatus: 'INVALID_DOB',
+          qldttxDefaultPwdCheckedAt: now,
+          qldttxDefaultPwdError: reason,
+        },
+      });
+    }
+  }
+
+  if (merged.candidates.length === 0) {
+    return {
+      success: false,
+      message:
+        'Không có tài khoản liên kết QLDTTX hoặc sinh viên đang dùng mật khẩu mặc định nào đủ điều kiện để quét SĐT & Email TKB.',
+      totalItems: 0,
+      batchId: null,
+      jobType: 'SYNC_CLASSMATE_CONTACTS' as const,
+      forceRescan,
+      linkedAccountsCount: 0,
+      defaultPwdAccountsCount: 0,
+      invalidDobSkippedCount: merged.invalidDobStudents.length,
+    };
+  }
+
+  // Bổ sung họ tên cho các tài khoản thuộc nguồn liên kết
+  const missingNameUsernames = merged.candidates
+    .filter((c) => !c.studentName)
+    .map((c) => c.username);
+  const nameMap = new Map<string, string>();
+  if (missingNameUsernames.length > 0) {
+    const studentsInfo = await prisma.student.findMany({
+      where: { maSV: { in: missingNameUsernames } },
+      select: { maSV: true, hoTen: true, hoLot: true, ten: true },
+    });
+    for (const st of studentsInfo) {
+      const fullName = st.hoTen || `${st.hoLot || ''} ${st.ten || ''}`.trim() || st.maSV;
+      nameMap.set(st.maSV.toUpperCase(), fullName);
+    }
+  }
+
+  const nowVN = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+  const dateStr = `${nowVN.getDate()}/${nowVN.getMonth() + 1}/${nowVN.getFullYear()}`;
+  const rescanSuffix = forceRescan ? ' [Quét lại toàn bộ]' : '';
+  const actionTitle =
+    options.title ||
+    `${jobDef.name}${rescanSuffix} (${scheduledTime ? `${scheduledTime} ` : ''}${dateStr})`;
+
+  const batch = await prisma.globalSyncBatch.create({
+    data: {
+      jobType: 'SYNC_CLASSMATE_CONTACTS',
+      title: actionTitle,
+      triggeredBy,
+      scheduledTime,
+      forceRescan,
+      totalItems: merged.candidates.length,
+      pendingCount: merged.candidates.length,
+      status: 'PENDING',
+    },
+  });
+
+  await prisma.globalSyncQueueItem.createMany({
+    data: merged.candidates.map((c) => ({
+      batchId: batch.id,
+      username: c.username,
+      studentName: c.studentName || nameMap.get(c.username) || c.username,
+      jobType: 'SYNC_CLASSMATE_CONTACTS',
+      status: 'QUEUED',
+    })),
+  });
+
+  setImmediate(() => {
+    processGlobalSyncQueue(batch.id).catch((err) => {
+      console.error('[GlobalSyncQueueWorker] Lỗi xử lý hàng đợi Job 7:', err);
+    });
+  });
+
+  const sourceBreakdown = `${merged.linkedCount} TK liên kết + ${merged.defaultPwdCount} TK mật khẩu mặc định`;
+  return {
+    success: true,
+    message: `Đã đưa ${merged.candidates.length} sinh viên (${sourceBreakdown}) vào Hàng Đợi [${jobDef.shortName}${rescanSuffix}] (Batch ID: ${batch.id})`,
+    batchId: batch.id,
+    jobType: 'SYNC_CLASSMATE_CONTACTS' as const,
+    forceRescan,
+    totalItems: merged.candidates.length,
+    linkedAccountsCount: merged.linkedCount,
+    defaultPwdAccountsCount: merged.defaultPwdCount,
+    invalidDobSkippedCount: merged.invalidDobStudents.length,
   };
 }
 

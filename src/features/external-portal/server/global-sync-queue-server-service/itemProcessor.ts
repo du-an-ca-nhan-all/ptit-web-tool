@@ -8,6 +8,7 @@ import {
   executeSlinkGradesSync,
   executeProfileSync,
   executeClassmateContactsSync,
+  executeClassmateContactsWithDefaultPassword,
   executeDefaultPasswordCheck,
 } from './jobExecutors';
 
@@ -17,6 +18,76 @@ import {
 export async function processSingleGlobalSyncItem(item: any) {
   const normUsername = item.username.toUpperCase();
   const jobType = item.jobType as GlobalJobType;
+
+  // 7. TÁC VỤ 7: THU THẬP SĐT & EMAIL TKB (ưu tiên TK liên kết QLDTTX, hỗ trợ fallback sang SV đang dùng MK mặc định)
+  if (jobType === 'SYNC_CLASSMATE_CONTACTS') {
+    try {
+      const linkedExtAcc = await prisma.externalAccount.findFirst({
+        where: {
+          username: normUsername,
+          systemKey: 'QLDTTX_PTTC1',
+        },
+      });
+
+      const hasUsableLinkedAcc = Boolean(
+        linkedExtAcc && (linkedExtAcc.extPassword || linkedExtAcc.token || linkedExtAcc.refreshToken)
+      );
+
+      if (hasUsableLinkedAcc && linkedExtAcc) {
+        await executeClassmateContactsSync({
+          itemId: item.id,
+          batchId: item.batchId,
+          normUsername,
+          forceRescan: Boolean(item.batch?.forceRescan),
+          extAcc: linkedExtAcc,
+        });
+        return;
+      }
+
+      const defaultPwdStudent = await prisma.student.findUnique({
+        where: { maSV: normUsername },
+        select: {
+          id: true,
+          maSV: true,
+          ngaySinh: true,
+          qldttxDefaultPwdStatus: true,
+        },
+      });
+
+      if (defaultPwdStudent && defaultPwdStudent.qldttxDefaultPwdStatus === 'USING_DEFAULT') {
+        await executeClassmateContactsWithDefaultPassword({
+          itemId: item.id,
+          batchId: item.batchId,
+          normUsername,
+          forceRescan: Boolean(item.batch?.forceRescan),
+          student: defaultPwdStudent,
+        });
+        return;
+      }
+
+      await prisma.globalSyncQueueItem.update({
+        where: { id: item.id },
+        data: {
+          status: 'SKIPPED',
+          resultMessage:
+            'Bỏ qua: Sinh viên chưa liên kết cổng QLDTTX và không còn ở trạng thái dùng mật khẩu mặc định',
+          finishedAt: new Date(),
+        },
+      });
+    } catch (err: any) {
+      const errorMsg = err?.message || 'Lỗi không xác định khi quét SĐT & Email từ TKB';
+      await prisma.globalSyncQueueItem.update({
+        where: { id: item.id },
+        data: {
+          status: 'FAILED',
+          attempts: (item.attempts || 0) + 1,
+          resultMessage: errorMsg,
+          finishedAt: new Date(),
+        },
+      });
+    }
+    return;
+  }
 
   // 8. TÁC VỤ 8: KIỂM TRA MẬT KHẨU MẶC ĐỊNH QLDTTX (không yêu cầu ExternalAccount hay tài khoản hệ thống)
   if (jobType === 'CHECK_DEFAULT_PASSWORD') {
@@ -119,17 +190,6 @@ export async function processSingleGlobalSyncItem(item: any) {
     // 6. TÁC VỤ 6: ĐỒNG BỘ THÔNG TIN CÁ NHÂN SINH VIÊN TỪ QLHT (w-locsinhvieninfo)
     else if (jobType === 'SYNC_PROFILE') {
       await executeProfileSync(item.id, normUsername, extAcc);
-    }
-
-    // 7. TÁC VỤ 7: THU THẬP SĐT & EMAIL SINH VIÊN TỪ TỔ HỌC TKB HỌC KỲ (w-locdssinhvientheotohoc)
-    else if (jobType === 'SYNC_CLASSMATE_CONTACTS') {
-      await executeClassmateContactsSync({
-        itemId: item.id,
-        batchId: item.batchId,
-        normUsername,
-        forceRescan: Boolean(item.batch?.forceRescan),
-        extAcc,
-      });
     }
   } catch (err: any) {
     const errorMsg = err.message || 'Lỗi không xác định khi thực hiện đồng bộ';

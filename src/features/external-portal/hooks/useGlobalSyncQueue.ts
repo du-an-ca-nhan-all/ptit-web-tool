@@ -34,6 +34,7 @@ export function useGlobalSyncQueue() {
   const [stats, setStats] = useState<GlobalSyncStats>(INITIAL_GLOBAL_SYNC_STATS);
   const [config, setConfig] = useState<GlobalNightlySyncConfigValue>(INITIAL_GLOBAL_SYNC_CONFIG);
   const [scannedCourseGroupsCount, setScannedCourseGroupsCount] = useState<number>(0);
+  const [linkedQldttxAccountsCount, setLinkedQldttxAccountsCount] = useState<number>(0);
   const [activeBatchContactsSummary, setActiveBatchContactsSummary] =
     useState<ClassmateContactsBatchSummary | null>(null);
   const [defaultPasswordStats, setDefaultPasswordStats] = useState<DefaultPasswordGlobalStats>({
@@ -65,6 +66,9 @@ export function useGlobalSyncQueue() {
         if (data.config) setConfig(data.config);
         if (typeof data.scannedCourseGroupsCount === 'number') {
           setScannedCourseGroupsCount(data.scannedCourseGroupsCount);
+        }
+        if (typeof data.linkedQldttxAccountsCount === 'number') {
+          setLinkedQldttxAccountsCount(data.linkedQldttxAccountsCount);
         }
         setActiveBatchContactsSummary(data.activeBatchContactsSummary ?? null);
         if (data.defaultPasswordStats) {
@@ -128,6 +132,7 @@ export function useGlobalSyncQueue() {
     stats,
     config,
     scannedCourseGroupsCount,
+    linkedQldttxAccountsCount,
     activeBatchContactsSummary,
     defaultPasswordStats,
     activeBatchDefaultPwdSummary,

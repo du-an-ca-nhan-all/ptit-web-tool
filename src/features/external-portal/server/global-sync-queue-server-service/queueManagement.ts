@@ -21,6 +21,9 @@ export interface ClassmateContactsBatchSummary {
   updatedStudentsCount: number;
   phonesFilledCount: number;
   emailsFilledCount: number;
+  linkedAccountsProcessed: number;
+  defaultPwdAccountsProcessed: number;
+  passwordChangedDetectedCount: number;
 }
 
 export interface DefaultPasswordBatchSummary {
@@ -95,6 +98,9 @@ export function aggregateClassmateContactsSummaryFromRows(
     updatedStudentsCount: 0,
     phonesFilledCount: 0,
     emailsFilledCount: 0,
+    linkedAccountsProcessed: 0,
+    defaultPwdAccountsProcessed: 0,
+    passwordChangedDetectedCount: 0,
   };
 
   for (const row of rows) {
@@ -109,6 +115,14 @@ export function aggregateClassmateContactsSummaryFromRows(
       totals.updatedStudentsCount += Number(parsed?.updatedStudentsCount) || 0;
       totals.phonesFilledCount += Number(parsed?.phonesFilledCount) || 0;
       totals.emailsFilledCount += Number(parsed?.emailsFilledCount) || 0;
+      if (parsed?.authSource === 'DEFAULT_PASSWORD') {
+        totals.defaultPwdAccountsProcessed += 1;
+      } else {
+        totals.linkedAccountsProcessed += 1;
+      }
+      if (parsed?.passwordChangedDetected === true) {
+        totals.passwordChangedDetectedCount += 1;
+      }
     } catch {
       // Ignore unparseable resultData rows
     }
@@ -150,6 +164,7 @@ export async function getGlobalSyncQueueStatus(options?: {
     totalStats,
     scannedCourseGroupsCount,
     defaultPwdGroups,
+    linkedQldttxAccountsCount,
   ] = await Promise.all([
     prisma.globalSyncBatch.findMany({
       orderBy: { createdAt: 'desc' },
@@ -177,6 +192,18 @@ export async function getGlobalSyncQueueStatus(options?: {
         _count: { id: true },
       })
       .catch(() => [] as Array<{ qldttxDefaultPwdStatus: string; _count: { id: number } }>),
+    prisma.externalAccount
+      .count({
+        where: {
+          systemKey: 'QLDTTX_PTTC1',
+          OR: [
+            { extPassword: { not: '' } },
+            { token: { not: null } },
+            { refreshToken: { not: null } },
+          ],
+        },
+      })
+      .catch(() => 0),
   ]);
 
   const defaultPasswordStats: DefaultPasswordGlobalStats = {
@@ -249,6 +276,7 @@ export async function getGlobalSyncQueueStatus(options?: {
     stats: statsMap,
     isWorkerRunning: getIsGlobalSyncWorkerRunning(),
     scannedCourseGroupsCount,
+    linkedQldttxAccountsCount,
     defaultPasswordStats,
     config,
   };

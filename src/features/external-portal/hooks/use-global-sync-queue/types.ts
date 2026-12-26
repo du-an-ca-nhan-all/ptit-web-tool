@@ -56,6 +56,9 @@ export interface ClassmateContactsBatchSummary {
   updatedStudentsCount: number;
   phonesFilledCount: number;
   emailsFilledCount: number;
+  linkedAccountsProcessed?: number;
+  defaultPwdAccountsProcessed?: number;
+  passwordChangedDetectedCount?: number;
 }
 
 export interface DefaultPasswordBatchSummary {

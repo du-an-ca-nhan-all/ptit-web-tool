@@ -22,6 +22,7 @@ import type { DefaultPasswordGlobalStats } from '../../hooks/useGlobalSyncQueue'
 interface QuickActionTriggerCardsProps {
   config: GlobalNightlySyncConfigValue;
   scannedCourseGroupsCount?: number;
+  linkedQldttxAccountsCount?: number;
   defaultPasswordStats?: DefaultPasswordGlobalStats;
   isSubmitting: boolean;
   onEnqueueJob: (options: { jobType: GlobalJobType; forceRescan?: boolean }) => void;
@@ -46,6 +47,7 @@ interface TriggerJobCardSpec {
 export function QuickActionTriggerCards({
   config,
   scannedCourseGroupsCount = 0,
+  linkedQldttxAccountsCount = 0,
   defaultPasswordStats,
   isSubmitting,
   onEnqueueJob,
@@ -233,13 +235,18 @@ export function QuickActionTriggerCards({
             <span>Job 7: SĐT &amp; Email TKB</span>
           </h4>
           <p className="text-[11px] sm:text-xs text-slate-500 mt-1 line-clamp-2">
-            Quét DSSV tổ học TKB học kỳ bổ sung SĐT &amp; Email (độc lập, bỏ qua tổ học đã quét).
+            Quét DSSV tổ học TKB bổ sung SĐT &amp; Email từ cả <strong>TK liên kết QLDT</strong> &amp;{' '}
+            <strong>TK dùng MK mặc định</strong> (bỏ qua tổ học đã quét).
           </p>
-          <div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-teal-800">
-            <span className="font-semibold bg-white/80 border border-teal-200 px-2 py-0.5 rounded-md">
-              Đã quét: {scannedCourseGroupsCount} tổ học
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-teal-800">
+            <span
+              className="font-semibold bg-white/80 border border-teal-200 px-2 py-0.5 rounded-md truncate"
+              title={`Nguồn quét sẵn sàng: ${linkedQldttxAccountsCount} TK liên kết QLDTTX + ${defaultPasswordStats?.usingDefaultCount ?? 0} SV dùng MK mặc định`}
+            >
+              {scannedCourseGroupsCount} tổ học · {linkedQldttxAccountsCount} LK +{' '}
+              {defaultPasswordStats?.usingDefaultCount ?? 0} MKMĐ
             </span>
-            <label className="inline-flex items-center gap-1 cursor-pointer select-none font-semibold text-slate-600">
+            <label className="inline-flex items-center gap-1 cursor-pointer select-none font-semibold text-slate-600 shrink-0">
               <input
                 type="checkbox"
                 checked={forceRescanClassmates}

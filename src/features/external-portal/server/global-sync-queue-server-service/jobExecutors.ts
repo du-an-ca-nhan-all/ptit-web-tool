@@ -11,6 +11,7 @@ import {
   recordDefaultPasswordPortalOutcome,
   clearDefaultPasswordBatchFailureCount,
 } from '../defaultPasswordCheckService';
+export { executeClassmateContactsWithDefaultPassword } from './classmateContactsDefaultPwdExecutor';
 import { GlobalJobType } from '../../types/globalSyncQueue.types';
 
 export async function executeTimetableSync(itemId: string, normUsername: string) {
@@ -241,6 +242,8 @@ export async function executeClassmateContactsSync(params: {
     extUsername: extAcc.extUsername,
     extPassword: extAcc.extPassword || undefined,
     forceRescan,
+    persistToken: true,
+    authSource: 'LINKED_QLDTTX',
   });
 
   const extraParts: string[] = [];
@@ -249,7 +252,7 @@ export async function executeClassmateContactsSync(params: {
   const extraStr = extraParts.length > 0 ? `, ${extraParts.join(', ')}` : '';
 
   const msg =
-    `Quét ${res.scannedGroupsCount}/${res.totalCourseGroups} tổ học ` +
+    `[TK liên kết] Quét ${res.scannedGroupsCount}/${res.totalCourseGroups} tổ học ` +
     `(bỏ qua ${res.skippedGroupsCount} đã quét${extraStr}) • ` +
     `Tạo mới ${res.createdStudentsCount} SV, bổ sung ${res.phonesFilledCount} SĐT & ${res.emailsFilledCount} Email`;
 
@@ -258,7 +261,11 @@ export async function executeClassmateContactsSync(params: {
     data: {
       status: 'SUCCESS',
       resultMessage: msg,
-      resultData: JSON.stringify(res),
+      resultData: JSON.stringify({
+        ...res,
+        authSource: 'LINKED_QLDTTX',
+        passwordChangedDetected: false,
+      }),
       finishedAt: new Date(),
     },
   });

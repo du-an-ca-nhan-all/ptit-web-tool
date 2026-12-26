@@ -19,7 +19,11 @@ export interface CourseGroupCandidate {
   nhomTo: string | null;
 }
 
+export type Job7AuthSource = 'LINKED_QLDTTX' | 'DEFAULT_PASSWORD';
+
 export interface ClassmateContactsItemResultData {
+  authSource?: Job7AuthSource;
+  passwordChangedDetected?: boolean;
   forceRescan: boolean;
   totalSemesters: number;
   totalCourseGroups: number;

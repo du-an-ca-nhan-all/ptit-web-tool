@@ -564,5 +564,8 @@ test('aggregateClassmateContactsSummaryFromRows accurately totals batch-level me
     updatedStudentsCount: 9,
     phonesFilledCount: 20,
     emailsFilledCount: 17,
+    linkedAccountsProcessed: 2,
+    defaultPwdAccountsProcessed: 0,
+    passwordChangedDetectedCount: 0,
   });
 });

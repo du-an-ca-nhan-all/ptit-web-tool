@@ -6,12 +6,14 @@ import {
   type ClassmateContactsItemResultData,
   type ClassmateContactsSyncDeps,
   type CourseGroupCandidate,
+  type Job7AuthSource,
 } from './classmate-contacts-sync-service/repository';
 
 export type {
   ClassmateContactsItemResultData,
   ClassmateContactsSyncDeps,
   CourseGroupCandidate,
+  Job7AuthSource,
 } from './classmate-contacts-sync-service/repository';
 
 // Per-batch in-memory set of claimed `idToHoc` to prevent duplicate scans across
@@ -39,6 +41,8 @@ export async function syncClassmateContactsForStudentAccount(params: {
   extUsername?: string;
   extPassword?: string;
   forceRescan?: boolean;
+  persistToken?: boolean;
+  authSource?: Job7AuthSource;
   delayBetweenRequestsMs?: number;
   deps?: Partial<ClassmateContactsSyncDeps>;
 }): Promise<ClassmateContactsItemResultData> {
@@ -118,6 +122,8 @@ export async function syncClassmateContactsForStudentAccount(params: {
     const claimedSet = getOrCreateBatchClaimSet(params.batchId);
 
     const summary: ClassmateContactsItemResultData = {
+      authSource: params.authSource ?? 'LINKED_QLDTTX',
+      passwordChangedDetected: false,
       forceRescan,
       totalSemesters: semesters.length,
       totalCourseGroups: candidates.length,
@@ -191,7 +197,7 @@ export async function syncClassmateContactsForStudentAccount(params: {
 
     return summary;
   } finally {
-    if (latestNewToken) {
+    if (latestNewToken && params.persistToken !== false) {
       await deps.persistRefreshedToken({
         extAccountId: params.extAccountId ?? null,
         username: normalizedUsername,

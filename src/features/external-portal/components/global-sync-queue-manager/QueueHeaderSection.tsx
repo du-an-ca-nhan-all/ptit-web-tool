@@ -17,6 +17,7 @@ import { QuickActionTriggerCards } from './QuickActionTriggerCards';
 interface QueueHeaderSectionProps {
   config: GlobalNightlySyncConfigValue;
   scannedCourseGroupsCount?: number;
+  linkedQldttxAccountsCount?: number;
   defaultPasswordStats?: DefaultPasswordGlobalStats;
   hasActiveJobs: boolean;
   isLoading: boolean;
@@ -30,6 +31,7 @@ interface QueueHeaderSectionProps {
 export function QueueHeaderSection({
   config,
   scannedCourseGroupsCount = 0,
+  linkedQldttxAccountsCount = 0,
   defaultPasswordStats,
   hasActiveJobs,
   isLoading,
@@ -121,6 +123,7 @@ export function QueueHeaderSection({
       <QuickActionTriggerCards
         config={config}
         scannedCourseGroupsCount={scannedCourseGroupsCount}
+        linkedQldttxAccountsCount={linkedQldttxAccountsCount}
         defaultPasswordStats={defaultPasswordStats}
         isSubmitting={isSubmitting}
         onEnqueueJob={onEnqueueJob}

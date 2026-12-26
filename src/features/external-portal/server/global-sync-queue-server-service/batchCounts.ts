@@ -102,6 +102,7 @@ export async function recalculateGlobalBatchCounts(batchId: string) {
 
   if (isTerminal && updatedBatch.jobType === 'SYNC_CLASSMATE_CONTACTS') {
     clearBatchCourseGroupClaimCache(batchId);
+    clearDefaultPasswordBatchFailureCount(batchId);
     await syncPeriodicJobScheduleOnFinish({
       jobKey: 'classmateContactsJob',
       status,
