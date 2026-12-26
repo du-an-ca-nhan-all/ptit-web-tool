@@ -69,8 +69,34 @@ export async function enqueueSingleGlobalJobType(options: EnqueueGlobalSyncOptio
   const jobDef = GLOBAL_JOB_DEFINITIONS[options.jobType] || GLOBAL_JOB_DEFINITIONS.SYNC_TIMETABLE;
   const triggeredBy = options.triggeredBy || 'ADMIN_MANUAL';
   const scheduledTime = options.scheduledTime || '22:00';
+  const forceRescan = Boolean(options.forceRescan);
   const isLmsJob = options.jobType === 'SYNC_LMS';
   const isSlinkJob = options.jobType === 'SYNC_SLINK_GRADES';
+
+  // Ngăn hai đợt quét SĐT & Email từ TKB chạy song song gây chồng chéo (FR-012)
+  if (options.jobType === 'SYNC_CLASSMATE_CONTACTS') {
+    const activeBatch = await prisma.globalSyncBatch.findFirst({
+      where: {
+        jobType: 'SYNC_CLASSMATE_CONTACTS',
+        status: { in: ['PENDING', 'PROCESSING'] },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    });
+
+    if (activeBatch) {
+      return {
+        success: false,
+        alreadyRunning: true,
+        batchId: activeBatch.id,
+        jobType: options.jobType,
+        forceRescan,
+        totalItems: 0,
+        message:
+          'Đang có một đợt Quét SĐT & Email từ TKB chưa hoàn tất. Vui lòng chờ đợt hiện tại kết thúc hoặc hủy hàng đợi trước khi tạo đợt mới.',
+      };
+    }
+  }
 
   // 1. Xác định danh sách sinh viên mục tiêu theo từng loại hệ thống liên kết:
   // - SYNC_TIMETABLE, SYNC_GRADES & SYNC_EXAMS: Cổng Quản Lý Đào Tạo (QLDTTX / QLHT)
@@ -148,9 +174,11 @@ export async function enqueueSingleGlobalJobType(options: EnqueueGlobalSyncOptio
   // 3. Tạo Batch mới
   const nowVN = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
   const dateStr = `${nowVN.getDate()}/${nowVN.getMonth() + 1}/${nowVN.getFullYear()}`;
+  const rescanSuffix =
+    options.jobType === 'SYNC_CLASSMATE_CONTACTS' && forceRescan ? ' [Quét lại toàn bộ]' : '';
   const actionTitle =
     options.title ||
-    `${jobDef.name} (${scheduledTime ? `${scheduledTime} ` : ''}${dateStr})`;
+    `${jobDef.name}${rescanSuffix} (${scheduledTime ? `${scheduledTime} ` : ''}${dateStr})`;
 
   const batch = await prisma.globalSyncBatch.create({
     data: {
@@ -158,6 +186,7 @@ export async function enqueueSingleGlobalJobType(options: EnqueueGlobalSyncOptio
       title: actionTitle,
       triggeredBy,
       scheduledTime,
+      forceRescan,
       totalItems: usernames.length,
       pendingCount: usernames.length,
       status: 'PENDING',
@@ -186,9 +215,10 @@ export async function enqueueSingleGlobalJobType(options: EnqueueGlobalSyncOptio
 
   return {
     success: true,
-    message: `Đã đưa ${usernames.length} sinh viên vào Hàng Đợi [${jobDef.shortName}] (Batch ID: ${batch.id})`,
+    message: `Đã đưa ${usernames.length} sinh viên vào Hàng Đợi [${jobDef.shortName}${rescanSuffix}] (Batch ID: ${batch.id})`,
     batchId: batch.id,
     jobType: options.jobType,
+    forceRescan,
     totalItems: usernames.length,
   };
 }

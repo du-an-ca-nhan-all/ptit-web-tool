@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { GlobalNightlySyncConfigValue } from '@/src/lib/globalConfig';
 import {
+  ClassmateContactsBatchSummary,
   GlobalSyncBatchItem,
   GlobalSyncJobItem,
   GlobalSyncStats,
@@ -17,6 +18,7 @@ import { fetchGlobalSyncQueueApi } from './use-global-sync-queue/api';
 import { createGlobalSyncActions } from './use-global-sync-queue/actions';
 
 export type {
+  ClassmateContactsBatchSummary,
   GlobalSyncBatchItem,
   GlobalSyncJobItem,
   GlobalSyncStats,
@@ -27,6 +29,9 @@ export function useGlobalSyncQueue() {
   const [queueItems, setQueueItems] = useState<GlobalSyncJobItem[]>([]);
   const [stats, setStats] = useState<GlobalSyncStats>(INITIAL_GLOBAL_SYNC_STATS);
   const [config, setConfig] = useState<GlobalNightlySyncConfigValue>(INITIAL_GLOBAL_SYNC_CONFIG);
+  const [scannedCourseGroupsCount, setScannedCourseGroupsCount] = useState<number>(0);
+  const [activeBatchContactsSummary, setActiveBatchContactsSummary] =
+    useState<ClassmateContactsBatchSummary | null>(null);
   const [isWorkerRunning, setIsWorkerRunning] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -45,6 +50,10 @@ export function useGlobalSyncQueue() {
         setQueueItems(data.queueItems || []);
         if (data.stats) setStats(data.stats);
         if (data.config) setConfig(data.config);
+        if (typeof data.scannedCourseGroupsCount === 'number') {
+          setScannedCourseGroupsCount(data.scannedCourseGroupsCount);
+        }
+        setActiveBatchContactsSummary(data.activeBatchContactsSummary ?? null);
         setIsWorkerRunning(!!data.isWorkerRunning);
 
         if (!selectedBatchId && data.batches && data.batches.length > 0) {
@@ -101,6 +110,8 @@ export function useGlobalSyncQueue() {
     queueItems,
     stats,
     config,
+    scannedCourseGroupsCount,
+    activeBatchContactsSummary,
     hasActiveJobs,
     isWorkerRunning,
     isLoading,

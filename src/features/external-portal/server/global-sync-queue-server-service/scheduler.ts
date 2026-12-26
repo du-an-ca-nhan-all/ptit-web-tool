@@ -125,6 +125,35 @@ export async function runGlobalNightlySyncScheduler(): Promise<{ executed: boole
       configModified = true;
     }
 
+    // 7. Job 7: Thu thập SĐT & Email sinh viên từ tổ học TKB học kỳ (Mặc định 02:00, chu kỳ 10 ngày/lần)
+    if (
+      config.classmateContactsJob &&
+      isJobDueToRun({ jobConfig: config.classmateContactsJob, currentHour, currentMinute, currentDateStr })
+    ) {
+      const intervalDays = config.classmateContactsJob.intervalDays || 10;
+      console.log(
+        `⏰ [Global Job Scheduler] Kích hoạt Job 7 (Quét SĐT & Email TKB - chu kỳ ${intervalDays} ngày) lúc ${config.classmateContactsJob.scheduleTime} VN...`
+      );
+      const resClassmateContacts = await enqueueSingleGlobalJobType({
+        jobType: 'SYNC_CLASSMATE_CONTACTS',
+        title: `Tự động quét SĐT & Email TKB (${config.classmateContactsJob.scheduleTime} ${currentDateStr})`,
+        triggeredBy: 'SYSTEM_CRON',
+        scheduledTime: config.classmateContactsJob.scheduleTime,
+        forceRescan: false,
+      });
+
+      if (resClassmateContacts.success) {
+        batchesCreated.push(resClassmateContacts);
+        config.classmateContactsJob.lastSyncDate = currentDateStr;
+        config.classmateContactsJob.lastSyncAt = new Date().toISOString();
+        config.classmateContactsJob.lastStatus = 'SUCCESS';
+        configModified = true;
+      } else if (!('alreadyRunning' in resClassmateContacts && resClassmateContacts.alreadyRunning)) {
+        config.classmateContactsJob.lastStatus = 'FAILED';
+        configModified = true;
+      }
+    }
+
     // 6. Kiểm tra và quét các ca thi diễn ra HÔM NAY (random 20..30 phút/lần cho từng sinh viên)
     try {
       const todayScanRes = await checkAndQueueTodayExamsSync(currentDateStr, nowVN);

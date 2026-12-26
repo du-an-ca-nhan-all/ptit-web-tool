@@ -13,6 +13,7 @@ import {
   runGlobalNightlySyncScheduler,
   recoverStuckGlobalSyncQueueItems,
 } from '@/src/features/external-portal/server/globalSyncQueueServerService';
+import { normalizeIntervalDays } from '@/src/features/external-portal/server/global-sync-queue-server-service/config';
 import { setGlobalConfig, GLOBAL_CONFIG_KEYS, GlobalNightlySyncConfigValue } from '@/src/lib/globalConfig';
 import { logActivity } from '@/src/features/activity-logs/server/activityLogServerService';
 import { ACTIVITY_LOG_ACTIONS } from '@/src/features/activity-logs/types/activityLogActions';
@@ -24,6 +25,7 @@ const globalSyncPostBodySchema = z
     jobType: optStr,
     title: optStr,
     batchId: optStr,
+    forceRescan: z.boolean().nullish().transform((v) => v ?? undefined),
     targetUsernames: z.array(z.string()).nullish().transform((v) => v ?? undefined),
     config: z.record(z.string(), z.any()).nullish().transform((v) => v ?? undefined),
   })
@@ -90,9 +92,10 @@ export async function POST(req: NextRequest) {
     const body = parsed.data;
     const {
       action = 'ENQUEUE',
-      jobType = 'SYNC_ALL', // 'SYNC_TIMETABLE' | 'SYNC_GRADES' | 'SYNC_LMS' | 'SYNC_ALL'
+      jobType = 'SYNC_ALL', // 'SYNC_TIMETABLE' | 'SYNC_GRADES' | 'SYNC_LMS' | 'SYNC_CLASSMATE_CONTACTS' | 'SYNC_ALL'
       title,
       batchId,
+      forceRescan,
       targetUsernames,
       config,
     } = body;
@@ -104,6 +107,7 @@ export async function POST(req: NextRequest) {
         title,
         triggeredBy: authUser.username,
         targetUsernames,
+        forceRescan: Boolean(forceRescan),
       });
 
       await logActivity({
@@ -114,8 +118,8 @@ export async function POST(req: NextRequest) {
         action: 'ENQUEUE_GLOBAL_SYNC_JOB',
         targetType: 'GLOBAL_JOB',
         targetId: jobType,
-        description: `Kích hoạt tác vụ Global [${jobType}] cho ${enqueueRes.totalItems} tài khoản sinh viên`,
-        metadata: { jobType, totalItems: enqueueRes.totalItems },
+        description: `Kích hoạt tác vụ Global [${jobType}${forceRescan ? ' - Quét lại toàn bộ' : ''}] cho ${enqueueRes.totalItems} tài khoản sinh viên`,
+        metadata: { jobType, forceRescan: Boolean(forceRescan), totalItems: enqueueRes.totalItems },
       });
 
       return NextResponse.json(enqueueRes);
@@ -231,6 +235,14 @@ export async function POST(req: NextRequest) {
         profileJob: {
           ...currentConfig.profileJob,
           ...(config.profileJob || {}),
+        },
+        classmateContactsJob: {
+          ...currentConfig.classmateContactsJob,
+          ...(config.classmateContactsJob || {}),
+          intervalDays: normalizeIntervalDays(
+            config.classmateContactsJob?.intervalDays ?? currentConfig.classmateContactsJob?.intervalDays,
+            10
+          ),
         },
       };
 

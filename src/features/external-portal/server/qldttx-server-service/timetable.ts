@@ -3,7 +3,8 @@
  */
 
 import { QLDTTX_SEMESTER_API_URL, QLDTTX_TIMETABLE_API_URL } from './constants';
-import { postQldttxWithAuth, resolveInitialToken } from './httpClient';
+import { isQldttxAuthError, postQldttxWithAuth, resolveInitialToken } from './httpClient';
+import { QldttxAuthExpiredError } from './courseGroupStudents';
 import type { QldttxAccountInput } from './types';
 
 /**
@@ -33,9 +34,21 @@ export async function fetchStudentSemestersFromQLDTTX(account: QldttxAccountInpu
     account,
   });
 
+  if (isQldttxAuthError(response, parsed)) {
+    throw new QldttxAuthExpiredError(
+      'Phiên đăng nhập Cổng QLHT đã hết hạn hoặc mật khẩu QLHT đã thay đổi khi lấy danh sách học kỳ.'
+    );
+  }
+
   if (!response.ok) {
     throw new Error(
       `Lỗi lấy danh sách học kỳ QLDTTX (${response.status}): ${typeof parsed === 'string' ? parsed : JSON.stringify(parsed)}`
+    );
+  }
+
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.result === false) {
+    throw new Error(
+      `Cổng QLDTTX từ chối lấy danh sách học kỳ: ${parsed.message || `Mã lỗi ${parsed.code ?? 'không xác định'}`}`
     );
   }
 

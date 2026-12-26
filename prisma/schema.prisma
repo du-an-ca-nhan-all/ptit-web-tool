@@ -609,10 +609,11 @@ model MonitorFlowQueueItem {
 // 25. Bảng GlobalSyncBatch: Phiên thực thi đồng bộ dữ liệu hàng loạt toàn hệ thống
 model GlobalSyncBatch {
   id              String                @id @default(uuid())
-  jobType         String                // 'SYNC_TIMETABLE' | 'SYNC_GRADES' | 'SYNC_LMS' | 'SYNC_ALL'
+  jobType         String                // 'SYNC_TIMETABLE' | 'SYNC_GRADES' | 'SYNC_LMS' | 'SYNC_CLASSMATE_CONTACTS' | 'SYNC_ALL'
   title           String                // Ví dụ: "Đồng bộ Thời Khóa Biểu tự động ban đêm (22:00)"
   triggeredBy     String                @default("SYSTEM_CRON") // 'SYSTEM_CRON' | 'ADMIN_MANUAL' | username
   scheduledTime   String?               // "22:00"
+  forceRescan     Boolean               @default(false) // Bỏ qua dấu vết đã quét khi admin chạy thủ công chế độ Quét lại toàn bộ
   
   totalItems      Int                   @default(0)
   pendingCount    Int                   @default(0)
@@ -860,4 +861,22 @@ model WaterSupportReminderLog {
   @@index([sessionId])
   @@index([targetDate])
   @@index([reminderType])
+}
+
+// 36. Bảng ScannedCourseGroup: Lưu vết vĩnh viễn các tổ học đã quét danh sách sinh viên thành công (chống quét trùng)
+model ScannedCourseGroup {
+  id                 Int      @id @default(autoincrement())
+  idToHoc            String   @unique // Định danh tổ học duy nhất từ cổng QLDTTX (to_hoc.id_to_hoc)
+  hocKy              Int?     // Mã học kỳ (Ví dụ: 20252, 20261)
+  maMon              String?  // Mã môn học
+  tenMon             String?  // Tên môn học
+  nhomTo             String?  // Nhóm / Tổ học
+  studentCount       Int      @default(0) // Tổng số sinh viên trả về trong tổ học
+  contactsAddedCount Int      @default(0) // Số hồ sơ sinh viên mới tạo hoặc được bổ sung SĐT/email
+  scannedByUsername  String?  // Mã SV của tài khoản đã quét tổ học này
+  scannedAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([hocKy])
+  @@index([scannedAt])
 }

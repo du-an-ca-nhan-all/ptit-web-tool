@@ -26,6 +26,8 @@ export default function GlobalSyncQueueManager({
     queueItems,
     stats,
     config,
+    scannedCourseGroupsCount,
+    activeBatchContactsSummary,
     hasActiveJobs,
     isWorkerRunning,
     isLoading,
@@ -95,6 +97,7 @@ export default function GlobalSyncQueueManager({
 
       <QueueHeaderSection
         config={config}
+        scannedCourseGroupsCount={scannedCourseGroupsCount}
         hasActiveJobs={hasActiveJobs}
         isLoading={isLoading}
         isSubmitting={isSubmitting}
@@ -119,6 +122,7 @@ export default function GlobalSyncQueueManager({
           batches={batches}
           selectedBatchId={selectedBatchId}
           activeBatch={activeBatch}
+          activeBatchContactsSummary={activeBatchContactsSummary}
           batchProgress={batchProgress}
           stats={stats}
           isWorkerRunning={isWorkerRunning}

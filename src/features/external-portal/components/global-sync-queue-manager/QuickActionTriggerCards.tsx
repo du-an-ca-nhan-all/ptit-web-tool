@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Clock,
   Layers,
@@ -11,14 +11,17 @@ import {
   GraduationCap,
   Award,
   UserCheck,
+  PhoneCall,
+  RotateCcw,
 } from 'lucide-react';
 import { GlobalNightlySyncConfigValue } from '@/src/lib/globalConfig';
 import { GlobalJobType } from '../../types/globalSyncQueue.types';
 
 interface QuickActionTriggerCardsProps {
   config: GlobalNightlySyncConfigValue;
+  scannedCourseGroupsCount?: number;
   isSubmitting: boolean;
-  onEnqueueJob: (options: { jobType: GlobalJobType }) => void;
+  onEnqueueJob: (options: { jobType: GlobalJobType; forceRescan?: boolean }) => void;
 }
 
 interface TriggerJobCardSpec {
@@ -39,9 +42,13 @@ interface TriggerJobCardSpec {
 
 export function QuickActionTriggerCards({
   config,
+  scannedCourseGroupsCount = 0,
   isSubmitting,
   onEnqueueJob,
 }: QuickActionTriggerCardsProps) {
+  const [forceRescanClassmates, setForceRescanClassmates] = useState<boolean>(false);
+  const classmateIntervalDays = config?.classmateContactsJob?.intervalDays ?? 10;
+  const classmateScheduleTime = config?.classmateContactsJob?.scheduleTime || '02:00';
   const jobCards: TriggerJobCardSpec[] = [
     {
       number: '1',
@@ -196,6 +203,68 @@ export function QuickActionTriggerCards({
           </button>
         </div>
       ))}
+
+      {/* JOB 7: STANDALONE CLASSMATE CONTACTS (10-DAY CYCLE, NOT IN SYNC_ALL) */}
+      <div className="p-3.5 sm:p-4 bg-gradient-to-br from-teal-50 to-emerald-50/50 border border-teal-200 rounded-2xl flex flex-col justify-between hover:shadow-xs transition-all">
+        <div>
+          <div className="flex items-center justify-between mb-2 gap-1">
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">
+              7
+            </span>
+            <div className="flex items-center gap-1 flex-wrap justify-end">
+              <span className="text-[10px] font-bold px-1.5 py-0.5 bg-teal-100 text-teal-800 rounded-md">
+                {classmateIntervalDays} ngày/lần
+              </span>
+              <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded-md flex items-center gap-0.5">
+                <Clock className="w-2.5 h-2.5" />
+                {classmateScheduleTime}
+              </span>
+            </div>
+          </div>
+          <h4 className="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">
+            <PhoneCall className="w-4 h-4 text-teal-600 shrink-0" />
+            <span>Job 7: SĐT &amp; Email TKB</span>
+          </h4>
+          <p className="text-[11px] sm:text-xs text-slate-500 mt-1 line-clamp-2">
+            Quét DSSV tổ học TKB học kỳ bổ sung SĐT &amp; Email (độc lập, bỏ qua tổ học đã quét).
+          </p>
+          <div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-teal-800">
+            <span className="font-semibold bg-white/80 border border-teal-200 px-2 py-0.5 rounded-md">
+              Đã quét: {scannedCourseGroupsCount} tổ học
+            </span>
+            <label className="inline-flex items-center gap-1 cursor-pointer select-none font-semibold text-slate-600">
+              <input
+                type="checkbox"
+                checked={forceRescanClassmates}
+                onChange={(e) => setForceRescanClassmates(e.target.checked)}
+                className="w-3.5 h-3.5 accent-teal-600 rounded cursor-pointer"
+              />
+              <span>Quét lại hết</span>
+            </label>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() =>
+            onEnqueueJob({
+              jobType: 'SYNC_CLASSMATE_CONTACTS',
+              forceRescan: forceRescanClassmates,
+            })
+          }
+          disabled={isSubmitting}
+          className="mt-3 sm:mt-3.5 w-full py-2 bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 active:scale-98"
+        >
+          {forceRescanClassmates ? (
+            <>
+              <RotateCcw className="w-3.5 h-3.5" /> Quét Lại Toàn Bộ TKB
+            </>
+          ) : (
+            <>
+              <Zap className="w-3.5 h-3.5" /> Quét SĐT &amp; Email TKB
+            </>
+          )}
+        </button>
+      </div>
 
       {/* ALL 6 JOBS */}
       <div className="p-3.5 sm:p-4 bg-gradient-to-br from-slate-900 to-indigo-950 text-white border border-slate-800 rounded-2xl flex flex-col justify-between hover:shadow-xs transition-all">

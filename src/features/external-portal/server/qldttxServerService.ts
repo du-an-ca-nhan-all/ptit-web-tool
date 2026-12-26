@@ -12,6 +12,7 @@ export {
   QLDTTX_SUMMARY_GRADES_API_URL,
   QLDTTX_LOW_GRADES_API_URL,
   QLDTTX_SEMESTER_COURSES_API_URL,
+  QLDTTX_COURSE_GROUP_STUDENTS_API_URL,
   QLDTTX_STUDENT_INFO_API_URL,
 } from './qldttx-server-service/constants';
 
@@ -42,3 +43,11 @@ export {
 export { fetchStudentGradesFromQLDTTX } from './qldttx-server-service/grades';
 
 export { fetchStudentInfoFromQLDTTX } from './qldttx-server-service/studentInfo';
+
+export {
+  fetchCourseGroupStudentsFromQLDTTX,
+  QldttxAuthExpiredError,
+  type FetchCourseGroupStudentsResult,
+} from './qldttx-server-service/courseGroupStudents';
+
+export type { NormalizedClassmateContact } from './qldttx-server-service/classmateContactsSanitizer';

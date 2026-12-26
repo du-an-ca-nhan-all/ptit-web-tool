@@ -7,6 +7,7 @@ export interface GlobalSyncQueueManagerProps {
 export interface JobScheduleFormItem {
   isEnabled: boolean;
   scheduleTime: string;
+  intervalDays?: number;
 }
 
 export type JobConfigKey =
@@ -15,7 +16,8 @@ export type JobConfigKey =
   | 'lmsJob'
   | 'examsJob'
   | 'slinkGradesJob'
-  | 'profileJob';
+  | 'profileJob'
+  | 'classmateContactsJob';
 
 export interface SyncConfigFormState {
   isEnabled: boolean;
@@ -25,4 +27,5 @@ export interface SyncConfigFormState {
   examsJob: JobScheduleFormItem;
   slinkGradesJob: JobScheduleFormItem;
   profileJob: JobScheduleFormItem;
+  classmateContactsJob: JobScheduleFormItem;
 }

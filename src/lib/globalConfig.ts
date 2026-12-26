@@ -28,6 +28,7 @@ export interface TelegramAdminConfigValue {
 export interface SingleJobScheduleConfig {
   isEnabled: boolean; // Bật/Tắt tự động chạy cho riêng job này
   scheduleTime: string; // Giờ chạy (Ví dụ: '22:00' cho 22h đêm)
+  intervalDays?: number; // Chu kỳ lặp theo ngày (mặc định 1 cho job hằng ngày, 10 cho classmateContactsJob)
   lastSyncDate?: string | null; // Ngày chạy gần nhất YYYY-MM-DD
   lastSyncAt?: string | null; // Thời điểm ISO chạy gần nhất
   lastStatus?: 'SUCCESS' | 'PARTIAL' | 'FAILED' | null;
@@ -46,6 +47,7 @@ export interface GlobalNightlySyncConfigValue {
   examsJob?: SingleJobScheduleConfig; // Job 4: Đồng bộ Lịch thi cá nhân (QLHT - Mặc định 07:00)
   slinkGradesJob?: SingleJobScheduleConfig; // Job 5: Đồng bộ Kết quả học tập PTIT S-Link (Mặc định 23:00)
   profileJob?: SingleJobScheduleConfig; // Job 6: Đồng bộ Thông tin cá nhân sinh viên từ QLHT (Mặc định 22:30)
+  classmateContactsJob?: SingleJobScheduleConfig; // Job 7: Thu thập SĐT & Email SV từ tổ học TKB (Mặc định 02:00, chu kỳ 10 ngày/lần)
 
   // Trường mở rộng cho các Job tiếp theo trong tương lai:
   customJobs?: Record<string, SingleJobScheduleConfig>;

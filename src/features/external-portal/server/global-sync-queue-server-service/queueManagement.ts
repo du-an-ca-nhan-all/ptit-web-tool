@@ -12,6 +12,51 @@ import {
   processGlobalSyncQueue,
 } from './worker';
 
+export interface ClassmateContactsBatchSummary {
+  scannedGroupsCount: number;
+  skippedGroupsCount: number;
+  emptyGroupsCount: number;
+  failedGroupsCount: number;
+  createdStudentsCount: number;
+  updatedStudentsCount: number;
+  phonesFilledCount: number;
+  emailsFilledCount: number;
+}
+
+export function aggregateClassmateContactsSummaryFromRows(
+  rows: Array<{ resultData: string | null }>
+): ClassmateContactsBatchSummary {
+  const totals: ClassmateContactsBatchSummary = {
+    scannedGroupsCount: 0,
+    skippedGroupsCount: 0,
+    emptyGroupsCount: 0,
+    failedGroupsCount: 0,
+    createdStudentsCount: 0,
+    updatedStudentsCount: 0,
+    phonesFilledCount: 0,
+    emailsFilledCount: 0,
+  };
+
+  for (const row of rows) {
+    if (!row.resultData) continue;
+    try {
+      const parsed = JSON.parse(row.resultData);
+      totals.scannedGroupsCount += Number(parsed?.scannedGroupsCount) || 0;
+      totals.skippedGroupsCount += Number(parsed?.skippedGroupsCount) || 0;
+      totals.emptyGroupsCount += Number(parsed?.emptyGroupsCount) || 0;
+      totals.failedGroupsCount += Number(parsed?.failedGroupsCount) || 0;
+      totals.createdStudentsCount += Number(parsed?.createdStudentsCount) || 0;
+      totals.updatedStudentsCount += Number(parsed?.updatedStudentsCount) || 0;
+      totals.phonesFilledCount += Number(parsed?.phonesFilledCount) || 0;
+      totals.emailsFilledCount += Number(parsed?.emailsFilledCount) || 0;
+    } catch {
+      // Ignore unparseable resultData rows
+    }
+  }
+
+  return totals;
+}
+
 /**
  * Lấy trạng thái hàng đợi và danh sách batches gần nhất
  */
@@ -38,7 +83,7 @@ export async function getGlobalSyncQueueStatus(options?: {
     }
   }
 
-  const [batches, activeBatch, queueItems, totalStats] = await Promise.all([
+  const [batches, activeBatch, queueItems, totalStats, scannedCourseGroupsCount] = await Promise.all([
     prisma.globalSyncBatch.findMany({
       orderBy: { createdAt: 'desc' },
       take: limit,
@@ -58,6 +103,7 @@ export async function getGlobalSyncQueueStatus(options?: {
       by: ['status'],
       _count: { id: true },
     }),
+    prisma.scannedCourseGroup.count().catch(() => 0),
   ]);
 
   const statsMap: Record<string, number> = {
@@ -76,12 +122,26 @@ export async function getGlobalSyncQueueStatus(options?: {
   const rawConfig = await getGlobalConfig<GlobalNightlySyncConfigValue>(GLOBAL_CONFIG_KEYS.GLOBAL_NIGHTLY_SYNC);
   const config = getNormalizedGlobalSyncConfig(rawConfig);
 
+  let activeBatchContactsSummary: ClassmateContactsBatchSummary | null = null;
+  if (activeBatch && activeBatch.jobType === 'SYNC_CLASSMATE_CONTACTS') {
+    const contactRows = await prisma.globalSyncQueueItem.findMany({
+      where: {
+        batchId: activeBatch.id,
+        resultData: { not: null },
+      },
+      select: { resultData: true },
+    });
+    activeBatchContactsSummary = aggregateClassmateContactsSummaryFromRows(contactRows);
+  }
+
   return {
     batches,
     activeBatch,
+    activeBatchContactsSummary,
     queueItems,
     stats: statsMap,
     isWorkerRunning: getIsGlobalSyncWorkerRunning(),
+    scannedCourseGroupsCount,
     config,
   };
 }

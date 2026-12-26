@@ -1,5 +1,32 @@
 import { GlobalNightlySyncConfigValue } from '@/src/lib/globalConfig';
 
+export const DEFAULT_CLASSMATE_CONTACTS_INTERVAL_DAYS = 10;
+
+export function normalizeIntervalDays(value: unknown, fallback = DEFAULT_CLASSMATE_CONTACTS_INTERVAL_DAYS): number {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 1) {
+    return fallback;
+  }
+  return Math.min(365, Math.floor(parsed));
+}
+
+/**
+ * Định dạng ngày YYYY-MM-DD theo múi giờ Việt Nam (Asia/Ho_Chi_Minh)
+ */
+export function getVietnamDateString(date: Date = new Date()): string {
+  const vnDate = new Date(date.toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+  return `${vnDate.getFullYear()}-${String(vnDate.getMonth() + 1).padStart(2, '0')}-${String(vnDate.getDate()).padStart(2, '0')}`;
+}
+
+function parseYmdToUtcMs(dateStr: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  return Date.UTC(year, month - 1, day);
+}
+
 /**
  * Chuẩn hóa cấu hình Global Job Scheduler (Đảm bảo mỗi Job có cấu hình giờ chạy riêng)
  */
@@ -56,24 +83,64 @@ export function getNormalizedGlobalSyncConfig(
       lastSyncAt: rawConfig?.profileJob?.lastSyncAt || null,
       lastStatus: rawConfig?.profileJob?.lastStatus || null,
     },
+    classmateContactsJob: {
+      isEnabled: rawConfig?.classmateContactsJob?.isEnabled ?? true,
+      scheduleTime: rawConfig?.classmateContactsJob?.scheduleTime || '02:00', // 2h sáng định kỳ
+      intervalDays: normalizeIntervalDays(
+        rawConfig?.classmateContactsJob?.intervalDays,
+        DEFAULT_CLASSMATE_CONTACTS_INTERVAL_DAYS
+      ),
+      lastSyncDate: rawConfig?.classmateContactsJob?.lastSyncDate || null,
+      lastSyncAt: rawConfig?.classmateContactsJob?.lastSyncAt || null,
+      lastStatus: rawConfig?.classmateContactsJob?.lastStatus || null,
+    },
     customJobs: rawConfig?.customJobs || {},
   };
 }
 
 export interface IsJobDueToRunParams {
-  jobConfig: { isEnabled: boolean; scheduleTime: string; lastSyncDate?: string | null };
+  jobConfig: {
+    isEnabled: boolean;
+    scheduleTime: string;
+    intervalDays?: number;
+    lastSyncDate?: string | null;
+    lastSyncAt?: string | null;
+  };
   currentHour: number;
   currentMinute: number;
   currentDateStr: string;
 }
 
 /**
- * Kiểm tra xem 1 Job đã đến giờ chạy theo cấu hình riêng của nó hay chưa
+ * Kiểm tra xem 1 Job đã đến giờ chạy theo cấu hình riêng của nó hay chưa.
+ * Hỗ trợ cả job chạy hằng ngày (intervalDays = 1) và job chạy theo chu kỳ nhiều ngày (ví dụ 10 ngày/lần).
  */
 export function isJobDueToRun(params: IsJobDueToRunParams): boolean {
   const { jobConfig, currentHour, currentMinute, currentDateStr } = params;
   if (jobConfig.isEnabled === false) return false;
-  if (jobConfig.lastSyncDate === currentDateStr) return false;
+
+  const intervalDays = normalizeIntervalDays(jobConfig.intervalDays, 1);
+
+  if (intervalDays <= 1) {
+    if (jobConfig.lastSyncDate === currentDateStr) return false;
+  } else {
+    const resolvedLastDate =
+      jobConfig.lastSyncDate ||
+      (jobConfig.lastSyncAt ? getVietnamDateString(new Date(jobConfig.lastSyncAt)) : null);
+
+    if (resolvedLastDate) {
+      const currentMs = parseYmdToUtcMs(currentDateStr);
+      const lastMs = parseYmdToUtcMs(resolvedLastDate);
+      if (currentMs !== null && lastMs !== null) {
+        const daysElapsed = Math.floor((currentMs - lastMs) / 86_400_000);
+        if (daysElapsed < intervalDays) {
+          return false;
+        }
+      } else if (resolvedLastDate === currentDateStr) {
+        return false;
+      }
+    }
+  }
 
   const [targetHourStr, targetMinuteStr] = (jobConfig.scheduleTime || '22:00').split(':');
   const targetHour = parseInt(targetHourStr || '22', 10);
