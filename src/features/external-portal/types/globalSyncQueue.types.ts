@@ -5,6 +5,7 @@ export type GlobalJobType =
   | 'SYNC_EXAMS'
   | 'SYNC_SLINK_GRADES'
   | 'SYNC_PROFILE'
+  | 'SYNC_CLASSMATE_CONTACTS'
   | 'SYNC_TODAY_EXAMS'
   | 'SYNC_ALL';
 
@@ -14,6 +15,7 @@ export interface EnqueueGlobalSyncOptions {
   triggeredBy?: string; // 'SYSTEM_CRON' | 'ADMIN_MANUAL' | username
   targetUsernames?: string[];
   scheduledTime?: string;
+  forceRescan?: boolean;
 }
 
 /**
@@ -64,6 +66,13 @@ export const GLOBAL_JOB_DEFINITIONS: Record<
     shortName: 'Đồng bộ Hồ sơ SV',
     description: 'Kéo ngày sinh, giới tính, SĐT, CMND/CCCD, Email 1/2, nơi sinh & quốc tịch từ Cổng QLHT',
     icon: 'UserCheck',
+  },
+  SYNC_CLASSMATE_CONTACTS: {
+    key: 'SYNC_CLASSMATE_CONTACTS',
+    name: 'Thu Thập SĐT & Email Từ Tổ Học TKB (10 ngày/lần)',
+    shortName: 'Quét SĐT & Email TKB',
+    description: 'Quét danh sách sinh viên học cùng tổ học trên TKB học kỳ để bổ sung SĐT và Email (bỏ qua tổ học đã quét)',
+    icon: 'PhoneCall',
   },
   SYNC_TODAY_EXAMS: {
     key: 'SYNC_TODAY_EXAMS',

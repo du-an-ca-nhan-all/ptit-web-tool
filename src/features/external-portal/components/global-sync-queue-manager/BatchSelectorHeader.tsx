@@ -9,6 +9,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import {
+  ClassmateContactsBatchSummary,
   GlobalSyncBatchItem,
   GlobalSyncStats,
 } from '../../hooks/useGlobalSyncQueue';
@@ -17,6 +18,7 @@ interface BatchSelectorHeaderProps {
   batches: GlobalSyncBatchItem[];
   selectedBatchId: string | null;
   activeBatch: GlobalSyncBatchItem | null;
+  activeBatchContactsSummary?: ClassmateContactsBatchSummary | null;
   batchProgress: number;
   stats: GlobalSyncStats;
   isWorkerRunning: boolean;
@@ -33,6 +35,7 @@ export function BatchSelectorHeader({
   batches,
   selectedBatchId,
   activeBatch,
+  activeBatchContactsSummary,
   batchProgress,
   stats,
   isWorkerRunning,
@@ -197,6 +200,41 @@ export function BatchSelectorHeader({
               }}
             />
           </div>
+
+          {activeBatch.jobType === 'SYNC_CLASSMATE_CONTACTS' && activeBatchContactsSummary && (
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t border-slate-200/70 text-[11px]">
+              <div className="bg-white rounded-lg px-2.5 py-1.5 border border-teal-100">
+                <span className="text-slate-400 block text-[10px]">Tổ học quét mới</span>
+                <strong className="text-teal-700 font-mono text-xs">
+                  {activeBatchContactsSummary.scannedGroupsCount}
+                </strong>
+              </div>
+              <div className="bg-white rounded-lg px-2.5 py-1.5 border border-slate-200">
+                <span className="text-slate-400 block text-[10px]">Tổ học bỏ qua</span>
+                <strong className="text-slate-700 font-mono text-xs">
+                  {activeBatchContactsSummary.skippedGroupsCount}
+                </strong>
+              </div>
+              <div className="bg-white rounded-lg px-2.5 py-1.5 border border-indigo-100">
+                <span className="text-slate-400 block text-[10px]">SV tạo mới</span>
+                <strong className="text-indigo-700 font-mono text-xs">
+                  {activeBatchContactsSummary.createdStudentsCount}
+                </strong>
+              </div>
+              <div className="bg-white rounded-lg px-2.5 py-1.5 border border-emerald-100">
+                <span className="text-slate-400 block text-[10px]">Bổ sung SĐT</span>
+                <strong className="text-emerald-700 font-mono text-xs">
+                  {activeBatchContactsSummary.phonesFilledCount}
+                </strong>
+              </div>
+              <div className="bg-white rounded-lg px-2.5 py-1.5 border border-sky-100 col-span-2 sm:col-span-1">
+                <span className="text-slate-400 block text-[10px]">Bổ sung Email</span>
+                <strong className="text-sky-700 font-mono text-xs">
+                  {activeBatchContactsSummary.emailsFilledCount}
+                </strong>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </>

@@ -6,6 +6,7 @@ export interface GlobalSyncBatchItem {
   title: string;
   triggeredBy: string;
   scheduledTime?: string;
+  forceRescan?: boolean;
   totalItems: number;
   pendingCount: number;
   processingCount: number;
@@ -46,8 +47,20 @@ export interface GlobalSyncStats {
   SKIPPED: number;
 }
 
+export interface ClassmateContactsBatchSummary {
+  scannedGroupsCount: number;
+  skippedGroupsCount: number;
+  emptyGroupsCount: number;
+  failedGroupsCount: number;
+  createdStudentsCount: number;
+  updatedStudentsCount: number;
+  phonesFilledCount: number;
+  emailsFilledCount: number;
+}
+
 export interface EnqueueGlobalSyncJobOptions {
   jobType: GlobalJobType;
   title?: string;
   targetUsernames?: string[];
+  forceRescan?: boolean;
 }

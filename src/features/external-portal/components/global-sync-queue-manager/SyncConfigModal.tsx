@@ -9,6 +9,7 @@ import {
   Sliders,
   Award,
   UserCheck,
+  PhoneCall,
 } from 'lucide-react';
 import { JobConfigKey, SyncConfigFormState } from './types';
 
@@ -25,6 +26,7 @@ interface JobConfigFieldSpec {
   title: string;
   subtitle: string;
   placeholder: string;
+  showIntervalDays?: boolean;
   hoverBorderClass: string;
   iconBgClass: string;
   checkboxAccentClass: string;
@@ -98,6 +100,18 @@ const JOB_CONFIG_FIELDS: JobConfigFieldSpec[] = [
     checkboxAccentClass: 'accent-sky-600',
     inputFocusRingClass: 'focus:ring-sky-500',
     icon: <UserCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />,
+  },
+  {
+    key: 'classmateContactsJob',
+    title: 'Job 7: Thu Thập SĐT & Email Từ TKB Học Kỳ',
+    subtitle: 'Độc lập với Đồng bộ Tất cả • Quét DSSV tổ học, bỏ qua tổ học đã quét',
+    placeholder: '02:00',
+    showIntervalDays: true,
+    hoverBorderClass: 'hover:border-teal-300',
+    iconBgClass: 'bg-teal-50 text-teal-600',
+    checkboxAccentClass: 'accent-teal-600',
+    inputFocusRingClass: 'focus:ring-teal-500',
+    icon: <PhoneCall className="w-3.5 h-3.5 sm:w-4 sm:h-4" />,
   },
 ];
 
@@ -198,21 +212,47 @@ export function SyncConfigModal({
                   </div>
 
                   {jobState.isEnabled && (
-                    <div className="flex items-center justify-between sm:justify-start gap-2 sm:gap-3 pt-2 border-t border-slate-100">
-                      <label className="text-xs font-medium text-slate-600 shrink-0">Giờ chạy:</label>
-                      <input
-                        type="text"
-                        placeholder={field.placeholder}
-                        value={jobState.scheduleTime}
-                        onChange={(e) =>
-                          onChangeConfigForm({
-                            ...configForm,
-                            [field.key]: { ...jobState, scheduleTime: e.target.value },
-                          })
-                        }
-                        className={`w-24 sm:w-32 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold font-mono focus:bg-white focus:outline-none focus:ring-2 ${field.inputFocusRingClass} text-center`}
-                      />
-                      <span className="text-[10px] sm:text-[11px] text-slate-400">(HH:mm)</span>
+                    <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 sm:gap-3 pt-2 border-t border-slate-100">
+                      <div className="flex items-center gap-2">
+                        <label className="text-xs font-medium text-slate-600 shrink-0">Giờ chạy:</label>
+                        <input
+                          type="text"
+                          placeholder={field.placeholder}
+                          value={jobState.scheduleTime}
+                          onChange={(e) =>
+                            onChangeConfigForm({
+                              ...configForm,
+                              [field.key]: { ...jobState, scheduleTime: e.target.value },
+                            })
+                          }
+                          className={`w-24 sm:w-28 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold font-mono focus:bg-white focus:outline-none focus:ring-2 ${field.inputFocusRingClass} text-center`}
+                        />
+                        <span className="text-[10px] sm:text-[11px] text-slate-400">(HH:mm)</span>
+                      </div>
+
+                      {field.showIntervalDays && (
+                        <div className="flex items-center gap-2">
+                          <label className="text-xs font-medium text-slate-600 shrink-0">Chu kỳ:</label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={365}
+                            value={jobState.intervalDays ?? 10}
+                            onChange={(e) => {
+                              const parsed = parseInt(e.target.value, 10);
+                              onChangeConfigForm({
+                                ...configForm,
+                                [field.key]: {
+                                  ...jobState,
+                                  intervalDays: Number.isFinite(parsed) && parsed >= 1 ? Math.min(365, parsed) : 10,
+                                },
+                              });
+                            }}
+                            className={`w-20 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold font-mono focus:bg-white focus:outline-none focus:ring-2 ${field.inputFocusRingClass} text-center`}
+                          />
+                          <span className="text-[10px] sm:text-[11px] text-slate-400">ngày / lần</span>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

@@ -7,6 +7,7 @@ import {
   executeExamsSync,
   executeSlinkGradesSync,
   executeProfileSync,
+  executeClassmateContactsSync,
 } from './jobExecutors';
 
 /**
@@ -93,6 +94,17 @@ export async function processSingleGlobalSyncItem(item: any) {
     // 6. TÁC VỤ 6: ĐỒNG BỘ THÔNG TIN CÁ NHÂN SINH VIÊN TỪ QLHT (w-locsinhvieninfo)
     else if (jobType === 'SYNC_PROFILE') {
       await executeProfileSync(item.id, normUsername, extAcc);
+    }
+
+    // 7. TÁC VỤ 7: THU THẬP SĐT & EMAIL SINH VIÊN TỪ TỔ HỌC TKB HỌC KỲ (w-locdssinhvientheotohoc)
+    else if (jobType === 'SYNC_CLASSMATE_CONTACTS') {
+      await executeClassmateContactsSync({
+        itemId: item.id,
+        batchId: item.batchId,
+        normUsername,
+        forceRescan: Boolean(item.batch?.forceRescan),
+        extAcc,
+      });
     }
   } catch (err: any) {
     const errorMsg = err.message || 'Lỗi không xác định khi thực hiện đồng bộ';

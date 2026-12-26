@@ -1,4 +1,45 @@
 import { prisma } from '@/src/lib/prisma';
+import {
+  getGlobalConfig,
+  setGlobalConfig,
+  GLOBAL_CONFIG_KEYS,
+  type GlobalNightlySyncConfigValue,
+} from '@/src/lib/globalConfig';
+import { clearBatchCourseGroupClaimCache } from '../classmateContactsSyncService';
+import { getNormalizedGlobalSyncConfig, getVietnamDateString } from './config';
+
+async function syncClassmateContactsScheduleOnFinish(params: {
+  status: string;
+  failedCount: number;
+}) {
+  try {
+    const rawConfig = await getGlobalConfig<GlobalNightlySyncConfigValue>(
+      GLOBAL_CONFIG_KEYS.GLOBAL_NIGHTLY_SYNC
+    );
+    const config = getNormalizedGlobalSyncConfig(rawConfig);
+    if (!config.classmateContactsJob) return;
+
+    const now = new Date();
+    if (params.status === 'COMPLETED') {
+      // Đặt lại mốc chu kỳ 10 ngày sau mỗi đợt chạy hoàn tất (kể cả chạy thủ công lẫn chạy tự động - FR-002)
+      config.classmateContactsJob.lastSyncDate = getVietnamDateString(now);
+      config.classmateContactsJob.lastSyncAt = now.toISOString();
+      config.classmateContactsJob.lastStatus = params.failedCount > 0 ? 'PARTIAL' : 'SUCCESS';
+    } else if (params.status === 'FAILED') {
+      config.classmateContactsJob.lastStatus = 'FAILED';
+    } else {
+      return;
+    }
+
+    await setGlobalConfig(
+      GLOBAL_CONFIG_KEYS.GLOBAL_NIGHTLY_SYNC,
+      config,
+      'Cấu hình lịch tự động chạy cho từng Job Global (Lịch học, Điểm, LMS, Lịch thi, S-Link, Hồ sơ SV, SĐT & Email TKB)'
+    );
+  } catch (err) {
+    console.warn('[recalculateGlobalBatchCounts] Không thể cập nhật mốc chu kỳ classmateContactsJob:', err);
+  }
+}
 
 /**
  * Tính toán lại số lượng và trạng thái của Global Batch
@@ -39,6 +80,8 @@ export async function recalculateGlobalBatchCounts(batchId: string) {
     status = 'PENDING';
   }
 
+  const isTerminal = status === 'COMPLETED' || status === 'FAILED' || status === 'CANCELLED';
+
   const updatedBatch = await prisma.globalSyncBatch.update({
     where: { id: batchId },
     data: {
@@ -50,11 +93,14 @@ export async function recalculateGlobalBatchCounts(batchId: string) {
       cancelledCount: cancelled,
       skippedCount: skipped,
       status,
-      ...(status === 'COMPLETED' || status === 'FAILED' || status === 'CANCELLED'
-        ? { finishedAt: new Date() }
-        : {}),
+      ...(isTerminal ? { finishedAt: new Date() } : {}),
     },
   });
+
+  if (isTerminal && updatedBatch.jobType === 'SYNC_CLASSMATE_CONTACTS') {
+    clearBatchCourseGroupClaimCache(batchId);
+    await syncClassmateContactsScheduleOnFinish({ status, failedCount: failed });
+  }
 
   return updatedBatch;
 }

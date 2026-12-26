@@ -33,4 +33,6 @@ export const QLDTTX_LOW_GRADES_API_URL =
   'https://qldttx.pttc1.edu.vn/api/srm/w-locdsmhchuadatdiemtoithieu';
 export const QLDTTX_SEMESTER_COURSES_API_URL =
   'https://qldttx.pttc1.edu.vn/api/sch/w-locdstkbhockytheodoituong';
+export const QLDTTX_COURSE_GROUP_STUDENTS_API_URL =
+  'https://qldttx.pttc1.edu.vn/api/sch/w-locdssinhvientheotohoc';
 export const QLDTTX_STUDENT_INFO_API_URL = 'https://qldttx.pttc1.edu.vn/api/dkmh/w-locsinhvieninfo';

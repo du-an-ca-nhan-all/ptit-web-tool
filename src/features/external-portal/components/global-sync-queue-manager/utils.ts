@@ -34,6 +34,11 @@ export function buildConfigFormFromConfig(
       isEnabled: config?.profileJob?.isEnabled !== false,
       scheduleTime: config?.profileJob?.scheduleTime || '22:30',
     },
+    classmateContactsJob: {
+      isEnabled: config?.classmateContactsJob?.isEnabled !== false,
+      scheduleTime: config?.classmateContactsJob?.scheduleTime || '02:00',
+      intervalDays: config?.classmateContactsJob?.intervalDays ?? 10,
+    },
   };
 }
 

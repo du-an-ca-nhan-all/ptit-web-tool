@@ -5,6 +5,7 @@ import { getOrFetchStudentLmsOverview } from '../lmsServerService';
 import { getStudentQldtExamSchedule } from '../studentExamScheduleServerService';
 import { getStudentSlinkGrades } from '../slinkGradesServerService';
 import { syncStudentProfileFromQLDTTX } from '../studentProfileSyncService';
+import { syncClassmateContactsForStudentAccount } from '../classmateContactsSyncService';
 import { GlobalJobType } from '../../types/globalSyncQueue.types';
 
 export async function executeTimetableSync(itemId: string, normUsername: string) {
@@ -216,4 +217,44 @@ export async function executeProfileSync(
       },
     });
   }
+}
+
+export async function executeClassmateContactsSync(params: {
+  itemId: string;
+  batchId: string;
+  normUsername: string;
+  forceRescan: boolean;
+  extAcc: { id?: number; token: string | null; extUsername: string; extPassword: string | null };
+}) {
+  const { itemId, batchId, normUsername, forceRescan, extAcc } = params;
+
+  const res = await syncClassmateContactsForStudentAccount({
+    batchId,
+    username: normUsername,
+    extAccountId: extAcc.id ?? null,
+    token: extAcc.token,
+    extUsername: extAcc.extUsername,
+    extPassword: extAcc.extPassword || undefined,
+    forceRescan,
+  });
+
+  const extraParts: string[] = [];
+  if (res.emptyGroupsCount > 0) extraParts.push(`${res.emptyGroupsCount} rỗng`);
+  if (res.failedGroupsCount > 0) extraParts.push(`${res.failedGroupsCount} lỗi`);
+  const extraStr = extraParts.length > 0 ? `, ${extraParts.join(', ')}` : '';
+
+  const msg =
+    `Quét ${res.scannedGroupsCount}/${res.totalCourseGroups} tổ học ` +
+    `(bỏ qua ${res.skippedGroupsCount} đã quét${extraStr}) • ` +
+    `Tạo mới ${res.createdStudentsCount} SV, bổ sung ${res.phonesFilledCount} SĐT & ${res.emailsFilledCount} Email`;
+
+  await prisma.globalSyncQueueItem.update({
+    where: { id: itemId },
+    data: {
+      status: 'SUCCESS',
+      resultMessage: msg,
+      resultData: JSON.stringify(res),
+      finishedAt: new Date(),
+    },
+  });
 }

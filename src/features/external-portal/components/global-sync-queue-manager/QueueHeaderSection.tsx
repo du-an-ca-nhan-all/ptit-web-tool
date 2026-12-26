@@ -15,17 +15,19 @@ import { QuickActionTriggerCards } from './QuickActionTriggerCards';
 
 interface QueueHeaderSectionProps {
   config: GlobalNightlySyncConfigValue;
+  scannedCourseGroupsCount?: number;
   hasActiveJobs: boolean;
   isLoading: boolean;
   isSubmitting: boolean;
   onOpenConfigModal: () => void;
   onTriggerNightlyScheduler: () => void;
   onRefreshQueueData: () => void;
-  onEnqueueJob: (options: { jobType: GlobalJobType }) => void;
+  onEnqueueJob: (options: { jobType: GlobalJobType; forceRescan?: boolean }) => void;
 }
 
 export function QueueHeaderSection({
   config,
+  scannedCourseGroupsCount = 0,
   hasActiveJobs,
   isLoading,
   isSubmitting,
@@ -69,8 +71,11 @@ export function QueueHeaderSection({
             <strong className="text-emerald-600 font-semibold"> 2. Điểm &amp; GPA ({config?.gradesJob?.scheduleTime || '22:00'})</strong>,
             <strong className="text-purple-600 font-semibold"> 3. LMS ({config?.lmsJob?.scheduleTime || '22:00'})</strong>,
             <strong className="text-amber-600 font-semibold"> 4. Lịch thi ({config?.examsJob?.scheduleTime || '07:00'})</strong>,
-            <strong className="text-violet-600 font-semibold"> 5. S-Link ({config?.slinkGradesJob?.scheduleTime || '23:00'})</strong>, và
-            <strong className="text-sky-600 font-semibold"> 6. Hồ sơ SV ({config?.profileJob?.scheduleTime || '22:30'})</strong>.
+            <strong className="text-violet-600 font-semibold"> 5. S-Link ({config?.slinkGradesJob?.scheduleTime || '23:00'})</strong>,
+            <strong className="text-sky-600 font-semibold"> 6. Hồ sơ SV ({config?.profileJob?.scheduleTime || '22:30'})</strong>, và
+            <strong className="text-teal-600 font-semibold">
+              {' '}7. SĐT &amp; Email TKB ({config?.classmateContactsJob?.scheduleTime || '02:00'}, {config?.classmateContactsJob?.intervalDays ?? 10} ngày/lần)
+            </strong>.
           </p>
         </div>
 
@@ -106,9 +111,10 @@ export function QueueHeaderSection({
         </div>
       </div>
 
-      {/* 7 QUICK ACTION TRIGGER CARDS (1 col on mobile, 2 on sm, 3 on lg, 4 on xl) */}
+      {/* QUICK ACTION TRIGGER CARDS (1 col on mobile, 2 on sm, 3 on lg, 4 on xl) */}
       <QuickActionTriggerCards
         config={config}
+        scannedCourseGroupsCount={scannedCourseGroupsCount}
         isSubmitting={isSubmitting}
         onEnqueueJob={onEnqueueJob}
       />
