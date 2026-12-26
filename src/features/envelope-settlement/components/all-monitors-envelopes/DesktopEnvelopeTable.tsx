@@ -57,7 +57,7 @@ export default function DesktopEnvelopeTable({
             {!hideWaterFund && (
               <th className="px-4 py-3.5 text-xs font-bold text-slate-500 uppercase tracking-wider w-36 whitespace-nowrap align-top">
                 <div className="flex items-center gap-1">
-                  <span>Kinh phí nước</span>
+                  <span>Số cá nước</span>
                   <span className="text-[10px] text-slate-400 font-normal lowercase">(sửa)</span>
                 </div>
               </th>

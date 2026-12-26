@@ -149,7 +149,7 @@ export default function MobileEnvelopeList({
             <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
               {!hideWaterFund && (
                 <div>
-                  <span className="text-[10px] font-bold text-slate-400 block uppercase">Kinh phí nước</span>
+                  <span className="text-[10px] font-bold text-slate-400 block uppercase">Số cá nước</span>
                   <button
                     type="button"
                     onClick={() => onQuickEditSession(session)}

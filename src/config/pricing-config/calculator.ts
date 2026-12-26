@@ -10,9 +10,8 @@ export interface GetDefaultRoomPriceParams {
   customConfig?: PricingConfig;
 }
 
-const vndCurrencyFormatter = new Intl.NumberFormat('vi-VN', {
-  style: 'currency',
-  currency: 'VND',
+const unitNumberFormatter = new Intl.NumberFormat('vi-VN', {
+  maximumFractionDigits: 0,
 });
 
 let legacyAssignmentsParsed = false;
@@ -106,5 +105,5 @@ export const calculateRoomPrice = ({
 };
 
 export const formatCurrency = (amount: number): string => {
-  return vndCurrencyFormatter.format(amount);
+  return `${unitNumberFormatter.format(amount)} cá`;
 };

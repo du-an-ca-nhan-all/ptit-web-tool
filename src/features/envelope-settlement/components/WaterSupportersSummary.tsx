@@ -165,7 +165,7 @@ export default function WaterSupportersSummary({
             )}
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Danh sách Lớp trưởng &amp; sinh viên đã nhận hỗ trợ nước uống và tổng kinh phí hỗ trợ theo đợt thi đang chọn.
+            Danh sách Lớp trưởng &amp; sinh viên đã nhận hỗ trợ nước uống và tổng số cá hỗ trợ theo đợt thi đang chọn.
           </p>
         </div>
 

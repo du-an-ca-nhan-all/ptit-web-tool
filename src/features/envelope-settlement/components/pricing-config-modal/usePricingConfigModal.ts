@@ -48,7 +48,7 @@ export function usePricingConfigModal({ isOpen, onClose, isAdmin }: PricingConfi
 
     setCommonRoomInput(String(saved.commonRoom));
     setEnglishOralRoomInput(String(saved.englishOralRoom));
-    setSavedMsg('Đã lưu cấu hình định mức kinh phí phòng thành công!');
+    setSavedMsg('Đã lưu cấu hình số cá phòng thành công!');
     setTimeout(() => {
       setSavedMsg('');
       onClose();
@@ -56,7 +56,7 @@ export function usePricingConfigModal({ isOpen, onClose, isAdmin }: PricingConfi
   };
 
   const handleResetToDefault = () => {
-    if (window.confirm('Bạn có chắc muốn khôi phục định mức kinh phí phòng về mặc định (600.000đ cho phòng thường & 2.000.000đ cho tiếng Anh vấn đáp)?')) {
+    if (window.confirm('Bạn có chắc muốn khôi phục số cá phòng về mặc định (600.000 cá cho phòng thường & 2.000.000 cá cho tiếng Anh vấn đáp)?')) {
       const reset = resetPricingConfig();
       setCommonRoomInput(String(reset.commonRoom));
       setEnglishOralRoomInput(String(reset.englishOralRoom));

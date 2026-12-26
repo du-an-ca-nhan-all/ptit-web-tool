@@ -101,7 +101,7 @@ export default function AllMonitorsEnvelopes({
               type="button"
               onClick={onOpenSupporters}
               className="px-3.5 py-2 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs active:scale-95"
-              title="Dành cho Admin: Xem danh sách người hỗ trợ nước và tổng kinh phí toàn trường theo đợt thi"
+              title="Dành cho Admin: Xem danh sách người hỗ trợ nước và tổng số cá toàn trường theo đợt thi"
             >
               <ShieldCheck className="w-3.5 h-3.5 text-purple-600" />
               <span>Tổng hợp toàn trường</span>
@@ -112,10 +112,10 @@ export default function AllMonitorsEnvelopes({
               type="button"
               onClick={() => setIsPricingModalOpen(true)}
               className="px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs active:scale-95"
-              title="Tùy chỉnh định mức kinh phí phòng thi"
+              title="Tùy chỉnh số cá phòng thi"
             >
               <Settings className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Cấu hình kinh phí phòng</span>
+              <span>Cấu hình số cá phòng</span>
             </button>
           )}
         </div>

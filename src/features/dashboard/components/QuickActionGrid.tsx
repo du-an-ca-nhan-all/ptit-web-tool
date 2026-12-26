@@ -42,7 +42,7 @@ export default function QuickActionGrid({ onNavigateTab, isAdmin, isMonitor, isF
           },
           {
             title: 'Bù Trừ Qũy & Chi Phí',
-            desc: 'Quyết toán kinh phí nước uống & chi phí giữa các lớp',
+            desc: 'Bù trừ số cá nước uống & hỗ trợ giữa các lớp',
             icon: <DollarSign className="w-5 h-5 text-emerald-600" />,
             bg: 'bg-emerald-50/80 hover:bg-emerald-50 border-emerald-200 hover:border-emerald-300',
             badge: 'Sổ Quỹ',

@@ -40,7 +40,7 @@ export default function EnvelopeSummaryCards({
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[10px] sm:text-xs text-amber-700 font-bold uppercase tracking-wider truncate">
-            Tổng kinh phí nước & hỗ trợ
+            Tổng số cá nước & hỗ trợ
           </p>
           <p className="text-xs sm:text-xl font-extrabold text-amber-950 mt-0.5 leading-none truncate">
             {formatCurrency(totalExpectedMoney)}

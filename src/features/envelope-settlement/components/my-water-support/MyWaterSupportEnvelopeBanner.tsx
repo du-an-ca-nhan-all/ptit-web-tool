@@ -53,7 +53,7 @@ export default function MyWaterSupportEnvelopeBanner({
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Quy tắc: mỗi phòng gồm <strong>2 phong bì</strong> chia đều cho 2 người (vd phòng 600.000đ = 2 PB × 300.000đ).
+              Quy tắc: mỗi phòng gồm <strong>2 phong bì</strong> chia đều cho 2 người (vd phòng 600.000 cá = 2 PB × 300.000 cá).
             </p>
           </div>
         </div>
@@ -82,8 +82,8 @@ export default function MyWaterSupportEnvelopeBanner({
       {displayedSummary.buckets.length === 0 ? (
         <p className="text-xs text-slate-500 italic">
           {isFiltered
-            ? 'Không có phòng hỗ trợ có kinh phí nào khớp với bộ lọc hiện tại (0 phong bì).'
-            : 'Các phòng hỗ trợ hiện tại chưa có kinh phí quy đổi phong bì (0 phong bì).'}
+            ? 'Không có phòng hỗ trợ có số cá nào khớp với bộ lọc hiện tại (0 phong bì).'
+            : 'Các phòng hỗ trợ hiện tại chưa có số cá quy đổi phong bì (0 phong bì).'}
         </p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">

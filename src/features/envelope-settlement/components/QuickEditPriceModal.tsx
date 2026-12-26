@@ -99,7 +99,7 @@ export default function QuickEditPriceModal({
             </div>
             <div>
               <h3 className="font-bold text-slate-800 text-base leading-tight">
-                Chỉnh Sửa Định Mức Kinh Phí Phòng
+                Chỉnh Sửa Số Cá Phòng
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 Phòng <strong className="text-rose-600 font-bold">{session.room}</strong> • {session.date} ({session.time})
@@ -129,18 +129,18 @@ export default function QuickEditPriceModal({
           {/* Price input */}
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              Định Mức Nước Uống / Kinh Phí Cho Phòng Này (VNĐ) <span className="text-rose-500">*</span>
+              Định Mức Nước Uống / Số Cá Cho Phòng Này (cá) <span className="text-rose-500">*</span>
             </label>
             <div className="relative">
               <input
                 type="text"
                 value={currentVal > 0 ? currentVal.toLocaleString('vi-VN') : ''}
                 onChange={handleInputChange}
-                placeholder="Nhập số tiền VNĐ..."
+                placeholder="Nhập số cá..."
                 className="w-full pl-3.5 pr-14 py-2.5 bg-white border border-slate-200 rounded-xl font-bold text-base text-slate-800 outline-none focus:border-amber-500 shadow-2xs"
               />
               <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
-                VNĐ
+                cá
               </span>
             </div>
           </div>

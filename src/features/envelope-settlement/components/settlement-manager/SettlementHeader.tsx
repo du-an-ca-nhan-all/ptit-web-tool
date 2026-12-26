@@ -36,7 +36,7 @@ export function SettlementHeader({
             Sổ Quỹ Bù Trừ Cá Nhân
           </h2>
           <p className="text-sm text-slate-500 mt-1">
-            Xem chi tiết bù trừ kinh phí nước uống & hỗ trợ của lớp bạn với các lớp khác.
+            Xem chi tiết bù trừ số cá nước uống & hỗ trợ của lớp bạn với các lớp khác.
           </p>
         </div>
 
@@ -46,10 +46,10 @@ export function SettlementHeader({
               type="button"
               onClick={onOpenPricingModal}
               className="px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl text-sm font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
-              title="Tùy chỉnh định mức kinh phí phòng thi"
+              title="Tùy chỉnh số cá phòng thi"
             >
               <Settings className="w-4 h-4 text-indigo-600" />
-              <span>Cấu hình kinh phí phòng</span>
+              <span>Cấu hình số cá phòng</span>
             </button>
           )}
 

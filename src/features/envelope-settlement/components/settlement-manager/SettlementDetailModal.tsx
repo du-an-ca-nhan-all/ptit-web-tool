@@ -105,7 +105,7 @@ export function SettlementDetailModal({
             </h4>
             <div className="space-y-3 text-sm text-slate-700">
               <div className="flex justify-between items-center">
-                <span>Tổng định mức kinh phí nước uống:</span>
+                <span>Tổng số cá nước uống:</span>
                 <span className="font-bold text-base">{formatCurrency(activeDetailCalc?.totalRoomPrice ?? selectedDetail.totalRoomPrice)}</span>
               </div>
               <div className="flex justify-between items-center">

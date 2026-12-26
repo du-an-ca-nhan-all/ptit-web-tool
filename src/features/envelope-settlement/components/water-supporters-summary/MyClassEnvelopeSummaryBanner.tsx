@@ -26,7 +26,7 @@ export default function MyClassEnvelopeSummaryBanner({
               Thống kê phong bì cần chuẩn bị lớp {classNameLabel}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Quy tắc: mỗi phòng thi chia đều thành <strong>2 phong bì</strong> cho 2 người (ví dụ phòng 600.000đ = 2 PB × 300.000đ).
+              Quy tắc: mỗi phòng thi chia đều thành <strong>2 phong bì</strong> cho 2 người (ví dụ phòng 600.000 cá = 2 PB × 300.000 cá).
             </p>
           </div>
         </div>
@@ -44,7 +44,7 @@ export default function MyClassEnvelopeSummaryBanner({
 
       {summary.buckets.length === 0 ? (
         <p className="text-xs text-slate-500 italic">
-          Chưa có phòng nhận hỗ trợ nào có kinh phí để quy đổi phong bì (0 phong bì).
+          Chưa có phòng nhận hỗ trợ nào có số cá để quy đổi phong bì (0 phong bì).
         </p>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">

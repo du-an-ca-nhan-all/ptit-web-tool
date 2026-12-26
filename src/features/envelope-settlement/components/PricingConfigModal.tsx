@@ -40,7 +40,7 @@ export default function PricingConfigModal({ isOpen, onClose, isAdmin }: Pricing
               <Settings className="w-5 h-5 text-amber-300" />
             </div>
             <div>
-              <h3 className="text-base font-bold">Cấu Hình Định Mức Kinh Phí Phòng</h3>
+              <h3 className="text-base font-bold">Cấu Hình Số Cá Phòng</h3>
               <p className="text-xs text-blue-100/80">Tùy chỉnh định mức nước uống & hỗ trợ dùng trong phân công & quyết toán</p>
             </div>
           </div>
@@ -64,7 +64,7 @@ export default function PricingConfigModal({ isOpen, onClose, isAdmin }: Pricing
           <div className="p-3.5 bg-blue-50/70 border border-blue-200/80 rounded-2xl text-xs text-blue-900 flex items-start gap-2.5 leading-relaxed">
             <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
             <div>
-              Mặc định hệ thống sử dụng định mức nước uống & hỗ trợ: <b>600.000 ₫</b> cho phòng thi thông thường và <b>2.000.000 ₫</b> cho môn Tiếng Anh thi Vấn đáp. Bạn có thể thay đổi các định mức này bên dưới.
+              Mặc định hệ thống sử dụng định mức nước uống & hỗ trợ: <b>600.000 cá</b> cho phòng thi thông thường và <b>2.000.000 cá</b> cho môn Tiếng Anh thi Vấn đáp. Bạn có thể thay đổi các định mức này bên dưới.
             </div>
           </div>
 

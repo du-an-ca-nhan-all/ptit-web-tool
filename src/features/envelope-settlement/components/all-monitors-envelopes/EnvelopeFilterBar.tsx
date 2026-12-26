@@ -267,7 +267,7 @@ export default function EnvelopeFilterBar({
               ? 'bg-amber-50 text-amber-800 border-amber-300'
               : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
           }`}
-          title="Ẩn hoặc hiện cột Kinh phí nước"
+          title="Ẩn hoặc hiện cột Số cá nước"
         >
           <input
             type="checkbox"
@@ -275,7 +275,7 @@ export default function EnvelopeFilterBar({
             onChange={(e) => onToggleHideWaterFund(e.target.checked)}
             className="w-3.5 h-3.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer accent-amber-600"
           />
-          <span>Ẩn cột Kinh phí nước</span>
+          <span>Ẩn cột Số cá nước</span>
         </label>
       </div>
     </div>
