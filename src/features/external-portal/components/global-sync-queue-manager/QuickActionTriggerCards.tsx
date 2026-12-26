@@ -13,13 +13,16 @@ import {
   UserCheck,
   PhoneCall,
   RotateCcw,
+  ShieldAlert,
 } from 'lucide-react';
 import { GlobalNightlySyncConfigValue } from '@/src/lib/globalConfig';
 import { GlobalJobType } from '../../types/globalSyncQueue.types';
+import type { DefaultPasswordGlobalStats } from '../../hooks/useGlobalSyncQueue';
 
 interface QuickActionTriggerCardsProps {
   config: GlobalNightlySyncConfigValue;
   scannedCourseGroupsCount?: number;
+  defaultPasswordStats?: DefaultPasswordGlobalStats;
   isSubmitting: boolean;
   onEnqueueJob: (options: { jobType: GlobalJobType; forceRescan?: boolean }) => void;
 }
@@ -43,12 +46,16 @@ interface TriggerJobCardSpec {
 export function QuickActionTriggerCards({
   config,
   scannedCourseGroupsCount = 0,
+  defaultPasswordStats,
   isSubmitting,
   onEnqueueJob,
 }: QuickActionTriggerCardsProps) {
   const [forceRescanClassmates, setForceRescanClassmates] = useState<boolean>(false);
+  const [forceRescanDefaultPwd, setForceRescanDefaultPwd] = useState<boolean>(false);
   const classmateIntervalDays = config?.classmateContactsJob?.intervalDays ?? 10;
   const classmateScheduleTime = config?.classmateContactsJob?.scheduleTime || '02:00';
+  const defaultPwdIntervalDays = config?.defaultPasswordCheckJob?.intervalDays ?? 50;
+  const defaultPwdScheduleTime = config?.defaultPasswordCheckJob?.scheduleTime || '03:00';
   const jobCards: TriggerJobCardSpec[] = [
     {
       number: '1',
@@ -261,6 +268,69 @@ export function QuickActionTriggerCards({
           ) : (
             <>
               <Zap className="w-3.5 h-3.5" /> Quét SĐT &amp; Email TKB
+            </>
+          )}
+        </button>
+      </div>
+
+      {/* JOB 8: STANDALONE QLDTTX DEFAULT PASSWORD CHECK (50-DAY CYCLE, NOT IN SYNC_ALL) */}
+      <div className="p-3.5 sm:p-4 bg-gradient-to-br from-rose-50 to-orange-50/50 border border-rose-200 rounded-2xl flex flex-col justify-between hover:shadow-xs transition-all">
+        <div>
+          <div className="flex items-center justify-between mb-2 gap-1">
+            <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">
+              8
+            </span>
+            <div className="flex items-center gap-1 flex-wrap justify-end">
+              <span className="text-[10px] font-bold px-1.5 py-0.5 bg-rose-100 text-rose-800 rounded-md">
+                {defaultPwdIntervalDays} ngày/lần
+              </span>
+              <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded-md flex items-center gap-0.5">
+                <Clock className="w-2.5 h-2.5" />
+                {defaultPwdScheduleTime}
+              </span>
+            </div>
+          </div>
+          <h4 className="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-1.5">
+            <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>Job 8: MK Mặc Định QLDTTX</span>
+          </h4>
+          <p className="text-[11px] sm:text-xs text-slate-500 mt-1 line-clamp-2">
+            Kiểm tra SV chưa có TK hệ thống dùng MK ngày sinh (ddmmyyyy) &amp; bổ sung hồ sơ trống (bỏ qua SV đã đổi MK).
+          </p>
+          <div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-rose-800">
+            <span className="font-semibold bg-white/80 border border-rose-200 px-2 py-0.5 rounded-md truncate">
+              Đã KT: {defaultPasswordStats?.checkedCount ?? 0} · MK mặc định:{' '}
+              {defaultPasswordStats?.usingDefaultCount ?? 0}
+            </span>
+            <label className="inline-flex items-center gap-1 cursor-pointer select-none font-semibold text-slate-600 shrink-0">
+              <input
+                type="checkbox"
+                checked={forceRescanDefaultPwd}
+                onChange={(e) => setForceRescanDefaultPwd(e.target.checked)}
+                className="w-3.5 h-3.5 accent-rose-600 rounded cursor-pointer"
+              />
+              <span>KT lại hết</span>
+            </label>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() =>
+            onEnqueueJob({
+              jobType: 'CHECK_DEFAULT_PASSWORD',
+              forceRescan: forceRescanDefaultPwd,
+            })
+          }
+          disabled={isSubmitting}
+          className="mt-3 sm:mt-3.5 w-full py-2 bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 active:scale-98"
+        >
+          {forceRescanDefaultPwd ? (
+            <>
+              <RotateCcw className="w-3.5 h-3.5" /> Kiểm Tra Lại Toàn Bộ
+            </>
+          ) : (
+            <>
+              <ShieldAlert className="w-3.5 h-3.5" /> Kiểm Tra MK Mặc Định
             </>
           )}
         </button>

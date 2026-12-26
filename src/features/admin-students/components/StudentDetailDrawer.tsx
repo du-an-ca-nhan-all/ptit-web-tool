@@ -12,13 +12,15 @@ import {
   Pencil,
   RefreshCw,
   Shield,
+  ShieldAlert,
   Trash2,
   Unlock,
   User,
   UserCheck,
   X,
 } from 'lucide-react';
-import { STUDENT_STATUS_LABELS } from '../constants/columns';
+import { DEFAULT_PASSWORD_STATUS_LABELS, STUDENT_STATUS_LABELS } from '../constants/columns';
+import { hasValidDobForDefaultPassword } from '@/src/features/external-portal/utils/defaultPasswordNormalizer';
 import type { AdminStudentDetail, AdminStudentRow } from '../types/adminStudents.types';
 
 interface StudentDetailDrawerProps {
@@ -32,6 +34,8 @@ interface StudentDetailDrawerProps {
   onResetPassword: (student: AdminStudentRow) => void;
   onSync: (student: AdminStudentRow) => void;
   onDelete: (student: AdminStudentRow) => void;
+  onCheckDefaultPassword?: (student: AdminStudentRow) => void;
+  checkingDefaultPwdMaSV?: string | null;
   onImpersonate?: (maSV: string) => void;
   onSelectStudentSchedule?: (maSV: string) => void;
 }
@@ -73,6 +77,8 @@ export function StudentDetailDrawer({
   onResetPassword,
   onSync,
   onDelete,
+  onCheckDefaultPassword,
+  checkingDefaultPwdMaSV,
   onImpersonate,
   onSelectStudentSchedule,
 }: StudentDetailDrawerProps) {
@@ -83,6 +89,14 @@ export function StudentDetailDrawer({
   const isSelf =
     Boolean(currentAdminUsername && detail) &&
     currentAdminUsername!.trim().toUpperCase() === detail!.maSV.toUpperCase();
+  const hasValidDob = Boolean(detail && hasValidDobForDefaultPassword(detail.ngaySinh));
+  const canCheckDefaultPwd = Boolean(detail && !detail.account.exists && hasValidDob);
+  const isCheckingDefaultPwd = Boolean(detail && checkingDefaultPwdMaSV === detail.maSV);
+  const defaultPwdBtnTitle = detail?.account.exists
+    ? 'Chỉ kiểm tra mật khẩu mặc định cho sinh viên chưa có tài khoản hệ thống'
+    : !hasValidDob
+      ? 'Sinh viên thiếu hoặc sai định dạng ngày sinh (cần dd/mm/yyyy)'
+      : 'Kiểm tra lại mật khẩu mặc định QLDTTX ngay';
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-xs">
@@ -230,6 +244,67 @@ export function StudentDetailDrawer({
                     <InfoRow label="Email phụ" value={detail.email2} />
                     <InfoRow label="Ghi chú" value={detail.ghiChu} />
                     <InfoRow label="Ngày tạo / Cập nhật" value={`${fmtDate(detail.createdAt)} · ${fmtDate(detail.updatedAt)}`} />
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-200 p-4">
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                        <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
+                        Kiểm Tra Mật Khẩu Mặc Định QLDTTX
+                      </h4>
+                      {onCheckDefaultPassword && (
+                        <button
+                          type="button"
+                          onClick={() => onCheckDefaultPassword(detail)}
+                          disabled={!canCheckDefaultPwd || Boolean(checkingDefaultPwdMaSV)}
+                          title={defaultPwdBtnTitle}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          <RefreshCw
+                            className={`w-3 h-3 ${isCheckingDefaultPwd ? 'animate-spin' : ''}`}
+                          />
+                          <span>
+                            {isCheckingDefaultPwd ? 'Đang kiểm tra...' : 'Kiểm tra lại MK mặc định'}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                    {(() => {
+                      const dp = detail.defaultPasswordCheck || {
+                        status: 'UNCHECKED' as const,
+                        checkedAt: null,
+                        error: null,
+                      };
+                      const dpInfo =
+                        DEFAULT_PASSWORD_STATUS_LABELS[dp.status] ||
+                        DEFAULT_PASSWORD_STATUS_LABELS.UNCHECKED;
+                      return (
+                        <>
+                          <div className="flex items-center justify-between gap-3 py-1.5 border-b border-slate-100 text-xs">
+                            <span className="text-slate-500 font-medium">Trạng thái</span>
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold border ${dpInfo.colorClass}`}
+                            >
+                              {dp.status === 'USING_DEFAULT' && (
+                                <ShieldAlert className="w-3 h-3 shrink-0" />
+                              )}
+                              <span>{dpInfo.label}</span>
+                            </span>
+                          </div>
+                          <InfoRow label="Kiểm tra gần nhất" value={fmtDate(dp.checkedAt)} />
+                          {dp.error && (
+                            <div className="mt-2 p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-800">
+                              Chi tiết: {dp.error}
+                            </div>
+                          )}
+                          {!canCheckDefaultPwd && (
+                            <div className="mt-2 text-[11px] text-slate-400 italic">
+                              {defaultPwdBtnTitle}
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
 
                   <div className="rounded-2xl border border-slate-200 p-4">

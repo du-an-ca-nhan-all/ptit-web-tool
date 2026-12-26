@@ -3,10 +3,18 @@ import { DEFAULT_ADMIN_STUDENTS_FILTERS } from '../constants/columns';
 import type {
   AdminStudentsFilterState,
   AdminStudentsSortBy,
+  DefaultPasswordCheckStatus,
   SortDirection,
 } from '../types/adminStudents.types';
 
 const PLACEHOLDER_STRINGS = ['', 'null', 'NULL', 'undefined', 'N/A', 'n/a'];
+const VALID_DEFAULT_PWD_STATUSES = new Set<string>([
+  'UNCHECKED',
+  'USING_DEFAULT',
+  'CHANGED',
+  'INVALID_DOB',
+  'ERROR',
+]);
 
 export interface ParsedAdminStudentsQuery {
   filters: AdminStudentsFilterState;
@@ -47,6 +55,13 @@ export function parseAdminStudentsSearchParams(
   const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10) || 1);
   const limit = Math.min(200, Math.max(10, parseInt(searchParams.get('limit') || '50', 10) || 50));
 
+  const rawDefaultPwd = getParam(searchParams, 'defaultPwdStatus', 'ALL');
+  const defaultPwdStatus: 'ALL' | DefaultPasswordCheckStatus = VALID_DEFAULT_PWD_STATUSES.has(
+    rawDefaultPwd
+  )
+    ? (rawDefaultPwd as DefaultPasswordCheckStatus)
+    : 'ALL';
+
   const filters: AdminStudentsFilterState = {
     search: (searchParams.get('search') || searchParams.get('q') || '').trim(),
     classCode: getParam(searchParams, 'classCode', 'ALL'),
@@ -64,6 +79,7 @@ export function parseAdminStudentsSearchParams(
     slinkStatus: getParam(searchParams, 'slinkStatus', 'ALL') as AdminStudentsFilterState['slinkStatus'],
     lmsStatus: getParam(searchParams, 'lmsStatus', 'ALL') as AdminStudentsFilterState['lmsStatus'],
     telegramState: getParam(searchParams, 'telegramState', 'ALL') as AdminStudentsFilterState['telegramState'],
+    defaultPwdStatus,
     hasExams: getParam(searchParams, 'hasExams', 'ALL') as AdminStudentsFilterState['hasExams'],
     hasGrades: getParam(searchParams, 'hasGrades', 'ALL') as AdminStudentsFilterState['hasGrades'],
     sortBy,
@@ -97,6 +113,7 @@ export function hasActiveAdminStudentFilters(filters: AdminStudentsFilterState):
       filters.slinkStatus !== 'ALL' ||
       filters.lmsStatus !== 'ALL' ||
       filters.telegramState !== 'ALL' ||
+      filters.defaultPwdStatus !== 'ALL' ||
       filters.hasExams !== 'ALL' ||
       filters.hasGrades !== 'ALL'
   );
@@ -326,6 +343,12 @@ export function buildAdminStudentsWhere(
         { user: { is: null } },
         { user: { is: { telegramConfig: { is: null } } } },
       ],
+    });
+  }
+
+  if (filters.defaultPwdStatus && filters.defaultPwdStatus !== 'ALL') {
+    andConditions.push({
+      qldttxDefaultPwdStatus: filters.defaultPwdStatus,
     });
   }
 

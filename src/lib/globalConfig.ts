@@ -48,6 +48,7 @@ export interface GlobalNightlySyncConfigValue {
   slinkGradesJob?: SingleJobScheduleConfig; // Job 5: Đồng bộ Kết quả học tập PTIT S-Link (Mặc định 23:00)
   profileJob?: SingleJobScheduleConfig; // Job 6: Đồng bộ Thông tin cá nhân sinh viên từ QLHT (Mặc định 22:30)
   classmateContactsJob?: SingleJobScheduleConfig; // Job 7: Thu thập SĐT & Email SV từ tổ học TKB (Mặc định 02:00, chu kỳ 10 ngày/lần)
+  defaultPasswordCheckJob?: SingleJobScheduleConfig; // Job 8: Kiểm tra MK mặc định QLDTTX theo ngày sinh (Mặc định 03:00, chu kỳ 50 ngày/lần)
 
   // Trường mở rộng cho các Job tiếp theo trong tương lai:
   customJobs?: Record<string, SingleJobScheduleConfig>;

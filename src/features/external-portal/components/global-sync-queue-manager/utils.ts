@@ -39,6 +39,11 @@ export function buildConfigFormFromConfig(
       scheduleTime: config?.classmateContactsJob?.scheduleTime || '02:00',
       intervalDays: config?.classmateContactsJob?.intervalDays ?? 10,
     },
+    defaultPasswordCheckJob: {
+      isEnabled: config?.defaultPasswordCheckJob?.isEnabled !== false,
+      scheduleTime: config?.defaultPasswordCheckJob?.scheduleTime || '03:00',
+      intervalDays: config?.defaultPasswordCheckJob?.intervalDays ?? 50,
+    },
   };
 }
 

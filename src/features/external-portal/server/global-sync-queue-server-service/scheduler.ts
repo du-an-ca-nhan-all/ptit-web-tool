@@ -154,6 +154,42 @@ export async function runGlobalNightlySyncScheduler(): Promise<{ executed: boole
       }
     }
 
+    // 8. Job 8: Kiểm tra mật khẩu mặc định QLDTTX theo ngày sinh ddmmyyyy (Mặc định 03:00, chu kỳ 50 ngày/lần)
+    if (
+      config.defaultPasswordCheckJob &&
+      isJobDueToRun({ jobConfig: config.defaultPasswordCheckJob, currentHour, currentMinute, currentDateStr })
+    ) {
+      const intervalDays = config.defaultPasswordCheckJob.intervalDays || 50;
+      console.log(
+        `⏰ [Global Job Scheduler] Kích hoạt Job 8 (Kiểm tra MK mặc định QLDTTX - chu kỳ ${intervalDays} ngày) lúc ${config.defaultPasswordCheckJob.scheduleTime} VN...`
+      );
+      const resDefaultPwd = await enqueueSingleGlobalJobType({
+        jobType: 'CHECK_DEFAULT_PASSWORD',
+        title: `Tự động kiểm tra MK mặc định QLDTTX (${config.defaultPasswordCheckJob.scheduleTime} ${currentDateStr})`,
+        triggeredBy: 'SYSTEM_CRON',
+        scheduledTime: config.defaultPasswordCheckJob.scheduleTime,
+        forceRescan: false,
+      });
+
+      if (resDefaultPwd.success) {
+        batchesCreated.push(resDefaultPwd);
+        config.defaultPasswordCheckJob.lastSyncDate = currentDateStr;
+        config.defaultPasswordCheckJob.lastSyncAt = new Date().toISOString();
+        config.defaultPasswordCheckJob.lastStatus = 'SUCCESS';
+        configModified = true;
+      } else if (!('alreadyRunning' in resDefaultPwd && resDefaultPwd.alreadyRunning)) {
+        // Khi không còn sinh viên nào cần kiểm tra mới vẫn ghi nhận mốc đã chạy để tránh lặp lại mỗi phút trong ngày
+        if (resDefaultPwd.totalItems === 0 && !resDefaultPwd.batchId) {
+          config.defaultPasswordCheckJob.lastSyncDate = currentDateStr;
+          config.defaultPasswordCheckJob.lastSyncAt = new Date().toISOString();
+          config.defaultPasswordCheckJob.lastStatus = 'SUCCESS';
+        } else {
+          config.defaultPasswordCheckJob.lastStatus = 'FAILED';
+        }
+        configModified = true;
+      }
+    }
+
     // 6. Kiểm tra và quét các ca thi diễn ra HÔM NAY (random 20..30 phút/lần cho từng sinh viên)
     try {
       const todayScanRes = await checkAndQueueTodayExamsSync(currentDateStr, nowVN);

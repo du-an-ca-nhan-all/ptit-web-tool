@@ -58,6 +58,23 @@ export interface ClassmateContactsBatchSummary {
   emailsFilledCount: number;
 }
 
+export interface DefaultPasswordBatchSummary {
+  usingDefaultCount: number;
+  changedCount: number;
+  profileEnrichedCount: number;
+  invalidDobCount: number;
+  errorCount: number;
+  skippedCount: number;
+}
+
+export interface DefaultPasswordGlobalStats {
+  checkedCount: number;
+  usingDefaultCount: number;
+  changedCount: number;
+  invalidDobCount: number;
+  errorCount: number;
+}
+
 export interface EnqueueGlobalSyncJobOptions {
   jobType: GlobalJobType;
   title?: string;

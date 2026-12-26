@@ -72,6 +72,11 @@ model Student {
   noiSinh      String?      // Nơi sinh (đồng bộ từ QLHT)
   quocTich     String?      // Quốc tịch (đồng bộ từ QLHT)
   ghiChu       String?      // Ghi chú (lý do chuyển lớp, bảo lưu, phân công...)
+
+  // Trạng thái kiểm tra mật khẩu mặc định QLDTTX theo ngày sinh ddmmyyyy (Job 8 - tuyệt đối không lưu mật khẩu/token)
+  qldttxDefaultPwdStatus    String    @default("UNCHECKED") // 'UNCHECKED' | 'USING_DEFAULT' | 'CHANGED' | 'INVALID_DOB' | 'ERROR'
+  qldttxDefaultPwdCheckedAt DateTime? // Thời điểm kiểm tra gần nhất
+  qldttxDefaultPwdError     String?   // Mô tả lỗi ngắn nếu lần kiểm tra gần nhất gặp sự cố hoặc ngày sinh không hợp lệ
   
   // Quan hệ 1-1 với User
   user         User?
@@ -86,6 +91,7 @@ model Student {
   @@index([maLop])
   @@index([trangThai])
   @@index([ten])
+  @@index([qldttxDefaultPwdStatus])
 }
 
 // 3. Bảng ExamBatch: Quản lý các đợt thi của trường

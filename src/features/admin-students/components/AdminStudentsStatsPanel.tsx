@@ -12,6 +12,7 @@ import {
   GraduationCap,
   Phone,
   Shield,
+  ShieldAlert,
   Users,
 } from 'lucide-react';
 import type {
@@ -91,8 +92,8 @@ export function AdminStudentsStatsPanel({
 
   if (!stats) {
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
-        {Array.from({ length: 5 }).map((_, i) => (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+        {Array.from({ length: 6 }).map((_, i) => (
           <div
             key={i}
             className="h-36 rounded-2xl bg-white border border-slate-200 animate-pulse p-4"
@@ -167,7 +168,7 @@ export function AdminStudentsStatsPanel({
       </div>
 
       {!collapsed && (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
           {/* Group 1: Sinh viên & Học vụ */}
           <div className="rounded-2xl border border-slate-200/80 bg-slate-50/40 p-3 flex flex-col gap-2">
             <div className="flex items-center justify-between">
@@ -427,6 +428,63 @@ export function AdminStudentsStatsPanel({
                 active={filters.accountState === 'NO_ACCOUNT'}
                 onClick={() => toggleVal('accountState', 'NO_ACCOUNT')}
               />
+            </div>
+          </div>
+
+          {/* Group 6: Bảo mật Mật khẩu mặc định QLDTTX (Job 8) */}
+          <div className="rounded-2xl border border-rose-200/70 bg-rose-50/20 p-3 flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
+                <ShieldAlert className="w-4 h-4 text-rose-600" />
+                <span>MK Mặc Định QLDT</span>
+              </div>
+              <span className="text-[11px] font-bold text-rose-700">
+                {stats.defaultPassword.checkedTotal > 0
+                  ? pct(stats.defaultPassword.usingDefault, stats.defaultPassword.checkedTotal)
+                  : '0%'}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-1.5">
+              <StatPill
+                label="Đang dùng MK mặc định"
+                value={stats.defaultPassword.usingDefault}
+                sub={pct(stats.defaultPassword.usingDefault, total)}
+                tone={stats.defaultPassword.usingDefault > 0 ? 'rose' : 'default'}
+                active={filters.defaultPwdStatus === 'USING_DEFAULT'}
+                onClick={() => toggleVal('defaultPwdStatus', 'USING_DEFAULT')}
+              />
+              <StatPill
+                label="Đã đổi mật khẩu"
+                value={stats.defaultPassword.changed}
+                sub={pct(stats.defaultPassword.changed, total)}
+                tone="emerald"
+                active={filters.defaultPwdStatus === 'CHANGED'}
+                onClick={() => toggleVal('defaultPwdStatus', 'CHANGED')}
+              />
+              <StatPill
+                label="Chưa kiểm tra"
+                value={stats.defaultPassword.unchecked}
+                sub={pct(stats.defaultPassword.unchecked, total)}
+                tone="default"
+                active={filters.defaultPwdStatus === 'UNCHECKED'}
+                onClick={() => toggleVal('defaultPwdStatus', 'UNCHECKED')}
+              />
+              <div className="grid grid-cols-2 gap-1">
+                <StatPill
+                  label="Thiếu NS"
+                  value={stats.defaultPassword.invalidDob}
+                  tone={stats.defaultPassword.invalidDob > 0 ? 'amber' : 'default'}
+                  active={filters.defaultPwdStatus === 'INVALID_DOB'}
+                  onClick={() => toggleVal('defaultPwdStatus', 'INVALID_DOB')}
+                />
+                <StatPill
+                  label="Lỗi KT"
+                  value={stats.defaultPassword.error}
+                  tone={stats.defaultPassword.error > 0 ? 'rose' : 'default'}
+                  active={filters.defaultPwdStatus === 'ERROR'}
+                  onClick={() => toggleVal('defaultPwdStatus', 'ERROR')}
+                />
+              </div>
             </div>
           </div>
         </div>

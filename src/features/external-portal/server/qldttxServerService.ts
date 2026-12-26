@@ -50,4 +50,9 @@ export {
   type FetchCourseGroupStudentsResult,
 } from './qldttx-server-service/courseGroupStudents';
 
+export {
+  probeQldttxDefaultPasswordLogin,
+  type QldttxDefaultPasswordProbeResult,
+} from './qldttx-server-service/defaultPasswordProbe';
+
 export type { NormalizedClassmateContact } from './qldttx-server-service/classmateContactsSanitizer';

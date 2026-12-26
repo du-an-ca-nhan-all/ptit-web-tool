@@ -99,6 +99,11 @@ test('buildAdminStudentsExportXlsx includes all admin columns and never leaks pa
       lastLogin: '2026-12-25T10:00:00.000Z',
       createdAt: '2026-01-10T02:00:00.000Z',
     },
+    defaultPasswordCheck: {
+      status: 'CHANGED',
+      checkedAt: '2026-12-26T03:00:00.000Z',
+      error: null,
+    },
     portals: {
       qldttx: { status: 'CONNECTED', extUsername: 'B25TXCN001', lastSyncAt: null, syncMessage: null },
       slink: { status: 'ERROR', extUsername: 'B25TXCN001', lastSyncAt: null, syncMessage: 'Token hết hạn' },

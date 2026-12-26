@@ -13,11 +13,17 @@ import {
   Phone,
   RefreshCw,
   Shield,
+  ShieldAlert,
   Trash2,
   Unlock,
   UserCheck,
 } from 'lucide-react';
-import { ADMIN_STUDENT_COLUMNS, STUDENT_STATUS_LABELS } from '../constants/columns';
+import {
+  ADMIN_STUDENT_COLUMNS,
+  DEFAULT_PASSWORD_STATUS_LABELS,
+  STUDENT_STATUS_LABELS,
+} from '../constants/columns';
+import { hasValidDobForDefaultPassword } from '@/src/features/external-portal/utils/defaultPasswordNormalizer';
 import type {
   AdminStudentColumnKey,
   AdminStudentRow,
@@ -36,6 +42,8 @@ interface AdminStudentsTableProps {
   onResetPassword: (student: AdminStudentRow) => void;
   onSync: (student: AdminStudentRow) => void;
   onDelete: (student: AdminStudentRow) => void;
+  onCheckDefaultPassword?: (student: AdminStudentRow) => void;
+  checkingDefaultPwdMaSV?: string | null;
   onSelectStudentSchedule?: (maSV: string) => void;
   onImpersonate?: (maSV: string) => void;
   onClassClick?: (classCode: string) => void;
@@ -97,6 +105,8 @@ export function AdminStudentsTable({
   onResetPassword,
   onSync,
   onDelete,
+  onCheckDefaultPassword,
+  checkingDefaultPwdMaSV,
   onSelectStudentSchedule,
   onImpersonate,
   onClassClick,
@@ -262,6 +272,33 @@ export function AdminStudentsTable({
           </span>
         );
 
+      case 'qldttxDefaultPwd': {
+        const dp = student.defaultPasswordCheck || {
+          status: 'UNCHECKED' as const,
+          checkedAt: null,
+          error: null,
+        };
+        const info = DEFAULT_PASSWORD_STATUS_LABELS[dp.status] || DEFAULT_PASSWORD_STATUS_LABELS.UNCHECKED;
+        const tooltipParts = [info.label];
+        if (dp.checkedAt) tooltipParts.push(`Kiểm tra: ${formatDateTimeShort(dp.checkedAt)}`);
+        if (dp.error) tooltipParts.push(`Chi tiết: ${dp.error}`);
+        return (
+          <div className="flex flex-col gap-0.5" title={tooltipParts.join(' · ')}>
+            <span
+              className={`inline-flex items-center gap-1 w-fit px-2 py-0.5 rounded-md text-[10px] font-bold border ${info.colorClass}`}
+            >
+              {dp.status === 'USING_DEFAULT' && <ShieldAlert className="w-2.5 h-2.5 shrink-0" />}
+              <span>{info.shortLabel}</span>
+            </span>
+            {dp.checkedAt && (
+              <span className="text-[10px] text-slate-400 font-mono">
+                {formatDateTimeShort(dp.checkedAt)}
+              </span>
+            )}
+          </div>
+        );
+      }
+
       case 'portalQldttx':
         return <PortalBadge portal={student.portals.qldttx} />;
       case 'portalSlink':
@@ -403,6 +440,14 @@ export function AdminStudentsTable({
                 student.portals.qldttx.status !== 'NONE' ||
                 student.portals.slink.status !== 'NONE' ||
                 student.portals.lms.status !== 'NONE';
+              const hasValidDob = hasValidDobForDefaultPassword(student.ngaySinh);
+              const canCheckDefaultPwd = !student.account.exists && hasValidDob;
+              const isCheckingThisDefaultPwd = checkingDefaultPwdMaSV === student.maSV;
+              const defaultPwdBtnTitle = student.account.exists
+                ? 'Chỉ kiểm tra mật khẩu mặc định cho sinh viên chưa có tài khoản hệ thống'
+                : !hasValidDob
+                  ? 'Thiếu hoặc sai định dạng ngày sinh (cần dd/mm/yyyy)'
+                  : 'Kiểm tra mật khẩu mặc định QLDTTX ngay';
 
               return (
                 <tr key={student.maSV} className="hover:bg-indigo-50/30 transition-colors group">
@@ -483,6 +528,19 @@ export function AdminStudentsTable({
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
                       </button>
+                      {onCheckDefaultPassword && (
+                        <button
+                          type="button"
+                          onClick={() => onCheckDefaultPassword(student)}
+                          disabled={!canCheckDefaultPwd || Boolean(checkingDefaultPwdMaSV)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                          title={defaultPwdBtnTitle}
+                        >
+                          <ShieldAlert
+                            className={`w-3.5 h-3.5 ${isCheckingThisDefaultPwd ? 'animate-pulse text-rose-600' : ''}`}
+                          />
+                        </button>
+                      )}
                       {onImpersonate && (
                         <button
                           type="button"

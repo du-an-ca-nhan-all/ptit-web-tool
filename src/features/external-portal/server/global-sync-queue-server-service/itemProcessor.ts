@@ -8,6 +8,7 @@ import {
   executeSlinkGradesSync,
   executeProfileSync,
   executeClassmateContactsSync,
+  executeDefaultPasswordCheck,
 } from './jobExecutors';
 
 /**
@@ -16,6 +17,30 @@ import {
 export async function processSingleGlobalSyncItem(item: any) {
   const normUsername = item.username.toUpperCase();
   const jobType = item.jobType as GlobalJobType;
+
+  // 8. TÁC VỤ 8: KIỂM TRA MẬT KHẨU MẶC ĐỊNH QLDTTX (không yêu cầu ExternalAccount hay tài khoản hệ thống)
+  if (jobType === 'CHECK_DEFAULT_PASSWORD') {
+    try {
+      await executeDefaultPasswordCheck({
+        itemId: item.id,
+        batchId: item.batchId,
+        normUsername,
+      });
+    } catch (err: any) {
+      const errorMsg = err?.message || 'Lỗi không xác định khi kiểm tra mật khẩu mặc định QLDTTX';
+      await prisma.globalSyncQueueItem.update({
+        where: { id: item.id },
+        data: {
+          status: 'FAILED',
+          attempts: (item.attempts || 0) + 1,
+          resultMessage: errorMsg,
+          finishedAt: new Date(),
+        },
+      });
+    }
+    return;
+  }
+
   const isLmsJob = jobType === 'SYNC_LMS';
   const isSlinkJob = jobType === 'SYNC_SLINK_GRADES';
 

@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { GlobalNightlySyncConfigValue } from '@/src/lib/globalConfig';
 import {
   ClassmateContactsBatchSummary,
+  DefaultPasswordBatchSummary,
+  DefaultPasswordGlobalStats,
   GlobalSyncBatchItem,
   GlobalSyncJobItem,
   GlobalSyncStats,
@@ -19,6 +21,8 @@ import { createGlobalSyncActions } from './use-global-sync-queue/actions';
 
 export type {
   ClassmateContactsBatchSummary,
+  DefaultPasswordBatchSummary,
+  DefaultPasswordGlobalStats,
   GlobalSyncBatchItem,
   GlobalSyncJobItem,
   GlobalSyncStats,
@@ -32,6 +36,15 @@ export function useGlobalSyncQueue() {
   const [scannedCourseGroupsCount, setScannedCourseGroupsCount] = useState<number>(0);
   const [activeBatchContactsSummary, setActiveBatchContactsSummary] =
     useState<ClassmateContactsBatchSummary | null>(null);
+  const [defaultPasswordStats, setDefaultPasswordStats] = useState<DefaultPasswordGlobalStats>({
+    checkedCount: 0,
+    usingDefaultCount: 0,
+    changedCount: 0,
+    invalidDobCount: 0,
+    errorCount: 0,
+  });
+  const [activeBatchDefaultPwdSummary, setActiveBatchDefaultPwdSummary] =
+    useState<DefaultPasswordBatchSummary | null>(null);
   const [isWorkerRunning, setIsWorkerRunning] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -54,6 +67,10 @@ export function useGlobalSyncQueue() {
           setScannedCourseGroupsCount(data.scannedCourseGroupsCount);
         }
         setActiveBatchContactsSummary(data.activeBatchContactsSummary ?? null);
+        if (data.defaultPasswordStats) {
+          setDefaultPasswordStats(data.defaultPasswordStats);
+        }
+        setActiveBatchDefaultPwdSummary(data.activeBatchDefaultPwdSummary ?? null);
         setIsWorkerRunning(!!data.isWorkerRunning);
 
         if (!selectedBatchId && data.batches && data.batches.length > 0) {
@@ -112,6 +129,8 @@ export function useGlobalSyncQueue() {
     config,
     scannedCourseGroupsCount,
     activeBatchContactsSummary,
+    defaultPasswordStats,
+    activeBatchDefaultPwdSummary,
     hasActiveJobs,
     isWorkerRunning,
     isLoading,

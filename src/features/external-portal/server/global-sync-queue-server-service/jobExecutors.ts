@@ -6,6 +6,11 @@ import { getStudentQldtExamSchedule } from '../studentExamScheduleServerService'
 import { getStudentSlinkGrades } from '../slinkGradesServerService';
 import { syncStudentProfileFromQLDTTX } from '../studentProfileSyncService';
 import { syncClassmateContactsForStudentAccount } from '../classmateContactsSyncService';
+import {
+  checkDefaultPasswordForStudent,
+  recordDefaultPasswordPortalOutcome,
+  clearDefaultPasswordBatchFailureCount,
+} from '../defaultPasswordCheckService';
 import { GlobalJobType } from '../../types/globalSyncQueue.types';
 
 export async function executeTimetableSync(itemId: string, normUsername: string) {
@@ -257,4 +262,80 @@ export async function executeClassmateContactsSync(params: {
       finishedAt: new Date(),
     },
   });
+}
+
+export async function executeDefaultPasswordCheck(params: {
+  itemId: string;
+  batchId: string;
+  normUsername: string;
+}) {
+  const { itemId, batchId, normUsername } = params;
+  const outcome = await checkDefaultPasswordForStudent(normUsername);
+
+  const resultPayload = {
+    status: outcome.status,
+    profileEnriched: outcome.profileEnriched,
+    enrichedFields: outcome.enrichedFields,
+    errorCode: outcome.errorCode,
+  };
+
+  if (outcome.status === 'USING_DEFAULT' || outcome.status === 'CHANGED') {
+    recordDefaultPasswordPortalOutcome(batchId, false);
+    await prisma.globalSyncQueueItem.update({
+      where: { id: itemId },
+      data: {
+        status: 'SUCCESS',
+        resultMessage: outcome.message,
+        resultData: JSON.stringify(resultPayload),
+        finishedAt: new Date(),
+      },
+    });
+    return;
+  }
+
+  if (
+    outcome.status === 'INVALID_DOB' ||
+    outcome.status === 'SKIPPED_HAS_ACCOUNT' ||
+    outcome.status === 'NOT_FOUND'
+  ) {
+    await prisma.globalSyncQueueItem.update({
+      where: { id: itemId },
+      data: {
+        status: 'SKIPPED',
+        resultMessage: outcome.message,
+        resultData: JSON.stringify(resultPayload),
+        finishedAt: new Date(),
+      },
+    });
+    return;
+  }
+
+  // ERROR: ghi FAILED và kiểm tra circuit breaker cho lỗi cổng liên tiếp (FR-008, SC-006)
+  await prisma.globalSyncQueueItem.update({
+    where: { id: itemId },
+    data: {
+      status: 'FAILED',
+      resultMessage: outcome.message,
+      resultData: JSON.stringify(resultPayload),
+      finishedAt: new Date(),
+    },
+  });
+
+  if (outcome.isPortalOutage) {
+    const breaker = recordDefaultPasswordPortalOutcome(batchId, true);
+    if (breaker.shouldTripCircuitBreaker) {
+      await prisma.globalSyncQueueItem.updateMany({
+        where: {
+          batchId,
+          status: 'QUEUED',
+        },
+        data: {
+          status: 'CANCELLED',
+          resultMessage: `Tự động dừng sớm đợt kiểm tra do cổng QLDTTX gặp lỗi gián đoạn/giới hạn truy cập liên tiếp (${breaker.consecutiveErrors} lần). Vui lòng thử lại sau.`,
+          finishedAt: new Date(),
+        },
+      });
+      clearDefaultPasswordBatchFailureCount(batchId);
+    }
+  }
 }

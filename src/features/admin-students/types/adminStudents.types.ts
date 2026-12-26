@@ -4,6 +4,13 @@ export type PortalConnectionStatus = 'CONNECTED' | 'ERROR' | 'DISCONNECTED' | 'N
 
 export type TelegramConfigStatus = 'ENABLED' | 'DISABLED' | 'NONE';
 
+export type DefaultPasswordCheckStatus =
+  | 'UNCHECKED'
+  | 'USING_DEFAULT'
+  | 'CHANGED'
+  | 'INVALID_DOB'
+  | 'ERROR';
+
 export type AdminStudentsSortBy =
   | 'maSV'
   | 'ten'
@@ -45,6 +52,7 @@ export type AdminStudentColumnKey =
   | 'accountStatus'
   | 'accountRoles'
   | 'lastLogin'
+  | 'qldttxDefaultPwd'
   | 'portalQldttx'
   | 'portalSlink'
   | 'portalLms'
@@ -80,6 +88,12 @@ export interface AdminStudentTelegramSummary {
   botUsername: string | null;
   lastTestStatus: string | null;
   lastTestedAt: string | null;
+}
+
+export interface AdminStudentDefaultPasswordSummary {
+  status: DefaultPasswordCheckStatus;
+  checkedAt: string | null;
+  error: string | null;
 }
 
 export interface AdminStudentAcademicSummary {
@@ -120,6 +134,7 @@ export interface AdminStudentRow {
   createdAt: string;
   updatedAt: string;
   account: AdminStudentAccountSummary;
+  defaultPasswordCheck: AdminStudentDefaultPasswordSummary;
   portals: {
     qldttx: PortalStatusSummary;
     slink: PortalStatusSummary;
@@ -174,6 +189,15 @@ export interface AdminStudentsStats {
     enabled: number;
     disabled: number;
     none: number;
+  };
+  defaultPassword: {
+    usingDefault: number;
+    changed: number;
+    unchecked: number;
+    invalidDob: number;
+    error: number;
+    checkedTotal: number;
+    eligibleWithoutAccount: number;
   };
   withGrades: number;
   withLms: number;
@@ -309,6 +333,7 @@ export interface AdminStudentsFilterState {
   slinkStatus: 'ALL' | 'CONNECTED' | 'ERROR' | 'DISCONNECTED' | 'NONE';
   lmsStatus: 'ALL' | 'CONNECTED' | 'ERROR' | 'DISCONNECTED' | 'NONE';
   telegramState: 'ALL' | 'ENABLED' | 'DISABLED' | 'NONE';
+  defaultPwdStatus: 'ALL' | DefaultPasswordCheckStatus;
   hasExams: 'ALL' | 'YES' | 'NO';
   hasGrades: 'ALL' | 'YES' | 'NO';
   sortBy: AdminStudentsSortBy;

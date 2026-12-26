@@ -23,6 +23,66 @@ export interface ClassmateContactsBatchSummary {
   emailsFilledCount: number;
 }
 
+export interface DefaultPasswordBatchSummary {
+  usingDefaultCount: number;
+  changedCount: number;
+  profileEnrichedCount: number;
+  invalidDobCount: number;
+  errorCount: number;
+  skippedCount: number;
+}
+
+export interface DefaultPasswordGlobalStats {
+  checkedCount: number;
+  usingDefaultCount: number;
+  changedCount: number;
+  invalidDobCount: number;
+  errorCount: number;
+}
+
+export function aggregateDefaultPasswordSummaryFromRows(
+  rows: Array<{ status?: string; resultData: string | null }>
+): DefaultPasswordBatchSummary {
+  const totals: DefaultPasswordBatchSummary = {
+    usingDefaultCount: 0,
+    changedCount: 0,
+    profileEnrichedCount: 0,
+    invalidDobCount: 0,
+    errorCount: 0,
+    skippedCount: 0,
+  };
+
+  for (const row of rows) {
+    if (!row.resultData) {
+      if (row.status === 'FAILED') totals.errorCount += 1;
+      else if (row.status === 'SKIPPED' || row.status === 'CANCELLED') totals.skippedCount += 1;
+      continue;
+    }
+    try {
+      const parsed = JSON.parse(row.resultData);
+      const st = parsed?.status;
+      if (st === 'USING_DEFAULT') {
+        totals.usingDefaultCount += 1;
+        if (parsed?.profileEnriched) totals.profileEnrichedCount += 1;
+      } else if (st === 'CHANGED') {
+        totals.changedCount += 1;
+      } else if (st === 'INVALID_DOB') {
+        totals.invalidDobCount += 1;
+        totals.skippedCount += 1;
+      } else if (st === 'ERROR') {
+        totals.errorCount += 1;
+      } else if (st === 'SKIPPED_HAS_ACCOUNT' || st === 'NOT_FOUND') {
+        totals.skippedCount += 1;
+      }
+    } catch {
+      if (row.status === 'FAILED') totals.errorCount += 1;
+      else if (row.status === 'SKIPPED') totals.skippedCount += 1;
+    }
+  }
+
+  return totals;
+}
+
 export function aggregateClassmateContactsSummaryFromRows(
   rows: Array<{ resultData: string | null }>
 ): ClassmateContactsBatchSummary {
@@ -83,7 +143,14 @@ export async function getGlobalSyncQueueStatus(options?: {
     }
   }
 
-  const [batches, activeBatch, queueItems, totalStats, scannedCourseGroupsCount] = await Promise.all([
+  const [
+    batches,
+    activeBatch,
+    queueItems,
+    totalStats,
+    scannedCourseGroupsCount,
+    defaultPwdGroups,
+  ] = await Promise.all([
     prisma.globalSyncBatch.findMany({
       orderBy: { createdAt: 'desc' },
       take: limit,
@@ -104,7 +171,35 @@ export async function getGlobalSyncQueueStatus(options?: {
       _count: { id: true },
     }),
     prisma.scannedCourseGroup.count().catch(() => 0),
+    prisma.student
+      .groupBy({
+        by: ['qldttxDefaultPwdStatus'],
+        _count: { id: true },
+      })
+      .catch(() => [] as Array<{ qldttxDefaultPwdStatus: string; _count: { id: number } }>),
   ]);
+
+  const defaultPasswordStats: DefaultPasswordGlobalStats = {
+    checkedCount: 0,
+    usingDefaultCount: 0,
+    changedCount: 0,
+    invalidDobCount: 0,
+    errorCount: 0,
+  };
+  for (const row of defaultPwdGroups) {
+    const count = row._count.id;
+    if (row.qldttxDefaultPwdStatus === 'USING_DEFAULT') {
+      defaultPasswordStats.usingDefaultCount = count;
+      defaultPasswordStats.checkedCount += count;
+    } else if (row.qldttxDefaultPwdStatus === 'CHANGED') {
+      defaultPasswordStats.changedCount = count;
+      defaultPasswordStats.checkedCount += count;
+    } else if (row.qldttxDefaultPwdStatus === 'INVALID_DOB') {
+      defaultPasswordStats.invalidDobCount = count;
+    } else if (row.qldttxDefaultPwdStatus === 'ERROR') {
+      defaultPasswordStats.errorCount = count;
+    }
+  }
 
   const statsMap: Record<string, number> = {
     QUEUED: 0,
@@ -134,14 +229,27 @@ export async function getGlobalSyncQueueStatus(options?: {
     activeBatchContactsSummary = aggregateClassmateContactsSummaryFromRows(contactRows);
   }
 
+  let activeBatchDefaultPwdSummary: DefaultPasswordBatchSummary | null = null;
+  if (activeBatch && activeBatch.jobType === 'CHECK_DEFAULT_PASSWORD') {
+    const defaultPwdRows = await prisma.globalSyncQueueItem.findMany({
+      where: {
+        batchId: activeBatch.id,
+      },
+      select: { status: true, resultData: true },
+    });
+    activeBatchDefaultPwdSummary = aggregateDefaultPasswordSummaryFromRows(defaultPwdRows);
+  }
+
   return {
     batches,
     activeBatch,
     activeBatchContactsSummary,
+    activeBatchDefaultPwdSummary,
     queueItems,
     stats: statsMap,
     isWorkerRunning: getIsGlobalSyncWorkerRunning(),
     scannedCourseGroupsCount,
+    defaultPasswordStats,
     config,
   };
 }

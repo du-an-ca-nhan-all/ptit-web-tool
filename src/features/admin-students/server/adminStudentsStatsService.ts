@@ -42,6 +42,7 @@ export async function computeAdminStudentsStats(
       email1: true,
       email2: true,
       soCMND: true,
+      qldttxDefaultPwdStatus: true,
       examRecords: {
         where: activeBatchCode ? { batchCode: activeBatchCode } : { id: -1 },
         take: 1,
@@ -106,6 +107,15 @@ export async function computeAdminStudentsStats(
       lms: { connected: 0, error: 0, total: 0 },
     },
     telegram: { enabled: 0, disabled: 0, none: 0 },
+    defaultPassword: {
+      usingDefault: 0,
+      changed: 0,
+      unchecked: 0,
+      invalidDob: 0,
+      error: 0,
+      checkedTotal: 0,
+      eligibleWithoutAccount: 0,
+    },
     withGrades: 0,
     withLms: 0,
     withExams: 0,
@@ -147,9 +157,25 @@ export async function computeAdminStudentsStats(
       stats.withExams += 1;
     }
 
+    const dpStatus = row.qldttxDefaultPwdStatus || 'UNCHECKED';
+    if (dpStatus === 'USING_DEFAULT') {
+      stats.defaultPassword.usingDefault += 1;
+      stats.defaultPassword.checkedTotal += 1;
+    } else if (dpStatus === 'CHANGED') {
+      stats.defaultPassword.changed += 1;
+      stats.defaultPassword.checkedTotal += 1;
+    } else if (dpStatus === 'INVALID_DOB') {
+      stats.defaultPassword.invalidDob += 1;
+    } else if (dpStatus === 'ERROR') {
+      stats.defaultPassword.error += 1;
+    } else {
+      stats.defaultPassword.unchecked += 1;
+    }
+
     const u = row.user;
     if (!u) {
       stats.withoutAccount += 1;
+      stats.defaultPassword.eligibleWithoutAccount += 1;
       stats.withoutPassword += 1;
       stats.neverLoggedIn += 1;
       stats.telegram.none += 1;

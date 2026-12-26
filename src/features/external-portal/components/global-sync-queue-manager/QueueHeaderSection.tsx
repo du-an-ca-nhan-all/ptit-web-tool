@@ -11,11 +11,13 @@ import {
 } from 'lucide-react';
 import { GlobalNightlySyncConfigValue } from '@/src/lib/globalConfig';
 import { GlobalJobType } from '../../types/globalSyncQueue.types';
+import type { DefaultPasswordGlobalStats } from '../../hooks/useGlobalSyncQueue';
 import { QuickActionTriggerCards } from './QuickActionTriggerCards';
 
 interface QueueHeaderSectionProps {
   config: GlobalNightlySyncConfigValue;
   scannedCourseGroupsCount?: number;
+  defaultPasswordStats?: DefaultPasswordGlobalStats;
   hasActiveJobs: boolean;
   isLoading: boolean;
   isSubmitting: boolean;
@@ -28,6 +30,7 @@ interface QueueHeaderSectionProps {
 export function QueueHeaderSection({
   config,
   scannedCourseGroupsCount = 0,
+  defaultPasswordStats,
   hasActiveJobs,
   isLoading,
   isSubmitting,
@@ -75,6 +78,9 @@ export function QueueHeaderSection({
             <strong className="text-sky-600 font-semibold"> 6. Hồ sơ SV ({config?.profileJob?.scheduleTime || '22:30'})</strong>, và
             <strong className="text-teal-600 font-semibold">
               {' '}7. SĐT &amp; Email TKB ({config?.classmateContactsJob?.scheduleTime || '02:00'}, {config?.classmateContactsJob?.intervalDays ?? 10} ngày/lần)
+            </strong>, và
+            <strong className="text-rose-600 font-semibold">
+              {' '}8. MK Mặc Định QLDTTX ({config?.defaultPasswordCheckJob?.scheduleTime || '03:00'}, {config?.defaultPasswordCheckJob?.intervalDays ?? 50} ngày/lần)
             </strong>.
           </p>
         </div>
@@ -115,6 +121,7 @@ export function QueueHeaderSection({
       <QuickActionTriggerCards
         config={config}
         scannedCourseGroupsCount={scannedCourseGroupsCount}
+        defaultPasswordStats={defaultPasswordStats}
         isSubmitting={isSubmitting}
         onEnqueueJob={onEnqueueJob}
       />

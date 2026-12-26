@@ -6,9 +6,11 @@ import {
   type GlobalNightlySyncConfigValue,
 } from '@/src/lib/globalConfig';
 import { clearBatchCourseGroupClaimCache } from '../classmateContactsSyncService';
+import { clearDefaultPasswordBatchFailureCount } from '../defaultPasswordCheckService';
 import { getNormalizedGlobalSyncConfig, getVietnamDateString } from './config';
 
-async function syncClassmateContactsScheduleOnFinish(params: {
+async function syncPeriodicJobScheduleOnFinish(params: {
+  jobKey: 'classmateContactsJob' | 'defaultPasswordCheckJob';
   status: string;
   failedCount: number;
 }) {
@@ -17,16 +19,17 @@ async function syncClassmateContactsScheduleOnFinish(params: {
       GLOBAL_CONFIG_KEYS.GLOBAL_NIGHTLY_SYNC
     );
     const config = getNormalizedGlobalSyncConfig(rawConfig);
-    if (!config.classmateContactsJob) return;
+    const jobCfg = config[params.jobKey];
+    if (!jobCfg) return;
 
     const now = new Date();
     if (params.status === 'COMPLETED') {
-      // Đặt lại mốc chu kỳ 10 ngày sau mỗi đợt chạy hoàn tất (kể cả chạy thủ công lẫn chạy tự động - FR-002)
-      config.classmateContactsJob.lastSyncDate = getVietnamDateString(now);
-      config.classmateContactsJob.lastSyncAt = now.toISOString();
-      config.classmateContactsJob.lastStatus = params.failedCount > 0 ? 'PARTIAL' : 'SUCCESS';
+      // Đặt lại mốc chu kỳ ngày sau mỗi đợt chạy hoàn tất (kể cả chạy thủ công lẫn chạy tự động - FR-002)
+      jobCfg.lastSyncDate = getVietnamDateString(now);
+      jobCfg.lastSyncAt = now.toISOString();
+      jobCfg.lastStatus = params.failedCount > 0 ? 'PARTIAL' : 'SUCCESS';
     } else if (params.status === 'FAILED') {
-      config.classmateContactsJob.lastStatus = 'FAILED';
+      jobCfg.lastStatus = 'FAILED';
     } else {
       return;
     }
@@ -34,10 +37,10 @@ async function syncClassmateContactsScheduleOnFinish(params: {
     await setGlobalConfig(
       GLOBAL_CONFIG_KEYS.GLOBAL_NIGHTLY_SYNC,
       config,
-      'Cấu hình lịch tự động chạy cho từng Job Global (Lịch học, Điểm, LMS, Lịch thi, S-Link, Hồ sơ SV, SĐT & Email TKB)'
+      'Cấu hình lịch tự động chạy cho từng Job Global (Lịch học, Điểm, LMS, Lịch thi, S-Link, Hồ sơ SV, SĐT & Email TKB, MK mặc định QLDTTX)'
     );
   } catch (err) {
-    console.warn('[recalculateGlobalBatchCounts] Không thể cập nhật mốc chu kỳ classmateContactsJob:', err);
+    console.warn(`[recalculateGlobalBatchCounts] Không thể cập nhật mốc chu kỳ ${params.jobKey}:`, err);
   }
 }
 
@@ -99,7 +102,20 @@ export async function recalculateGlobalBatchCounts(batchId: string) {
 
   if (isTerminal && updatedBatch.jobType === 'SYNC_CLASSMATE_CONTACTS') {
     clearBatchCourseGroupClaimCache(batchId);
-    await syncClassmateContactsScheduleOnFinish({ status, failedCount: failed });
+    await syncPeriodicJobScheduleOnFinish({
+      jobKey: 'classmateContactsJob',
+      status,
+      failedCount: failed,
+    });
+  }
+
+  if (isTerminal && updatedBatch.jobType === 'CHECK_DEFAULT_PASSWORD') {
+    clearDefaultPasswordBatchFailureCount(batchId);
+    await syncPeriodicJobScheduleOnFinish({
+      jobKey: 'defaultPasswordCheckJob',
+      status,
+      failedCount: failed,
+    });
   }
 
   return updatedBatch;

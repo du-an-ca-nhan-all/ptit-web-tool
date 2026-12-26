@@ -6,6 +6,7 @@ export type GlobalJobType =
   | 'SYNC_SLINK_GRADES'
   | 'SYNC_PROFILE'
   | 'SYNC_CLASSMATE_CONTACTS'
+  | 'CHECK_DEFAULT_PASSWORD'
   | 'SYNC_TODAY_EXAMS'
   | 'SYNC_ALL';
 
@@ -73,6 +74,14 @@ export const GLOBAL_JOB_DEFINITIONS: Record<
     shortName: 'Quét SĐT & Email TKB',
     description: 'Quét danh sách sinh viên học cùng tổ học trên TKB học kỳ để bổ sung SĐT và Email (bỏ qua tổ học đã quét)',
     icon: 'PhoneCall',
+  },
+  CHECK_DEFAULT_PASSWORD: {
+    key: 'CHECK_DEFAULT_PASSWORD',
+    name: 'Kiểm Tra Mật Khẩu Mặc Định QLDTTX (50 ngày/lần)',
+    shortName: 'Kiểm tra MK mặc định QLDTTX',
+    description:
+      'Kiểm tra tài khoản cổng QLDTTX của sinh viên chưa có tài khoản hệ thống đang dùng mật khẩu ngày sinh ddmmyyyy và bổ sung hồ sơ trống (tuyệt đối không lưu mật khẩu)',
+    icon: 'ShieldAlert',
   },
   SYNC_TODAY_EXAMS: {
     key: 'SYNC_TODAY_EXAMS',

@@ -51,6 +51,7 @@ export function buildAdminStudentsQueryParams(
   if (filters.slinkStatus !== 'ALL') params.set('slinkStatus', filters.slinkStatus);
   if (filters.lmsStatus !== 'ALL') params.set('lmsStatus', filters.lmsStatus);
   if (filters.telegramState !== 'ALL') params.set('telegramState', filters.telegramState);
+  if (filters.defaultPwdStatus !== 'ALL') params.set('defaultPwdStatus', filters.defaultPwdStatus);
   if (filters.hasExams !== 'ALL') params.set('hasExams', filters.hasExams);
   if (filters.hasGrades !== 'ALL') params.set('hasGrades', filters.hasGrades);
   params.set('sortBy', filters.sortBy);
@@ -102,6 +103,7 @@ export function useAdminStudents(activeBatchCode?: string | null) {
   const [syncModalStudent, setSyncModalStudent] = useState<AdminStudentRow | null>(null);
   const [deleteModalStudent, setDeleteModalStudent] = useState<AdminStudentRow | null>(null);
   const [resetTarget, setResetTarget] = useState<ResetPasswordTarget | null>(null);
+  const [checkingDefaultPwdMaSV, setCheckingDefaultPwdMaSV] = useState<string | null>(null);
 
   const [toast, setToast] = useState<AdminToastMessage | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -308,6 +310,36 @@ export function useAdminStudents(activeBatchCode?: string | null) {
     [detailMaSV, fetchStudentDetail, fetchStudents, showToast]
   );
 
+  const handleCheckDefaultPassword = useCallback(
+    async (student: AdminStudentRow) => {
+      if (checkingDefaultPwdMaSV) return;
+      setCheckingDefaultPwdMaSV(student.maSV);
+      try {
+        const res = await fetch(
+          `/api/admin/students/${encodeURIComponent(student.maSV)}/check-default-password`,
+          { method: 'POST' }
+        );
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Không thể kiểm tra mật khẩu mặc định QLDTTX');
+        }
+        await refreshAfterMutation(
+          `${student.maSV}: ${data.message || 'Đã hoàn tất kiểm tra mật khẩu mặc định QLDTTX.'}`,
+          student.maSV
+        );
+      } catch (err: any) {
+        showToast('error', err?.message || 'Lỗi khi kiểm tra mật khẩu mặc định QLDTTX');
+        await fetchStudents();
+        if (detailMaSV === student.maSV) {
+          await fetchStudentDetail(student.maSV);
+        }
+      } finally {
+        setCheckingDefaultPwdMaSV(null);
+      }
+    },
+    [checkingDefaultPwdMaSV, detailMaSV, fetchStudentDetail, fetchStudents, refreshAfterMutation, showToast]
+  );
+
   const displayedStats = useMemo(() => {
     if (statsScope === 'FILTERED' && hasActiveFilters && filteredStats) {
       return filteredStats;
@@ -367,6 +399,8 @@ export function useAdminStudents(activeBatchCode?: string | null) {
     setDeleteModalStudent,
     resetTarget,
     setResetTarget,
+    checkingDefaultPwdMaSV,
+    handleCheckDefaultPassword,
     toast,
     showToast,
     refreshAfterMutation,

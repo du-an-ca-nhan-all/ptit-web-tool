@@ -11,10 +11,12 @@ import {
   Phone,
   RefreshCw,
   Shield,
+  ShieldAlert,
   Trash2,
   UserCheck,
 } from 'lucide-react';
-import { STUDENT_STATUS_LABELS } from '../constants/columns';
+import { DEFAULT_PASSWORD_STATUS_LABELS, STUDENT_STATUS_LABELS } from '../constants/columns';
+import { hasValidDobForDefaultPassword } from '@/src/features/external-portal/utils/defaultPasswordNormalizer';
 import type { AdminStudentRow } from '../types/adminStudents.types';
 
 interface AdminStudentsMobileCardsProps {
@@ -26,6 +28,8 @@ interface AdminStudentsMobileCardsProps {
   onResetPassword: (student: AdminStudentRow) => void;
   onSync: (student: AdminStudentRow) => void;
   onDelete: (student: AdminStudentRow) => void;
+  onCheckDefaultPassword?: (student: AdminStudentRow) => void;
+  checkingDefaultPwdMaSV?: string | null;
   onSelectStudentSchedule?: (maSV: string) => void;
   onImpersonate?: (maSV: string) => void;
 }
@@ -39,6 +43,8 @@ export function AdminStudentsMobileCards({
   onResetPassword,
   onSync,
   onDelete,
+  onCheckDefaultPassword,
+  checkingDefaultPwdMaSV,
   onSelectStudentSchedule,
   onImpersonate,
 }: AdminStudentsMobileCardsProps) {
@@ -56,6 +62,17 @@ export function AdminStudentsMobileCards({
           student.portals.qldttx.status !== 'NONE' ||
           student.portals.slink.status !== 'NONE' ||
           student.portals.lms.status !== 'NONE';
+        const dpStatus = student.defaultPasswordCheck?.status || 'UNCHECKED';
+        const dpInfo =
+          DEFAULT_PASSWORD_STATUS_LABELS[dpStatus] || DEFAULT_PASSWORD_STATUS_LABELS.UNCHECKED;
+        const hasValidDob = hasValidDobForDefaultPassword(student.ngaySinh);
+        const canCheckDefaultPwd = !student.account.exists && hasValidDob;
+        const isCheckingThis = checkingDefaultPwdMaSV === student.maSV;
+        const defaultPwdBtnTitle = student.account.exists
+          ? 'Chỉ kiểm tra MK mặc định cho SV chưa có tài khoản hệ thống'
+          : !hasValidDob
+            ? 'Thiếu hoặc sai định dạng ngày sinh'
+            : 'Kiểm tra MK mặc định QLDTTX ngay';
 
         return (
           <div
@@ -128,6 +145,15 @@ export function AdminStudentsMobileCards({
                     .join(', ') || 'Chưa'}
                 </strong>
               </div>
+              <div className="col-span-2 flex items-center gap-1.5 pt-0.5">
+                <span className="text-slate-500">MK mặc định QLDT:</span>
+                <span
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border ${dpInfo.colorClass}`}
+                >
+                  {dpStatus === 'USING_DEFAULT' && <ShieldAlert className="w-2.5 h-2.5" />}
+                  {dpInfo.shortLabel}
+                </span>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
@@ -171,6 +197,17 @@ export function AdminStudentsMobileCards({
               >
                 <RefreshCw className="w-3.5 h-3.5" />
               </button>
+              {onCheckDefaultPassword && (
+                <button
+                  type="button"
+                  onClick={() => onCheckDefaultPassword(student)}
+                  disabled={!canCheckDefaultPwd || Boolean(checkingDefaultPwdMaSV)}
+                  className="p-1.5 rounded-lg bg-rose-50 text-rose-700 disabled:opacity-30"
+                  title={defaultPwdBtnTitle}
+                >
+                  <ShieldAlert className={`w-3.5 h-3.5 ${isCheckingThis ? 'animate-pulse' : ''}`} />
+                </button>
+              )}
               {onImpersonate && (
                 <button
                   type="button"

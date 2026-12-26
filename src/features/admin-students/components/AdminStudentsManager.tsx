@@ -147,6 +147,8 @@ export default function AdminStudentsManager({
             }
             onSync={vm.setSyncModalStudent}
             onDelete={vm.setDeleteModalStudent}
+            onCheckDefaultPassword={vm.handleCheckDefaultPassword}
+            checkingDefaultPwdMaSV={vm.checkingDefaultPwdMaSV}
             onSelectStudentSchedule={onSelectStudentSchedule}
             onImpersonate={onImpersonate}
           />
@@ -169,6 +171,8 @@ export default function AdminStudentsManager({
             }
             onSync={vm.setSyncModalStudent}
             onDelete={vm.setDeleteModalStudent}
+            onCheckDefaultPassword={vm.handleCheckDefaultPassword}
+            checkingDefaultPwdMaSV={vm.checkingDefaultPwdMaSV}
             onSelectStudentSchedule={onSelectStudentSchedule}
             onImpersonate={onImpersonate}
             onClassClick={onClassClick}
@@ -204,6 +208,8 @@ export default function AdminStudentsManager({
         }
         onSync={vm.setSyncModalStudent}
         onDelete={vm.setDeleteModalStudent}
+        onCheckDefaultPassword={vm.handleCheckDefaultPassword}
+        checkingDefaultPwdMaSV={vm.checkingDefaultPwdMaSV}
         onImpersonate={onImpersonate}
         onSelectStudentSchedule={onSelectStudentSchedule}
       />

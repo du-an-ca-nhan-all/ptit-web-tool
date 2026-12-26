@@ -13,7 +13,10 @@ import {
   runGlobalNightlySyncScheduler,
   recoverStuckGlobalSyncQueueItems,
 } from '@/src/features/external-portal/server/globalSyncQueueServerService';
-import { normalizeIntervalDays } from '@/src/features/external-portal/server/global-sync-queue-server-service/config';
+import {
+  DEFAULT_DEFAULT_PASSWORD_CHECK_INTERVAL_DAYS,
+  normalizeIntervalDays,
+} from '@/src/features/external-portal/server/global-sync-queue-server-service/config';
 import { setGlobalConfig, GLOBAL_CONFIG_KEYS, GlobalNightlySyncConfigValue } from '@/src/lib/globalConfig';
 import { logActivity } from '@/src/features/activity-logs/server/activityLogServerService';
 import { ACTIVITY_LOG_ACTIONS } from '@/src/features/activity-logs/types/activityLogActions';
@@ -242,6 +245,15 @@ export async function POST(req: NextRequest) {
           intervalDays: normalizeIntervalDays(
             config.classmateContactsJob?.intervalDays ?? currentConfig.classmateContactsJob?.intervalDays,
             10
+          ),
+        },
+        defaultPasswordCheckJob: {
+          ...currentConfig.defaultPasswordCheckJob,
+          ...(config.defaultPasswordCheckJob || {}),
+          intervalDays: normalizeIntervalDays(
+            config.defaultPasswordCheckJob?.intervalDays ??
+              currentConfig.defaultPasswordCheckJob?.intervalDays,
+            DEFAULT_DEFAULT_PASSWORD_CHECK_INTERVAL_DAYS
           ),
         },
       };

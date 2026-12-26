@@ -3,6 +3,7 @@ import type {
   AdminStudentsFilterState,
   AdminSyncTarget,
   ColumnPresetKey,
+  DefaultPasswordCheckStatus,
 } from '../types/adminStudents.types';
 
 export interface ColumnDefinition {
@@ -26,6 +27,7 @@ export const ADMIN_STUDENT_COLUMNS: ColumnDefinition[] = [
   { key: 'accountStatus', label: 'Tài Khoản', group: 'ACCOUNT', minWidth: '145px' },
   { key: 'accountRoles', label: 'Vai Trò', group: 'ACCOUNT', minWidth: '130px' },
   { key: 'lastLogin', label: 'Đăng Nhập Cuối', group: 'ACCOUNT', minWidth: '145px' },
+  { key: 'qldttxDefaultPwd', label: 'MK Mặc Định QLDTTX', group: 'ACCOUNT', minWidth: '175px' },
   { key: 'portalQldttx', label: 'QLDTTX / QLHT', group: 'PORTAL', minWidth: '130px' },
   { key: 'portalSlink', label: 'S-Link', group: 'PORTAL', minWidth: '120px' },
   { key: 'portalLms', label: 'LMS PTTC1', group: 'PORTAL', minWidth: '120px' },
@@ -53,6 +55,7 @@ export const COLUMN_PRESETS: Record<
       'accountStatus',
       'accountRoles',
       'lastLogin',
+      'qldttxDefaultPwd',
       'portalQldttx',
       'portalSlink',
       'portalLms',
@@ -86,6 +89,7 @@ export const COLUMN_PRESETS: Record<
       'soDienThoai',
       'accountStatus',
       'accountRoles',
+      'qldttxDefaultPwd',
       'lastLogin',
       'createdAt',
     ],
@@ -95,6 +99,7 @@ export const COLUMN_PRESETS: Record<
     columns: [
       'maLop',
       'accountStatus',
+      'qldttxDefaultPwd',
       'portalQldttx',
       'portalSlink',
       'portalLms',
@@ -138,6 +143,7 @@ export const DEFAULT_ADMIN_STUDENTS_FILTERS: AdminStudentsFilterState = {
   slinkStatus: 'ALL',
   lmsStatus: 'ALL',
   telegramState: 'ALL',
+  defaultPwdStatus: 'ALL',
   hasExams: 'ALL',
   hasGrades: 'ALL',
   sortBy: 'maLop',
@@ -160,6 +166,37 @@ export const STUDENT_STATUS_LABELS: Record<string, { label: string; colorClass: 
   CHUYEN_LOP: {
     label: 'Chuyển lớp',
     colorClass: 'bg-sky-50 text-sky-700 border-sky-200',
+  },
+};
+
+export const DEFAULT_PASSWORD_STATUS_LABELS: Record<
+  DefaultPasswordCheckStatus,
+  { label: string; shortLabel: string; colorClass: string }
+> = {
+  USING_DEFAULT: {
+    label: 'Đang dùng MK mặc định',
+    shortLabel: 'Dùng MK mặc định',
+    colorClass: 'bg-rose-50 text-rose-700 border-rose-200',
+  },
+  CHANGED: {
+    label: 'Đã đổi mật khẩu',
+    shortLabel: 'Đã đổi MK',
+    colorClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  },
+  UNCHECKED: {
+    label: 'Chưa kiểm tra',
+    shortLabel: 'Chưa kiểm tra',
+    colorClass: 'bg-slate-50 text-slate-600 border-slate-200',
+  },
+  INVALID_DOB: {
+    label: 'Thiếu/Sai ngày sinh',
+    shortLabel: 'Thiếu/Sai NS',
+    colorClass: 'bg-amber-50 text-amber-700 border-amber-200',
+  },
+  ERROR: {
+    label: 'Lỗi kiểm tra',
+    shortLabel: 'Lỗi kiểm tra',
+    colorClass: 'bg-orange-50 text-orange-700 border-orange-200',
   },
 };
 

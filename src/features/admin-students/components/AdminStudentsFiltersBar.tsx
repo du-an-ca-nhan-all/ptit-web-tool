@@ -15,6 +15,7 @@ import {
   ADMIN_STUDENT_COLUMNS,
   COLUMN_PRESETS,
   DEFAULT_ADMIN_STUDENTS_FILTERS,
+  DEFAULT_PASSWORD_STATUS_LABELS,
   STUDENT_STATUS_LABELS,
 } from '../constants/columns';
 import type {
@@ -151,6 +152,12 @@ export function AdminStudentsFiltersBar({
         NONE: 'Telegram: Chưa cấu hình',
       };
       chips.push({ key: 'telegramState', label: tgMap[filters.telegramState] });
+    }
+    if (filters.defaultPwdStatus !== 'ALL') {
+      const dpLabel =
+        DEFAULT_PASSWORD_STATUS_LABELS[filters.defaultPwdStatus]?.label ||
+        filters.defaultPwdStatus;
+      chips.push({ key: 'defaultPwdStatus', label: `MK mặc định QLDT: ${dpLabel}` });
     }
     if (filters.hasExams !== 'ALL') {
       chips.push({
@@ -405,6 +412,19 @@ export function AdminStudentsFiltersBar({
               <option value="NEVER">Chưa từng đăng nhập</option>
               <option value="LAST_7D">Hoạt động 7 ngày qua</option>
               <option value="LAST_30D">Hoạt động 30 ngày qua</option>
+            </select>
+            <select
+              value={filters.defaultPwdStatus}
+              onChange={(e) => onUpdateFilter('defaultPwdStatus', e.target.value as any)}
+              className={SELECT_CLASS}
+              aria-label="Lọc theo trạng thái mật khẩu mặc định QLDTTX"
+            >
+              <option value="ALL">MK mặc định QLDTTX: Tất cả</option>
+              <option value="USING_DEFAULT">Đang dùng MK mặc định</option>
+              <option value="CHANGED">Đã đổi mật khẩu</option>
+              <option value="UNCHECKED">Chưa kiểm tra</option>
+              <option value="INVALID_DOB">Thiếu/Sai ngày sinh</option>
+              <option value="ERROR">Lỗi kiểm tra</option>
             </select>
           </div>
 

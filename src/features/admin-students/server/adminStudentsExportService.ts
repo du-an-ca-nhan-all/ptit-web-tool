@@ -1,5 +1,5 @@
 import { buildXlsxBuffer, type XlsxColumnSpec } from '@/src/lib/xlsx-export';
-import { STUDENT_STATUS_LABELS } from '../constants/columns';
+import { DEFAULT_PASSWORD_STATUS_LABELS, STUDENT_STATUS_LABELS } from '../constants/columns';
 import type { AdminStudentRow, PortalConnectionStatus } from '../types/adminStudents.types';
 
 function formatDateTimeVn(iso?: string | null): string {
@@ -61,6 +61,8 @@ export const ADMIN_STUDENTS_EXPORT_COLUMNS: XlsxColumnSpec[] = [
   { header: 'Mật khẩu hệ thống', width: 16 },
   { header: 'Vai trò', width: 20 },
   { header: 'Đăng nhập gần nhất', width: 20 },
+  { header: 'MK mặc định QLDTTX', width: 22 },
+  { header: 'Kiểm tra MK mặc định lúc', width: 22 },
   { header: 'Cổng QLDTTX/QLHT', width: 16 },
   { header: 'Cổng S-Link', width: 15 },
   { header: 'Cổng LMS PTTC1', width: 16 },
@@ -111,6 +113,9 @@ export function buildAdminStudentsExportXlsx(students: AdminStudentRow[]): Buffe
       !s.account.exists ? 'Chưa có' : s.account.hasPassword ? 'Đã đặt' : 'Chưa đặt',
       formatRolesVn(s.account.roles),
       formatDateTimeVn(s.account.lastLogin),
+      DEFAULT_PASSWORD_STATUS_LABELS[s.defaultPasswordCheck?.status || 'UNCHECKED']?.label ||
+        'Chưa kiểm tra',
+      formatDateTimeVn(s.defaultPasswordCheck?.checkedAt),
       formatPortalStatusVn(s.portals.qldttx.status),
       formatPortalStatusVn(s.portals.slink.status),
       formatPortalStatusVn(s.portals.lms.status),

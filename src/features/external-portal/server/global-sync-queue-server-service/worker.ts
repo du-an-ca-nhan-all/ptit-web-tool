@@ -120,15 +120,16 @@ export async function processGlobalSyncQueue(specificBatchId?: string) {
   }
 
   isGlobalSyncWorkerRunning = true;
-  const CONCURRENCY = 2; // Xử lý 2 sinh viên cùng lúc để tránh nghẽn & tránh bị chặn IP
-  const DELAY_BETWEEN_CHUNKS_MS = 600; // Nghỉ 600ms giữa các chunk
+  const CONCURRENCY = 2; // Xử lý 2 sinh viên cùng lúc cho các job đồng bộ chuẩn
+  const DELAY_BETWEEN_CHUNKS_MS = 600; // Nghỉ 600ms giữa các chunk chuẩn
+  const DEFAULT_PASSWORD_ITEM_DELAY_MS = 1200; // Nghỉ 1200ms giữa từng lượt kiểm tra MK mặc định (FR-008)
 
   try {
     let hasMore = true;
 
     while (hasMore) {
       // 1. Lấy các item đang QUEUED theo thứ tự thời gian tạo (FIFO)
-      const queuedItems = await prisma.globalSyncQueueItem.findMany({
+      const fetchedItems = await prisma.globalSyncQueueItem.findMany({
         where: {
           status: 'QUEUED',
           ...(specificBatchId ? { batchId: specificBatchId } : {}),
@@ -138,10 +139,16 @@ export async function processGlobalSyncQueue(specificBatchId?: string) {
         include: { batch: true },
       });
 
-      if (queuedItems.length === 0) {
+      if (fetchedItems.length === 0) {
         hasMore = false;
         break;
       }
+
+      // Job 8 (CHECK_DEFAULT_PASSWORD) bắt buộc chạy tuần tự 1 sinh viên/lượt với khoảng nghỉ an toàn (FR-008)
+      const isDefaultPwdTurn = fetchedItems[0].jobType === 'CHECK_DEFAULT_PASSWORD';
+      const queuedItems = isDefaultPwdTurn
+        ? [fetchedItems[0]]
+        : fetchedItems.filter((item) => item.jobType !== 'CHECK_DEFAULT_PASSWORD');
 
       // Đánh dấu chuyển sang RUNNING và tăng số lần thử (attempts)
       const itemIds = queuedItems.map((i) => i.id);
@@ -161,7 +168,7 @@ export async function processGlobalSyncQueue(specificBatchId?: string) {
         data: { status: 'PROCESSING', startedAt: new Date() },
       });
 
-      // 2. Chạy đồng thời cho từng item trong chunk
+      // 2. Thực thi (tuần tự cho Job 8, đồng thời 2 luồng cho các job chuẩn)
       await Promise.all(
         queuedItems.map(async (item) => {
           await processSingleGlobalSyncItem(item);
@@ -173,8 +180,9 @@ export async function processGlobalSyncQueue(specificBatchId?: string) {
         await recalculateGlobalBatchCounts(bId);
       }
 
-      // Nghỉ nhẹ giữa các chunk
-      await new Promise((resolve) => setTimeout(resolve, DELAY_BETWEEN_CHUNKS_MS));
+      // Nghỉ nhẹ giữa các lượt để bảo vệ cổng trường
+      const delayMs = isDefaultPwdTurn ? DEFAULT_PASSWORD_ITEM_DELAY_MS : DELAY_BETWEEN_CHUNKS_MS;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
   } catch (err) {
     console.error('[GlobalSyncQueueWorker] Fatal error:', err);

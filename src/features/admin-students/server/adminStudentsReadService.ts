@@ -1,6 +1,7 @@
 import { prisma } from '@/src/lib/prisma';
 import { getUserRoles } from '@/src/lib/auth';
 import { cleanProfileString } from '@/src/features/external-portal/server/qldttx-server-service/profileSanitizer';
+import { normalizeDefaultPasswordStatus } from '@/src/features/external-portal/utils/defaultPasswordNormalizer';
 import type {
   AdminStudentDeleteGuard,
   AdminStudentDetail,
@@ -248,6 +249,11 @@ export function mapRawStudentToAdminRow(
           lastLogin: null,
           createdAt: null,
         },
+    defaultPasswordCheck: {
+      status: normalizeDefaultPasswordStatus(s.qldttxDefaultPwdStatus),
+      checkedAt: s.qldttxDefaultPwdCheckedAt ? s.qldttxDefaultPwdCheckedAt.toISOString() : null,
+      error: cleanProfileString(s.qldttxDefaultPwdError),
+    },
     portals,
     telegram,
     academic: {

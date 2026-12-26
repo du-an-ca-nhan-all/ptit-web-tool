@@ -3,6 +3,7 @@ import {
   EnqueueGlobalSyncOptions,
   GLOBAL_JOB_DEFINITIONS,
 } from '../../types/globalSyncQueue.types';
+import { normalizeDobToDefaultPassword } from '../../utils/defaultPasswordNormalizer';
 import { processGlobalSyncQueue } from './worker';
 
 /**
@@ -96,6 +97,16 @@ export async function enqueueSingleGlobalJobType(options: EnqueueGlobalSyncOptio
           'Đang có một đợt Quét SĐT & Email từ TKB chưa hoàn tất. Vui lòng chờ đợt hiện tại kết thúc hoặc hủy hàng đợi trước khi tạo đợt mới.',
       };
     }
+  }
+
+  // JOB 8: Kiểm tra mật khẩu mặc định QLDTTX cho toàn bộ sinh viên chưa có tài khoản trong hệ thống
+  if (options.jobType === 'CHECK_DEFAULT_PASSWORD') {
+    return await enqueueDefaultPasswordCheckBatch({
+      options,
+      triggeredBy,
+      scheduledTime,
+      forceRescan,
+    });
   }
 
   // 1. Xác định danh sách sinh viên mục tiêu theo từng loại hệ thống liên kết:
@@ -220,5 +231,184 @@ export async function enqueueSingleGlobalJobType(options: EnqueueGlobalSyncOptio
     jobType: options.jobType,
     forceRescan,
     totalItems: usernames.length,
+  };
+}
+
+/**
+ * Đưa Job 8 (CHECK_DEFAULT_PASSWORD) vào hàng đợi:
+ * - Chặn chạy chồng chéo (FR-008)
+ * - Phạm vi: toàn bộ sinh viên CHƯA CÓ tài khoản hệ thống (`user: { is: null }`) (Q1, FR-003)
+ * - Sinh viên thiếu/sai ngày sinh được đánh dấu trực tiếp `INVALID_DOB` (không gửi request lên cổng trường)
+ * - Chế độ mặc định (`forceRescan=false`): bỏ qua nhóm `CHANGED`, tự động kiểm tra lại `USING_DEFAULT`,
+ *   `UNCHECKED`, `ERROR`, và `INVALID_DOB` đã được bổ sung ngày sinh hợp lệ (Q2, FR-006)
+ * - Chế độ "Kiểm tra lại toàn bộ" (`forceRescan=true`): kiểm tra lại mọi SV chưa có tài khoản hệ thống có ngày sinh hợp lệ (FR-007)
+ */
+async function enqueueDefaultPasswordCheckBatch(params: {
+  options: EnqueueGlobalSyncOptions;
+  triggeredBy: string;
+  scheduledTime: string;
+  forceRescan: boolean;
+}) {
+  const { options, triggeredBy, scheduledTime, forceRescan } = params;
+  const jobDef = GLOBAL_JOB_DEFINITIONS.CHECK_DEFAULT_PASSWORD;
+
+  const activeBatch = await prisma.globalSyncBatch.findFirst({
+    where: {
+      jobType: 'CHECK_DEFAULT_PASSWORD',
+      status: { in: ['PENDING', 'PROCESSING'] },
+    },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true },
+  });
+
+  if (activeBatch) {
+    return {
+      success: false,
+      alreadyRunning: true,
+      batchId: activeBatch.id,
+      jobType: 'CHECK_DEFAULT_PASSWORD' as const,
+      forceRescan,
+      totalItems: 0,
+      message:
+        'Đang có một đợt Kiểm tra Mật khẩu mặc định QLDTTX chưa hoàn tất. Vui lòng chờ đợt hiện tại kết thúc hoặc hủy hàng đợi trước khi tạo đợt mới.',
+    };
+  }
+
+  const targetUpperList =
+    options.targetUsernames && options.targetUsernames.length > 0
+      ? Array.from(new Set(options.targetUsernames.map((u) => u.trim().toUpperCase()).filter(Boolean)))
+      : null;
+
+  const candidates = await prisma.student.findMany({
+    where: {
+      user: { is: null },
+      ...(targetUpperList ? { maSV: { in: targetUpperList } } : {}),
+    },
+    select: {
+      id: true,
+      maSV: true,
+      hoTen: true,
+      hoLot: true,
+      ten: true,
+      ngaySinh: true,
+      qldttxDefaultPwdStatus: true,
+    },
+    orderBy: [{ maLop: 'asc' }, { maSV: 'asc' }],
+  });
+
+  const now = new Date();
+  const eligibleStudents: Array<{ maSV: string; fullName: string }> = [];
+  const invalidDobUpdates: Array<{ id: number; reason: string }> = [];
+  let skippedChangedCount = 0;
+
+  for (const st of candidates) {
+    const dobRes = normalizeDobToDefaultPassword(st.ngaySinh);
+    if (!dobRes.valid) {
+      if (st.qldttxDefaultPwdStatus !== 'INVALID_DOB' || forceRescan) {
+        invalidDobUpdates.push({ id: st.id, reason: dobRes.reason || 'Ngày sinh không hợp lệ' });
+      }
+      continue;
+    }
+
+    if (!forceRescan && st.qldttxDefaultPwdStatus === 'CHANGED') {
+      skippedChangedCount += 1;
+      continue;
+    }
+
+    const fullName = st.hoTen || `${st.hoLot || ''} ${st.ten || ''}`.trim() || st.maSV;
+    eligibleStudents.push({ maSV: st.maSV.toUpperCase(), fullName });
+  }
+
+  // Cập nhật trạng thái INVALID_DOB trực tiếp (không tạo request đăng nhập thừa lên cổng QLDTTX)
+  if (invalidDobUpdates.length > 0) {
+    const groupedByReason = new Map<string, number[]>();
+    for (const upd of invalidDobUpdates) {
+      const ids = groupedByReason.get(upd.reason) || [];
+      ids.push(upd.id);
+      groupedByReason.set(upd.reason, ids);
+    }
+    for (const [reason, ids] of groupedByReason.entries()) {
+      await prisma.student.updateMany({
+        where: { id: { in: ids } },
+        data: {
+          qldttxDefaultPwdStatus: 'INVALID_DOB',
+          qldttxDefaultPwdCheckedAt: now,
+          qldttxDefaultPwdError: reason,
+        },
+      });
+    }
+  }
+
+  if (eligibleStudents.length === 0) {
+    const extraNotes: string[] = [];
+    if (skippedChangedCount > 0) {
+      extraNotes.push(`${skippedChangedCount} SV đã xác nhận đổi mật khẩu`);
+    }
+    if (invalidDobUpdates.length > 0) {
+      extraNotes.push(`đã đánh dấu ${invalidDobUpdates.length} SV thiếu/sai ngày sinh`);
+    }
+    const suffix = extraNotes.length > 0 ? ` (${extraNotes.join(', ')})` : '';
+    return {
+      success: false,
+      message: `Không có sinh viên chưa có tài khoản hệ thống nào đủ điều kiện cần kiểm tra mới${suffix}.`,
+      totalItems: 0,
+      batchId: null,
+      jobType: 'CHECK_DEFAULT_PASSWORD' as const,
+      forceRescan,
+      invalidDobMarkedCount: invalidDobUpdates.length,
+      skippedChangedCount,
+    };
+  }
+
+  const nowVN = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Ho_Chi_Minh' }));
+  const dateStr = `${nowVN.getDate()}/${nowVN.getMonth() + 1}/${nowVN.getFullYear()}`;
+  const rescanSuffix = forceRescan ? ' [Kiểm tra lại toàn bộ]' : '';
+  const actionTitle =
+    options.title ||
+    `${jobDef.name}${rescanSuffix} (${scheduledTime ? `${scheduledTime} ` : ''}${dateStr})`;
+
+  const batch = await prisma.globalSyncBatch.create({
+    data: {
+      jobType: 'CHECK_DEFAULT_PASSWORD',
+      title: actionTitle,
+      triggeredBy,
+      scheduledTime,
+      forceRescan,
+      totalItems: eligibleStudents.length,
+      pendingCount: eligibleStudents.length,
+      status: 'PENDING',
+    },
+  });
+
+  await prisma.globalSyncQueueItem.createMany({
+    data: eligibleStudents.map((st) => ({
+      batchId: batch.id,
+      username: st.maSV,
+      studentName: st.fullName,
+      jobType: 'CHECK_DEFAULT_PASSWORD',
+      status: 'QUEUED',
+    })),
+  });
+
+  setImmediate(() => {
+    processGlobalSyncQueue(batch.id).catch((err) => {
+      console.error('[GlobalSyncQueueWorker] Lỗi xử lý hàng đợi Job 8:', err);
+    });
+  });
+
+  const detailNote =
+    skippedChangedCount > 0 || invalidDobUpdates.length > 0
+      ? ` (bỏ qua ${skippedChangedCount} SV đã đổi MK, đánh dấu ${invalidDobUpdates.length} SV thiếu/sai ngày sinh)`
+      : '';
+
+  return {
+    success: true,
+    message: `Đã đưa ${eligibleStudents.length} sinh viên vào Hàng Đợi [${jobDef.shortName}${rescanSuffix}]${detailNote} (Batch ID: ${batch.id})`,
+    batchId: batch.id,
+    jobType: 'CHECK_DEFAULT_PASSWORD' as const,
+    forceRescan,
+    totalItems: eligibleStudents.length,
+    invalidDobMarkedCount: invalidDobUpdates.length,
+    skippedChangedCount,
   };
 }

@@ -1,6 +1,7 @@
 import { GlobalNightlySyncConfigValue } from '@/src/lib/globalConfig';
 
 export const DEFAULT_CLASSMATE_CONTACTS_INTERVAL_DAYS = 10;
+export const DEFAULT_DEFAULT_PASSWORD_CHECK_INTERVAL_DAYS = 50;
 
 export function normalizeIntervalDays(value: unknown, fallback = DEFAULT_CLASSMATE_CONTACTS_INTERVAL_DAYS): number {
   const parsed = Number(value);
@@ -93,6 +94,17 @@ export function getNormalizedGlobalSyncConfig(
       lastSyncDate: rawConfig?.classmateContactsJob?.lastSyncDate || null,
       lastSyncAt: rawConfig?.classmateContactsJob?.lastSyncAt || null,
       lastStatus: rawConfig?.classmateContactsJob?.lastStatus || null,
+    },
+    defaultPasswordCheckJob: {
+      isEnabled: rawConfig?.defaultPasswordCheckJob?.isEnabled ?? true,
+      scheduleTime: rawConfig?.defaultPasswordCheckJob?.scheduleTime || '03:00', // 3h sáng định kỳ
+      intervalDays: normalizeIntervalDays(
+        rawConfig?.defaultPasswordCheckJob?.intervalDays,
+        DEFAULT_DEFAULT_PASSWORD_CHECK_INTERVAL_DAYS
+      ),
+      lastSyncDate: rawConfig?.defaultPasswordCheckJob?.lastSyncDate || null,
+      lastSyncAt: rawConfig?.defaultPasswordCheckJob?.lastSyncAt || null,
+      lastStatus: rawConfig?.defaultPasswordCheckJob?.lastStatus || null,
     },
     customJobs: rawConfig?.customJobs || {},
   };

@@ -10,6 +10,7 @@ import {
   Award,
   UserCheck,
   PhoneCall,
+  ShieldAlert,
 } from 'lucide-react';
 import { JobConfigKey, SyncConfigFormState } from './types';
 
@@ -27,6 +28,7 @@ interface JobConfigFieldSpec {
   subtitle: string;
   placeholder: string;
   showIntervalDays?: boolean;
+  defaultIntervalDays?: number;
   hoverBorderClass: string;
   iconBgClass: string;
   checkboxAccentClass: string;
@@ -107,11 +109,25 @@ const JOB_CONFIG_FIELDS: JobConfigFieldSpec[] = [
     subtitle: 'Độc lập với Đồng bộ Tất cả • Quét DSSV tổ học, bỏ qua tổ học đã quét',
     placeholder: '02:00',
     showIntervalDays: true,
+    defaultIntervalDays: 10,
     hoverBorderClass: 'hover:border-teal-300',
     iconBgClass: 'bg-teal-50 text-teal-600',
     checkboxAccentClass: 'accent-teal-600',
     inputFocusRingClass: 'focus:ring-teal-500',
     icon: <PhoneCall className="w-3.5 h-3.5 sm:w-4 sm:h-4" />,
+  },
+  {
+    key: 'defaultPasswordCheckJob',
+    title: 'Job 8: Kiểm Tra Mật Khẩu Mặc Định QLDTTX',
+    subtitle: 'Độc lập • Kiểm tra SV chưa có TK hệ thống dùng MK ngày sinh ddmmyyyy & bổ sung hồ sơ trống',
+    placeholder: '03:00',
+    showIntervalDays: true,
+    defaultIntervalDays: 50,
+    hoverBorderClass: 'hover:border-rose-300',
+    iconBgClass: 'bg-rose-50 text-rose-600',
+    checkboxAccentClass: 'accent-rose-600',
+    inputFocusRingClass: 'focus:ring-rose-500',
+    icon: <ShieldAlert className="w-3.5 h-3.5 sm:w-4 sm:h-4" />,
   },
 ];
 
@@ -237,14 +253,18 @@ export function SyncConfigModal({
                             type="number"
                             min={1}
                             max={365}
-                            value={jobState.intervalDays ?? 10}
+                            value={jobState.intervalDays ?? field.defaultIntervalDays ?? 10}
                             onChange={(e) => {
                               const parsed = parseInt(e.target.value, 10);
+                              const fallbackDays = field.defaultIntervalDays ?? 10;
                               onChangeConfigForm({
                                 ...configForm,
                                 [field.key]: {
                                   ...jobState,
-                                  intervalDays: Number.isFinite(parsed) && parsed >= 1 ? Math.min(365, parsed) : 10,
+                                  intervalDays:
+                                    Number.isFinite(parsed) && parsed >= 1
+                                      ? Math.min(365, parsed)
+                                      : fallbackDays,
                                 },
                               });
                             }}

@@ -28,6 +28,8 @@ export default function GlobalSyncQueueManager({
     config,
     scannedCourseGroupsCount,
     activeBatchContactsSummary,
+    defaultPasswordStats,
+    activeBatchDefaultPwdSummary,
     hasActiveJobs,
     isWorkerRunning,
     isLoading,
@@ -98,6 +100,7 @@ export default function GlobalSyncQueueManager({
       <QueueHeaderSection
         config={config}
         scannedCourseGroupsCount={scannedCourseGroupsCount}
+        defaultPasswordStats={defaultPasswordStats}
         hasActiveJobs={hasActiveJobs}
         isLoading={isLoading}
         isSubmitting={isSubmitting}
@@ -123,6 +126,7 @@ export default function GlobalSyncQueueManager({
           selectedBatchId={selectedBatchId}
           activeBatch={activeBatch}
           activeBatchContactsSummary={activeBatchContactsSummary}
+          activeBatchDefaultPwdSummary={activeBatchDefaultPwdSummary}
           batchProgress={batchProgress}
           stats={stats}
           isWorkerRunning={isWorkerRunning}

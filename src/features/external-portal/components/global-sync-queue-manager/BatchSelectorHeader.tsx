@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import {
   ClassmateContactsBatchSummary,
+  DefaultPasswordBatchSummary,
   GlobalSyncBatchItem,
   GlobalSyncStats,
 } from '../../hooks/useGlobalSyncQueue';
@@ -19,6 +20,7 @@ interface BatchSelectorHeaderProps {
   selectedBatchId: string | null;
   activeBatch: GlobalSyncBatchItem | null;
   activeBatchContactsSummary?: ClassmateContactsBatchSummary | null;
+  activeBatchDefaultPwdSummary?: DefaultPasswordBatchSummary | null;
   batchProgress: number;
   stats: GlobalSyncStats;
   isWorkerRunning: boolean;
@@ -36,6 +38,7 @@ export function BatchSelectorHeader({
   selectedBatchId,
   activeBatch,
   activeBatchContactsSummary,
+  activeBatchDefaultPwdSummary,
   batchProgress,
   stats,
   isWorkerRunning,
@@ -231,6 +234,41 @@ export function BatchSelectorHeader({
                 <span className="text-slate-400 block text-[10px]">Bổ sung Email</span>
                 <strong className="text-sky-700 font-mono text-xs">
                   {activeBatchContactsSummary.emailsFilledCount}
+                </strong>
+              </div>
+            </div>
+          )}
+
+          {activeBatch.jobType === 'CHECK_DEFAULT_PASSWORD' && activeBatchDefaultPwdSummary && (
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t border-slate-200/70 text-[11px]">
+              <div className="bg-white rounded-lg px-2.5 py-1.5 border border-rose-200">
+                <span className="text-slate-400 block text-[10px]">Dùng MK mặc định</span>
+                <strong className="text-rose-700 font-mono text-xs">
+                  {activeBatchDefaultPwdSummary.usingDefaultCount}
+                </strong>
+              </div>
+              <div className="bg-white rounded-lg px-2.5 py-1.5 border border-emerald-200">
+                <span className="text-slate-400 block text-[10px]">Đã đổi MK</span>
+                <strong className="text-emerald-700 font-mono text-xs">
+                  {activeBatchDefaultPwdSummary.changedCount}
+                </strong>
+              </div>
+              <div className="bg-white rounded-lg px-2.5 py-1.5 border border-indigo-200">
+                <span className="text-slate-400 block text-[10px]">Bổ sung hồ sơ</span>
+                <strong className="text-indigo-700 font-mono text-xs">
+                  {activeBatchDefaultPwdSummary.profileEnrichedCount}
+                </strong>
+              </div>
+              <div className="bg-white rounded-lg px-2.5 py-1.5 border border-slate-200">
+                <span className="text-slate-400 block text-[10px]">Bỏ qua</span>
+                <strong className="text-slate-700 font-mono text-xs">
+                  {activeBatchDefaultPwdSummary.skippedCount}
+                </strong>
+              </div>
+              <div className="bg-white rounded-lg px-2.5 py-1.5 border border-amber-200 col-span-2 sm:col-span-1">
+                <span className="text-slate-400 block text-[10px]">Lỗi kết nối</span>
+                <strong className="text-amber-700 font-mono text-xs">
+                  {activeBatchDefaultPwdSummary.errorCount}
                 </strong>
               </div>
             </div>

@@ -17,7 +17,8 @@ export type JobConfigKey =
   | 'examsJob'
   | 'slinkGradesJob'
   | 'profileJob'
-  | 'classmateContactsJob';
+  | 'classmateContactsJob'
+  | 'defaultPasswordCheckJob';
 
 export interface SyncConfigFormState {
   isEnabled: boolean;
@@ -28,4 +29,5 @@ export interface SyncConfigFormState {
   slinkGradesJob: JobScheduleFormItem;
   profileJob: JobScheduleFormItem;
   classmateContactsJob: JobScheduleFormItem;
+  defaultPasswordCheckJob: JobScheduleFormItem;
 }
