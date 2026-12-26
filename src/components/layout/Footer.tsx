@@ -11,6 +11,7 @@ import {
   Copy,
   ExternalLink,
 } from 'lucide-react';
+import BuildInfoBadge from '../common/BuildInfoBadge';
 
 export default function Footer() {
   const [copied, setCopied] = useState<string | null>(null);
@@ -186,6 +187,9 @@ export default function Footer() {
             </a>
           </div>
         </div>
+
+        {/* Last Build Info (auto-converted to viewer timezone) */}
+        <BuildInfoBadge variant="footer" />
       </div>
     </footer>
   );

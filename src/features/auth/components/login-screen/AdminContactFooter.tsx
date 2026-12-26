@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Phone, ShieldCheck, Send } from 'lucide-react';
+import BuildInfoBadge from '../../../../components/common/BuildInfoBadge';
 
 export default function AdminContactFooter() {
   return (
@@ -42,6 +43,7 @@ export default function AdminContactFooter() {
           <span>FB: lethanh9398</span>
         </a>
       </div>
+      <BuildInfoBadge variant="compact" />
     </div>
   );
 }
