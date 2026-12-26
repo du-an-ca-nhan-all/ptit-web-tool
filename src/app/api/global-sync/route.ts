@@ -17,6 +17,10 @@ import {
   DEFAULT_DEFAULT_PASSWORD_CHECK_INTERVAL_DAYS,
   normalizeIntervalDays,
 } from '@/src/features/external-portal/server/global-sync-queue-server-service/config';
+import {
+  normalizeTodayExamsJobConfig,
+  validateTodayExamsWindow,
+} from '@/src/features/external-portal/utils/todayExamScanWindow';
 import { setGlobalConfig, GLOBAL_CONFIG_KEYS, GlobalNightlySyncConfigValue } from '@/src/lib/globalConfig';
 import { logActivity } from '@/src/features/activity-logs/server/activityLogServerService';
 import { ACTIVITY_LOG_ACTIONS } from '@/src/features/activity-logs/types/activityLogActions';
@@ -212,6 +216,41 @@ export async function POST(req: NextRequest) {
     // 7. ACTION: UPDATE_CONFIG (Cập nhật cài đặt lịch chạy riêng cho từng Job)
     if (action === 'UPDATE_CONFIG' && config) {
       const currentConfig = (await getGlobalSyncQueueStatus()).config;
+      const existingTodayExams = normalizeTodayExamsJobConfig(currentConfig.todayExamsJob);
+      let nextTodayExamsJob = existingTodayExams;
+
+      if (config.todayExamsJob && typeof config.todayExamsJob === 'object') {
+        const candidateStart =
+          config.todayExamsJob.startTime !== undefined
+            ? config.todayExamsJob.startTime
+            : existingTodayExams.startTime;
+        const candidateEnd =
+          config.todayExamsJob.endTime !== undefined
+            ? config.todayExamsJob.endTime
+            : existingTodayExams.endTime;
+
+        const windowValidation = validateTodayExamsWindow({
+          startTime: candidateStart,
+          endTime: candidateEnd,
+        });
+
+        if (!windowValidation.valid) {
+          return NextResponse.json(
+            { success: false, error: windowValidation.error },
+            { status: 400 }
+          );
+        }
+
+        nextTodayExamsJob = {
+          isEnabled:
+            config.todayExamsJob.isEnabled !== undefined
+              ? Boolean(config.todayExamsJob.isEnabled)
+              : existingTodayExams.isEnabled,
+          startTime: windowValidation.startTime,
+          endTime: windowValidation.endTime,
+        };
+      }
+
       const newConfig: GlobalNightlySyncConfigValue = {
         ...currentConfig,
         ...config,
@@ -231,6 +270,7 @@ export async function POST(req: NextRequest) {
           ...currentConfig.examsJob,
           ...(config.examsJob || {}),
         },
+        todayExamsJob: nextTodayExamsJob,
         slinkGradesJob: {
           ...currentConfig.slinkGradesJob,
           ...(config.slinkGradesJob || {}),

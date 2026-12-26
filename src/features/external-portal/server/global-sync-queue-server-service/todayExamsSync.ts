@@ -1,5 +1,16 @@
 import { prisma } from '@/src/lib/prisma';
+import type { TodayExamsSyncWindowConfig } from '@/src/lib/globalConfig';
+import {
+  evaluateTodayExamsSyncGuard,
+  type TodayExamsSyncSkipReason,
+} from '../../utils/todayExamScanWindow';
 import { enqueueSingleGlobalJobType } from './enqueue';
+
+export interface CheckAndQueueTodayExamsResult {
+  queuedCount: number;
+  usernames: string[];
+  skippedReason?: TodayExamsSyncSkipReason;
+}
 
 function computeUsernameIntervalMs(username: string): number {
   let hash = 0;
@@ -47,14 +58,25 @@ async function isStudentDueForTodayExamSync(params: {
 
 /**
  * Quét và kiểm tra các sinh viên có ca thi HÔM NAY.
- * Định kỳ 20 đến 30 phút (ngẫu nhiên hóa theo từng sinh viên) sẽ cho vào hàng đợi Global
+ * Định kỳ 20 đến 30 phút (ngẫu nhiên hóa theo từng sinh viên) trong khung giờ cấu hình
+ * (mặc định 07:00–20:00 giờ Việt Nam, có thể bật/tắt độc lập) sẽ cho vào hàng đợi Global
  * để worker quét và kiểm tra dần dần (rate limit), tránh dồn ồ ạt lên máy chủ QLDTTX.
  */
 export async function checkAndQueueTodayExamsSync(
   currentDateStr: string,
-  nowVN: Date
-): Promise<{ queuedCount: number; usernames: string[] }> {
+  nowVN: Date,
+  windowConfig?: Partial<TodayExamsSyncWindowConfig> | null
+): Promise<CheckAndQueueTodayExamsResult> {
   try {
+    const guard = evaluateTodayExamsSyncGuard({ nowVN, windowConfig });
+    if (!guard.allowed) {
+      return {
+        queuedCount: 0,
+        usernames: [],
+        skippedReason: guard.reason,
+      };
+    }
+
     const d = String(nowVN.getDate()).padStart(2, '0');
     const m = String(nowVN.getMonth() + 1).padStart(2, '0');
     const y = nowVN.getFullYear();

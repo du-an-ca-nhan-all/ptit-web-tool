@@ -17,6 +17,7 @@ import { StatsOverviewCards } from './global-sync-queue-manager/StatsOverviewCar
 import { BatchSelectorHeader } from './global-sync-queue-manager/BatchSelectorHeader';
 import { QueueItemsList } from './global-sync-queue-manager/QueueItemsList';
 import { SyncConfigModal } from './global-sync-queue-manager/SyncConfigModal';
+import { validateTodayExamsWindow } from '../utils/todayExamScanWindow';
 
 export default function GlobalSyncQueueManager({
   currentUser: _currentUser,
@@ -55,12 +56,14 @@ export default function GlobalSyncQueueManager({
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isConfigOpen, setIsConfigOpen] = useState<boolean>(false);
+  const [todayExamsValidationError, setTodayExamsValidationError] = useState<string | null>(null);
   const [configForm, setConfigForm] = useState<SyncConfigFormState>(() =>
     buildConfigFormFromConfig(config)
   );
 
   const openConfigModal = () => {
     setConfigForm(buildConfigFormFromConfig(config));
+    setTodayExamsValidationError(null);
     setIsConfigOpen(true);
   };
 
@@ -81,10 +84,30 @@ export default function GlobalSyncQueueManager({
 
   const handleSaveConfig = async (e: React.FormEvent) => {
     e.preventDefault();
+    const validation = validateTodayExamsWindow({
+      startTime: configForm.todayExamsJob.startTime,
+      endTime: configForm.todayExamsJob.endTime,
+    });
+    if (!validation.valid) {
+      setTodayExamsValidationError(validation.error);
+      return;
+    }
+
+    setTodayExamsValidationError(null);
     try {
-      await updateConfig(configForm);
+      await updateConfig({
+        ...configForm,
+        todayExamsJob: {
+          isEnabled: configForm.todayExamsJob.isEnabled,
+          startTime: validation.startTime,
+          endTime: validation.endTime,
+        },
+      });
       setIsConfigOpen(false);
-    } catch (caughtError) {
+    } catch (caughtError: any) {
+      if (caughtError?.message) {
+        setTodayExamsValidationError(caughtError.message);
+      }
       console.warn(`[GlobalSyncQueueManager] Non-fatal error:`, caughtError);
     }
   };
@@ -154,10 +177,17 @@ export default function GlobalSyncQueueManager({
       {isConfigOpen && (
         <SyncConfigModal
           configForm={configForm}
+          todayExamsValidationError={todayExamsValidationError}
           isSubmitting={isSubmitting}
-          onChangeConfigForm={setConfigForm}
+          onChangeConfigForm={(next) => {
+            setConfigForm(next);
+            if (todayExamsValidationError) setTodayExamsValidationError(null);
+          }}
           onSaveConfig={handleSaveConfig}
-          onClose={() => setIsConfigOpen(false)}
+          onClose={() => {
+            setTodayExamsValidationError(null);
+            setIsConfigOpen(false);
+          }}
         />
       )}
     </div>

@@ -88,7 +88,8 @@ export const GLOBAL_JOB_DEFINITIONS: Record<
     key: 'SYNC_TODAY_EXAMS',
     name: 'Quét Ca Thi Hôm Nay (QLDTTX)',
     shortName: 'Quét ca thi hôm nay',
-    description: 'Kiểm tra biến động phòng thi / ca thi hôm nay cho sinh viên có lịch thi (20-30 phút/lần)',
+    description:
+      'Kiểm tra biến động phòng thi / ca thi hôm nay cho sinh viên có lịch thi (20-30 phút/lần, mặc định 07:00–20:00 giờ VN)',
     icon: 'Flame',
   },
   SYNC_ALL: {

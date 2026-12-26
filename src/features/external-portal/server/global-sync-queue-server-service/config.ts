@@ -1,4 +1,5 @@
 import { GlobalNightlySyncConfigValue } from '@/src/lib/globalConfig';
+import { normalizeTodayExamsJobConfig } from '../../utils/todayExamScanWindow';
 
 export const DEFAULT_CLASSMATE_CONTACTS_INTERVAL_DAYS = 10;
 export const DEFAULT_DEFAULT_PASSWORD_CHECK_INTERVAL_DAYS = 50;
@@ -70,6 +71,7 @@ export function getNormalizedGlobalSyncConfig(
       lastSyncAt: rawConfig?.examsJob?.lastSyncAt || null,
       lastStatus: rawConfig?.examsJob?.lastStatus || null,
     },
+    todayExamsJob: normalizeTodayExamsJobConfig(rawConfig?.todayExamsJob),
     slinkGradesJob: {
       isEnabled: rawConfig?.slinkGradesJob?.isEnabled ?? true,
       scheduleTime: rawConfig?.slinkGradesJob?.scheduleTime || '23:00', // 23h đêm hàng ngày

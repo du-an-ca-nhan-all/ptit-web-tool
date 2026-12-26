@@ -12,6 +12,10 @@ import {
 import { GlobalNightlySyncConfigValue } from '@/src/lib/globalConfig';
 import { GlobalJobType } from '../../types/globalSyncQueue.types';
 import type { DefaultPasswordGlobalStats } from '../../hooks/useGlobalSyncQueue';
+import {
+  formatTodayExamsWindowRange,
+  normalizeTodayExamsJobConfig,
+} from '../../utils/todayExamScanWindow';
 import { QuickActionTriggerCards } from './QuickActionTriggerCards';
 
 interface QueueHeaderSectionProps {
@@ -41,6 +45,8 @@ export function QueueHeaderSection({
   onRefreshQueueData,
   onEnqueueJob,
 }: QueueHeaderSectionProps) {
+  const normalizedTodayExams = normalizeTodayExamsJobConfig(config?.todayExamsJob);
+  const todayExamsRange = formatTodayExamsWindowRange(normalizedTodayExams);
   return (
     <div className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 border border-slate-200 shadow-sm relative overflow-hidden">
       <div className="absolute -top-12 -right-12 w-64 h-64 bg-indigo-50 rounded-full blur-3xl opacity-70 pointer-events-none" />
@@ -76,6 +82,11 @@ export function QueueHeaderSection({
             <strong className="text-emerald-600 font-semibold"> 2. Điểm &amp; GPA ({config?.gradesJob?.scheduleTime || '22:00'})</strong>,
             <strong className="text-purple-600 font-semibold"> 3. LMS ({config?.lmsJob?.scheduleTime || '22:00'})</strong>,
             <strong className="text-amber-600 font-semibold"> 4. Lịch thi ({config?.examsJob?.scheduleTime || '07:00'})</strong>,
+            <strong className="text-orange-600 font-semibold">
+              {' '}Quét biến động ca thi hôm nay (
+              {normalizedTodayExams.isEnabled ? `20–30p/lần, ${todayExamsRange}` : `tắt, ${todayExamsRange}`}
+              )
+            </strong>,
             <strong className="text-violet-600 font-semibold"> 5. S-Link ({config?.slinkGradesJob?.scheduleTime || '23:00'})</strong>,
             <strong className="text-sky-600 font-semibold"> 6. Hồ sơ SV ({config?.profileJob?.scheduleTime || '22:30'})</strong>, và
             <strong className="text-teal-600 font-semibold">

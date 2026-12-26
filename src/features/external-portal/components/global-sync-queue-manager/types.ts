@@ -10,6 +10,12 @@ export interface JobScheduleFormItem {
   intervalDays?: number;
 }
 
+export interface TodayExamsWindowFormItem {
+  isEnabled: boolean;
+  startTime: string;
+  endTime: string;
+}
+
 export type JobConfigKey =
   | 'timetableJob'
   | 'gradesJob'
@@ -26,6 +32,7 @@ export interface SyncConfigFormState {
   gradesJob: JobScheduleFormItem;
   lmsJob: JobScheduleFormItem;
   examsJob: JobScheduleFormItem;
+  todayExamsJob: TodayExamsWindowFormItem;
   slinkGradesJob: JobScheduleFormItem;
   profileJob: JobScheduleFormItem;
   classmateContactsJob: JobScheduleFormItem;

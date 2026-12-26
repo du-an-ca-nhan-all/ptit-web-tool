@@ -13,9 +13,11 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { JobConfigKey, SyncConfigFormState } from './types';
+import { TodayExamsWindowConfigCard } from './TodayExamsWindowConfigCard';
 
 interface SyncConfigModalProps {
   configForm: SyncConfigFormState;
+  todayExamsValidationError?: string | null;
   isSubmitting: boolean;
   onChangeConfigForm: (next: SyncConfigFormState) => void;
   onSaveConfig: (e: React.FormEvent) => void;
@@ -72,8 +74,8 @@ const JOB_CONFIG_FIELDS: JobConfigFieldSpec[] = [
   },
   {
     key: 'examsJob',
-    title: 'Job 4: Lịch Thi QLDTTX & Biến Động',
-    subtitle: 'Quét 7h sáng & quét 20-30p nếu có ca thi hôm nay',
+    title: 'Job 4: Lịch Thi QLDTTX Hằng Ngày',
+    subtitle: 'Đồng bộ lịch thi & phòng thi toàn bộ theo giờ hẹn hằng ngày',
     placeholder: '07:00',
     hoverBorderClass: 'hover:border-amber-300',
     iconBgClass: 'bg-amber-50 text-amber-600',
@@ -133,6 +135,7 @@ const JOB_CONFIG_FIELDS: JobConfigFieldSpec[] = [
 
 export function SyncConfigModal({
   configForm,
+  todayExamsValidationError,
   isSubmitting,
   onChangeConfigForm,
   onSaveConfig,
@@ -195,87 +198,101 @@ export function SyncConfigModal({
             {JOB_CONFIG_FIELDS.map((field) => {
               const jobState = configForm[field.key];
               return (
-                <div
-                  key={field.key}
-                  className={`p-3 sm:p-4 bg-white border border-slate-200 rounded-xl sm:rounded-2xl space-y-2.5 sm:space-y-3 ${field.hoverBorderClass} transition-colors`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                      <div
-                        className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl ${field.iconBgClass} flex items-center justify-center font-bold text-xs shrink-0`}
-                      >
-                        {field.icon}
+                <React.Fragment key={field.key}>
+                  <div
+                    className={`p-3 sm:p-4 bg-white border border-slate-200 rounded-xl sm:rounded-2xl space-y-2.5 sm:space-y-3 ${field.hoverBorderClass} transition-colors`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2.5">
+                        <div
+                          className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl ${field.iconBgClass} flex items-center justify-center font-bold text-xs shrink-0`}
+                        >
+                          {field.icon}
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold text-slate-800">{field.title}</div>
+                          <div className="text-[10px] text-slate-500">{field.subtitle}</div>
+                        </div>
                       </div>
-                      <div>
-                        <div className="text-xs font-bold text-slate-800">{field.title}</div>
-                        <div className="text-[10px] text-slate-500">{field.subtitle}</div>
-                      </div>
-                    </div>
-                    <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={jobState.isEnabled}
-                        onChange={(e) =>
-                          onChangeConfigForm({
-                            ...configForm,
-                            [field.key]: { ...jobState, isEnabled: e.target.checked },
-                          })
-                        }
-                        className={`w-4 h-4 ${field.checkboxAccentClass} rounded cursor-pointer`}
-                      />
-                      <span>Bật</span>
-                    </label>
-                  </div>
-
-                  {jobState.isEnabled && (
-                    <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 sm:gap-3 pt-2 border-t border-slate-100">
-                      <div className="flex items-center gap-2">
-                        <label className="text-xs font-medium text-slate-600 shrink-0">Giờ chạy:</label>
+                      <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer">
                         <input
-                          type="text"
-                          placeholder={field.placeholder}
-                          value={jobState.scheduleTime}
+                          type="checkbox"
+                          checked={jobState.isEnabled}
                           onChange={(e) =>
                             onChangeConfigForm({
                               ...configForm,
-                              [field.key]: { ...jobState, scheduleTime: e.target.value },
+                              [field.key]: { ...jobState, isEnabled: e.target.checked },
                             })
                           }
-                          className={`w-24 sm:w-28 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold font-mono focus:bg-white focus:outline-none focus:ring-2 ${field.inputFocusRingClass} text-center`}
+                          className={`w-4 h-4 ${field.checkboxAccentClass} rounded cursor-pointer`}
                         />
-                        <span className="text-[10px] sm:text-[11px] text-slate-400">(HH:mm)</span>
-                      </div>
+                        <span>Bật</span>
+                      </label>
+                    </div>
 
-                      {field.showIntervalDays && (
+                    {jobState.isEnabled && (
+                      <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 sm:gap-3 pt-2 border-t border-slate-100">
                         <div className="flex items-center gap-2">
-                          <label className="text-xs font-medium text-slate-600 shrink-0">Chu kỳ:</label>
+                          <label className="text-xs font-medium text-slate-600 shrink-0">Giờ chạy:</label>
                           <input
-                            type="number"
-                            min={1}
-                            max={365}
-                            value={jobState.intervalDays ?? field.defaultIntervalDays ?? 10}
-                            onChange={(e) => {
-                              const parsed = parseInt(e.target.value, 10);
-                              const fallbackDays = field.defaultIntervalDays ?? 10;
+                            type="text"
+                            placeholder={field.placeholder}
+                            value={jobState.scheduleTime}
+                            onChange={(e) =>
                               onChangeConfigForm({
                                 ...configForm,
-                                [field.key]: {
-                                  ...jobState,
-                                  intervalDays:
-                                    Number.isFinite(parsed) && parsed >= 1
-                                      ? Math.min(365, parsed)
-                                      : fallbackDays,
-                                },
-                              });
-                            }}
-                            className={`w-20 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold font-mono focus:bg-white focus:outline-none focus:ring-2 ${field.inputFocusRingClass} text-center`}
+                                [field.key]: { ...jobState, scheduleTime: e.target.value },
+                              })
+                            }
+                            className={`w-24 sm:w-28 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold font-mono focus:bg-white focus:outline-none focus:ring-2 ${field.inputFocusRingClass} text-center`}
                           />
-                          <span className="text-[10px] sm:text-[11px] text-slate-400">ngày / lần</span>
+                          <span className="text-[10px] sm:text-[11px] text-slate-400">(HH:mm)</span>
                         </div>
-                      )}
-                    </div>
+
+                        {field.showIntervalDays && (
+                          <div className="flex items-center gap-2">
+                            <label className="text-xs font-medium text-slate-600 shrink-0">Chu kỳ:</label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={365}
+                              value={jobState.intervalDays ?? field.defaultIntervalDays ?? 10}
+                              onChange={(e) => {
+                                const parsed = parseInt(e.target.value, 10);
+                                const fallbackDays = field.defaultIntervalDays ?? 10;
+                                onChangeConfigForm({
+                                  ...configForm,
+                                  [field.key]: {
+                                    ...jobState,
+                                    intervalDays:
+                                      Number.isFinite(parsed) && parsed >= 1
+                                        ? Math.min(365, parsed)
+                                        : fallbackDays,
+                                  },
+                                });
+                              }}
+                              className={`w-20 px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold font-mono focus:bg-white focus:outline-none focus:ring-2 ${field.inputFocusRingClass} text-center`}
+                            />
+                            <span className="text-[10px] sm:text-[11px] text-slate-400">ngày / lần</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {field.key === 'examsJob' && (
+                    <TodayExamsWindowConfigCard
+                      value={configForm.todayExamsJob}
+                      validationError={todayExamsValidationError}
+                      onChange={(nextTodayExamsJob) =>
+                        onChangeConfigForm({
+                          ...configForm,
+                          todayExamsJob: nextTodayExamsJob,
+                        })
+                      }
+                    />
                   )}
-                </div>
+                </React.Fragment>
               );
             })}
           </div>

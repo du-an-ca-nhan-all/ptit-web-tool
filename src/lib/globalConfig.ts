@@ -34,6 +34,12 @@ export interface SingleJobScheduleConfig {
   lastStatus?: 'SUCCESS' | 'PARTIAL' | 'FAILED' | null;
 }
 
+export interface TodayExamsSyncWindowConfig {
+  isEnabled: boolean; // Bật/Tắt độc lập cho tác vụ Quét biến động ca thi hôm nay (Mặc định: true)
+  startTime: string; // Giờ bắt đầu theo giờ Việt Nam HH:mm (Mặc định: '07:00')
+  endTime: string; // Giờ kết thúc theo giờ Việt Nam HH:mm (Mặc định: '20:00')
+}
+
 export interface GlobalNightlySyncConfigValue {
   isEnabled: boolean; // Công tắc tổng toàn hệ thống
   concurrency?: number; // Số luồng xử lý đồng thời (Mặc định: 2)
@@ -45,6 +51,7 @@ export interface GlobalNightlySyncConfigValue {
   gradesJob?: SingleJobScheduleConfig; // Job 2: Đồng bộ Điểm & GPA (QLHT)
   lmsJob?: SingleJobScheduleConfig; // Job 3: Đồng bộ Khóa học & Tiến độ (LMS)
   examsJob?: SingleJobScheduleConfig; // Job 4: Đồng bộ Lịch thi cá nhân (QLHT - Mặc định 07:00)
+  todayExamsJob?: TodayExamsSyncWindowConfig; // Quét biến động ca thi hôm nay (20-30p/lần, mặc định 07:00–20:00 VN)
   slinkGradesJob?: SingleJobScheduleConfig; // Job 5: Đồng bộ Kết quả học tập PTIT S-Link (Mặc định 23:00)
   profileJob?: SingleJobScheduleConfig; // Job 6: Đồng bộ Thông tin cá nhân sinh viên từ QLHT (Mặc định 22:30)
   classmateContactsJob?: SingleJobScheduleConfig; // Job 7: Thu thập SĐT & Email SV từ tổ học TKB (Mặc định 02:00, chu kỳ 10 ngày/lần)

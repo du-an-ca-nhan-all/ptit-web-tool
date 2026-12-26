@@ -21,6 +21,7 @@ export const INITIAL_GLOBAL_SYNC_CONFIG: GlobalNightlySyncConfigValue = {
   gradesJob: { isEnabled: true, scheduleTime: '22:00' },
   lmsJob: { isEnabled: true, scheduleTime: '22:00' },
   examsJob: { isEnabled: true, scheduleTime: '07:00' },
+  todayExamsJob: { isEnabled: true, startTime: '07:00', endTime: '20:00' },
   slinkGradesJob: { isEnabled: true, scheduleTime: '23:00' },
   profileJob: { isEnabled: true, scheduleTime: '22:30' },
   classmateContactsJob: { isEnabled: true, scheduleTime: '02:00', intervalDays: 10 },

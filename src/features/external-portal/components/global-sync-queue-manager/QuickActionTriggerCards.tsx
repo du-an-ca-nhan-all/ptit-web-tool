@@ -18,6 +18,7 @@ import {
 import { GlobalNightlySyncConfigValue } from '@/src/lib/globalConfig';
 import { GlobalJobType } from '../../types/globalSyncQueue.types';
 import type { DefaultPasswordGlobalStats } from '../../hooks/useGlobalSyncQueue';
+import { formatTodayExamsJobSummaryText } from '../../utils/todayExamScanWindow';
 
 interface QuickActionTriggerCardsProps {
   config: GlobalNightlySyncConfigValue;
@@ -58,6 +59,7 @@ export function QuickActionTriggerCards({
   const classmateScheduleTime = config?.classmateContactsJob?.scheduleTime || '02:00';
   const defaultPwdIntervalDays = config?.defaultPasswordCheckJob?.intervalDays ?? 50;
   const defaultPwdScheduleTime = config?.defaultPasswordCheckJob?.scheduleTime || '03:00';
+  const todayExamsSummaryText = formatTodayExamsJobSummaryText(config?.todayExamsJob);
   const jobCards: TriggerJobCardSpec[] = [
     {
       number: '1',
@@ -122,7 +124,7 @@ export function QuickActionTriggerCards({
       portalLabel: 'QLHT',
       scheduleTime: config?.examsJob?.scheduleTime || '07:00',
       title: 'Job 4: Lịch Thi QLDTTX',
-      description: 'Đồng bộ lịch thi, phòng thi & báo biến động. Quét 20-30p nếu có ca thi hôm nay.',
+      description: `Đồng bộ lịch thi, phòng thi & báo biến động. ${todayExamsSummaryText}`,
       buttonLabel: 'Đồng Bộ Lịch Thi',
       icon: <Calendar className="w-4 h-4 text-amber-600 shrink-0" />,
       cardClass: 'bg-gradient-to-br from-amber-50 to-orange-50/50 border-amber-200',

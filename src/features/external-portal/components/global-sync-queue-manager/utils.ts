@@ -1,4 +1,5 @@
 import { GlobalNightlySyncConfigValue } from '@/src/lib/globalConfig';
+import { normalizeTodayExamsJobConfig } from '../../utils/todayExamScanWindow';
 import {
   GlobalSyncBatchItem,
   GlobalSyncJobItem,
@@ -26,6 +27,7 @@ export function buildConfigFormFromConfig(
       isEnabled: config?.examsJob?.isEnabled !== false,
       scheduleTime: config?.examsJob?.scheduleTime || '07:00',
     },
+    todayExamsJob: normalizeTodayExamsJobConfig(config?.todayExamsJob),
     slinkGradesJob: {
       isEnabled: config?.slinkGradesJob?.isEnabled !== false,
       scheduleTime: config?.slinkGradesJob?.scheduleTime || '23:00',

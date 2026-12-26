@@ -190,9 +190,13 @@ export async function runGlobalNightlySyncScheduler(): Promise<{ executed: boole
       }
     }
 
-    // 6. Kiểm tra và quét các ca thi diễn ra HÔM NAY (random 20..30 phút/lần cho từng sinh viên)
+    // 6. Kiểm tra và quét các ca thi diễn ra HÔM NAY (random 20..30 phút/lần trong khung giờ cấu hình, mặc định 07:00-20:00 VN)
     try {
-      const todayScanRes = await checkAndQueueTodayExamsSync(currentDateStr, nowVN);
+      const todayScanRes = await checkAndQueueTodayExamsSync(
+        currentDateStr,
+        nowVN,
+        config.todayExamsJob
+      );
       if (todayScanRes.queuedCount > 0) {
         configModified = true;
       }
