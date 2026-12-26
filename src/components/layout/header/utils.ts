@@ -30,6 +30,8 @@ export function getHeaderTitle(activeTab: NavigationTab): string {
       return 'Quản Trị Bot Telegram Toàn Cục';
     case 'announcements_admin':
       return 'Quản Lý Thông Báo Hệ Thống';
+    case 'admin_students':
+      return 'Quản Lý Toàn Bộ Sinh Viên (Admin)';
     case 'activity_logs':
       return 'Nhật Ký Hoạt Động';
     case 'user_registrations':

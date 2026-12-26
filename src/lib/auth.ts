@@ -129,7 +129,7 @@ export async function getCurrentUserFromCookie(): Promise<AuthUser | null> {
       include: { student: true },
     });
 
-    if (!user) return null;
+    if (!user || (!user.isActive && !payload.impersonatedBy)) return null;
 
     const isAdmin = checkIsAdmin(user.role);
     const isMonitor = checkIsMonitor(user.role);

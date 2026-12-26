@@ -129,6 +129,9 @@ export const getNavigationPath = (
     case 'announcements_admin':
       basePath = '/admin/announcements';
       break;
+    case 'admin_students':
+      basePath = '/admin/students';
+      break;
     default:
       basePath = '/';
       break;

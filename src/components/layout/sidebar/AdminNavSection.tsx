@@ -10,6 +10,7 @@ import {
   Megaphone,
   ShieldAlert,
   UserCheck,
+  Users,
 } from 'lucide-react';
 import { NavigationTab } from '../../../types/navigation';
 import { SidebarNavButton } from './SidebarNavButton';
@@ -34,6 +35,15 @@ export function AdminNavSection({ activeTab, onTabChange }: AdminNavSectionProps
           Admin
         </span>
       </div>
+
+      {/* Quản lý toàn bộ sinh viên (Admin) */}
+      <SidebarNavButton
+        isActive={activeTab === 'admin_students'}
+        activeClassName={INDIGO_ACTIVE}
+        onClick={() => onTabChange('admin_students')}
+      >
+        <Users className="w-4 h-4 text-indigo-400" /> Quản Lý Sinh Viên
+      </SidebarNavButton>
 
       {/* Quản lý đợt thi */}
       <SidebarNavButton

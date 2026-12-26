@@ -8,6 +8,7 @@ export const ADMIN_ONLY_TABS: NavigationTab[] = [
   'telegram_admin',
   'user_registrations',
   'announcements_admin',
+  'admin_students',
   'envelope_supporters',
 ];
 

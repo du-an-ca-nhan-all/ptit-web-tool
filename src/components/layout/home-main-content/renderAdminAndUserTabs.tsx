@@ -16,6 +16,7 @@ import { AdminAnnouncementsManager } from '../../../features/announcements';
 import { ActivityLogsManager } from '../../../features/activity-logs';
 import { RemindersManager } from '../../../features/reminders';
 import { MyWaterSupportView } from '../../../features/envelope-settlement';
+import { AdminStudentsManager } from '../../../features/admin-students';
 import type { NavigationTab, ProfileSubTab } from '../../../types/navigation';
 import type { HomeMainContentProps } from './types';
 
@@ -31,9 +32,12 @@ export function renderAdminAndUserTabs(
     handleSelectRole,
     handleLogout,
     handleTabChange,
+    handleImpersonate,
+    setIsClassGroupOpen,
     fetchCourseCompareData,
     courseCompareData,
     isAdmin,
+    canImpersonate,
     hasExamSchedule,
     activeBatch,
     setCurrentUser,
@@ -143,6 +147,23 @@ export function renderAdminAndUserTabs(
 
   if (activeTab === 'announcements_admin' && isAdmin) {
     return <AdminAnnouncementsManager currentUser={effectiveUser!} />;
+  }
+
+  if (activeTab === 'admin_students' && isAdmin && effectiveUser) {
+    return (
+      <AdminStudentsManager
+        currentUser={effectiveUser}
+        activeBatchCode={activeBatch?.code || null}
+        onSelectStudentSchedule={(studentId) => {
+          handleTabChange('schedule', undefined, { search: studentId });
+        }}
+        onImpersonate={canImpersonate ? handleImpersonate : undefined}
+        onClassClick={(classCode) => {
+          handleTabChange('members', undefined, { monitorClass: classCode });
+          setIsClassGroupOpen(true);
+        }}
+      />
+    );
   }
 
   return null;

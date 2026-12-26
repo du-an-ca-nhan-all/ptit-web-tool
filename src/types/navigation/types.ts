@@ -21,6 +21,7 @@ export type NavigationTab =
   | 'telegram_admin'
   | 'user_registrations'
   | 'announcements_admin'
+  | 'admin_students'
   | 'all_students'
   | 'course_compare'
   | 'course_registration'
