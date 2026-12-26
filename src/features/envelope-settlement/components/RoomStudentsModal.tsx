@@ -26,6 +26,7 @@ export default function RoomStudentsModal({
     filteredStudents,
     monitorClassKeys,
     selectedClassMonitors,
+    showPhoneColumn,
     isLoadingStudents,
     handleCopyAllMssv,
   } = useRoomStudentsModal({
@@ -125,6 +126,7 @@ export default function RoomStudentsModal({
           classBreakdown={classBreakdown}
           userClass={userClass}
           monitorClassKeys={monitorClassKeys}
+          showPhoneColumn={showPhoneColumn}
         />
 
         {/* Selected Class Monitor Info Banner */}
@@ -144,6 +146,7 @@ export default function RoomStudentsModal({
             students={filteredStudents}
             searchQuery={searchQuery}
             userClass={userClass}
+            showPhoneColumn={showPhoneColumn}
           />
         )}
 

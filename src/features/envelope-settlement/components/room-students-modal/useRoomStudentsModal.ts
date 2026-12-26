@@ -7,6 +7,7 @@ import {
   extractRoomRecords,
   filterAndSortStudents,
   findMonitorsForClass,
+  isSelectedClassWithoutMonitor,
 } from './utils';
 
 interface UseRoomStudentsModalParams {
@@ -45,16 +46,39 @@ export function useRoomStudentsModal({
     [session, records]
   );
 
+  // Normalized set of classes that have an assigned monitor
+  const monitorClassKeys = useMemo(
+    () => buildMonitorClassKeys(loginUsers),
+    [loginUsers]
+  );
+
+  // Show SĐT column ONLY when a specific monitorless class is selected (FR-003, FR-004)
+  const showPhoneColumn = useMemo(
+    () => isSelectedClassWithoutMonitor(selectedClass, monitorClassKeys),
+    [selectedClass, monitorClassKeys]
+  );
+
+  const localNeedsPhoneHydration = useMemo(
+    () =>
+      localRoomRecords.length > 0 &&
+      showPhoneColumn &&
+      !localRoomRecords.some((r) => 'soDienThoai' in r),
+    [localRoomRecords, showPhoneColumn]
+  );
+
   // Lazy-load students for this specific room when operating on lightweight session summaries
+  // or when pre-loaded local records do not yet include monitorless phone numbers
   useEffect(() => {
-    if (!isOpen || !session || localRoomRecords.length > 0) {
-      setFetchedRoomRecords(null);
+    if (!isOpen || !session || (localRoomRecords.length > 0 && !localNeedsPhoneHydration)) {
+      if (!localNeedsPhoneHydration) {
+        setFetchedRoomRecords(null);
+      }
       setIsLoadingStudents(false);
       return;
     }
 
     const controller = new AbortController();
-    setIsLoadingStudents(true);
+    setIsLoadingStudents(localRoomRecords.length === 0);
     fetchRoomRecordsOnDemand(session, controller.signal)
       .then((loaded) => {
         if (!controller.signal.aborted) {
@@ -75,12 +99,14 @@ export function useRoomStudentsModal({
     return () => {
       controller.abort();
     };
-  }, [isOpen, session, localRoomRecords.length]);
+  }, [isOpen, session, localRoomRecords.length, localNeedsPhoneHydration]);
 
-  const roomRecords = useMemo(
-    () => (localRoomRecords.length > 0 ? localRoomRecords : fetchedRoomRecords ?? []),
-    [localRoomRecords, fetchedRoomRecords]
-  );
+  const roomRecords = useMemo(() => {
+    if (fetchedRoomRecords && fetchedRoomRecords.length > 0) {
+      return fetchedRoomRecords;
+    }
+    return localRoomRecords;
+  }, [localRoomRecords, fetchedRoomRecords]);
 
   // Class breakdown counts
   const classBreakdown = useMemo(
@@ -88,16 +114,13 @@ export function useRoomStudentsModal({
     [roomRecords]
   );
 
-  // Filtered & sorted student list
+  // Filtered & sorted student list (phone search enabled ONLY when showPhoneColumn is true)
   const filteredStudents = useMemo(
-    () => filterAndSortStudents(roomRecords, selectedClass, searchQuery),
-    [roomRecords, selectedClass, searchQuery]
-  );
-
-  // Normalized set of classes that have an assigned monitor
-  const monitorClassKeys = useMemo(
-    () => buildMonitorClassKeys(loginUsers),
-    [loginUsers]
+    () =>
+      filterAndSortStudents(roomRecords, selectedClass, searchQuery, {
+        allowPhoneSearch: showPhoneColumn,
+      }),
+    [roomRecords, selectedClass, searchQuery, showPhoneColumn]
   );
 
   // Assigned monitors for the currently selected class
@@ -126,6 +149,7 @@ export function useRoomStudentsModal({
     filteredStudents,
     monitorClassKeys,
     selectedClassMonitors,
+    showPhoneColumn,
     isLoadingStudents,
     handleCopyAllMssv,
   };

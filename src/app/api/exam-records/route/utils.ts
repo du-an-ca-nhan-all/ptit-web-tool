@@ -1,3 +1,4 @@
+import { cleanProfileString } from '@/src/features/external-portal/server/qldttx-server-service/profileSanitizer';
 import type { FormattedExamRecord, PatchPostponedPayload } from './types';
 
 export function compareVietnameseDateStrings(a: string, b: string): number {
@@ -99,8 +100,17 @@ export function buildExamRecordOrderBy(searchParams: URLSearchParams): any[] {
   return [{ ngayThi: 'asc' }, { gioThi: 'asc' }];
 }
 
-export function formatExamRecord(r: any): FormattedExamRecord {
-  return {
+export interface FormatExamRecordOptions {
+  /**
+   * When provided (only for authenticated Admin / Monitor requests with `includeMonitorlessPhones=true`),
+   * attaches sanitized `soDienThoai` ONLY to students whose normalized class is NOT in `monitorClassKeys`.
+   */
+  monitorClassKeys?: Set<string> | null;
+}
+
+export function formatExamRecord(r: any, options?: FormatExamRecordOptions): FormattedExamRecord {
+  const maLop = r.student?.maLop || r.maLopMH || '';
+  const base: FormattedExamRecord = {
     id: r.id,
     MaSV: r.maSV,
     HoLotSV: r.student?.hoLot || '',
@@ -115,7 +125,7 @@ export function formatExamRecord(r: any): FormattedExamRecord {
     NhomHoc: r.nhomHoc || '',
     'To thi': r.toThi || '',
     ToThi: r.toThi || '',
-    MaLop: r.student?.maLop || r.maLopMH || '',
+    MaLop: maLop,
     NgayThi: r.ngayThi || '',
     GioThi: r.gioThi || '',
     SoPhutThi: r.soPhutThi || '',
@@ -125,6 +135,15 @@ export function formatExamRecord(r: any): FormattedExamRecord {
     studentStatus: r.student?.trangThai || 'DANG_HOC',
     isPostponed: Boolean(r.isPostponed),
   };
+
+  if (options?.monitorClassKeys instanceof Set) {
+    const classKey = String(maLop || '').trim().toUpperCase();
+    if (!classKey || !options.monitorClassKeys.has(classKey)) {
+      base.soDienThoai = cleanProfileString(r.student?.soDienThoai);
+    }
+  }
+
+  return base;
 }
 
 export interface MakeExamRoomKeyParams {

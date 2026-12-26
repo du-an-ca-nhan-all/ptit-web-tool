@@ -15,6 +15,7 @@ interface RoomStudentsToolbarProps {
   classBreakdown: ClassBreakdownItem[];
   userClass: string;
   monitorClassKeys?: Set<string>;
+  showPhoneColumn?: boolean;
 }
 
 export default function RoomStudentsToolbar({
@@ -29,6 +30,7 @@ export default function RoomStudentsToolbar({
   classBreakdown,
   userClass,
   monitorClassKeys,
+  showPhoneColumn = false,
 }: RoomStudentsToolbarProps) {
   return (
     <div className="p-4 border-b border-slate-100 flex flex-col gap-3 shrink-0 bg-white">
@@ -38,7 +40,11 @@ export default function RoomStudentsToolbar({
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="Tìm theo MSSV, Họ và tên, Lớp..."
+            placeholder={
+              showPhoneColumn
+                ? 'Tìm theo MSSV, Họ và tên, SĐT...'
+                : 'Tìm theo MSSV, Họ và tên, Lớp...'
+            }
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}
             className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white font-medium text-slate-700 transition-all"
@@ -105,7 +111,7 @@ export default function RoomStudentsToolbar({
               title={
                 hasMonitor
                   ? `Xem thông tin lớp trưởng và ${c.count} sinh viên lớp ${c.className}`
-                  : `Xem ${c.count} sinh viên lớp ${c.className}`
+                  : `Xem ${c.count} sinh viên và SĐT liên hệ lớp ${c.className} (chưa có lớp trưởng)`
               }
               className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer border flex items-center gap-1 ${
                 isSelected

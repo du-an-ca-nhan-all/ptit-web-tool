@@ -20,6 +20,7 @@ export interface FormattedExamRecord {
   MaDotThi: string;
   TenDotThi: string;
   batchCode: string;
+  soDienThoai?: string | null;
   studentStatus: string;
   isPostponed: boolean;
 }

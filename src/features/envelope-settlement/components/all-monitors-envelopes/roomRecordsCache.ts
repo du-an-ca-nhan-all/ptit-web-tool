@@ -58,7 +58,7 @@ export async function fetchRoomRecordsOnDemand(
     return cached;
   }
 
-  const params = new URLSearchParams({ all: 'true' });
+  const params = new URLSearchParams({ all: 'true', includeMonitorlessPhones: 'true' });
   if (batchCode) params.set('batchCode', batchCode);
   if (session.room) params.set('mapThi', session.room);
   if (session.date) params.set('date', session.date);

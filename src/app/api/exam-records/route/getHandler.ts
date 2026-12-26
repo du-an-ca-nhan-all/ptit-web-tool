@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/src/lib/prisma';
+import {
+  checkIsAdmin,
+  checkIsMonitor,
+  getCurrentUserFromCookie,
+  verifyAuthToken,
+} from '@/src/lib/auth';
 import { enrichWithRoomClassStats } from './roomStatsService';
 import { handleGetExamSessions } from './sessionsHandler';
 import {
@@ -17,6 +23,47 @@ const LEAN_STUDENT_SELECT = {
   maLop: true,
   trangThai: true,
 } as const;
+
+const STUDENT_SELECT_WITH_PHONE = {
+  ...LEAN_STUDENT_SELECT,
+  soDienThoai: true,
+} as const;
+
+async function resolveAuthorizedMonitorClassKeys(req: NextRequest): Promise<Set<string> | null> {
+  let authUser = await getCurrentUserFromCookie();
+  if (!authUser) {
+    const authHeader = req.headers.get('authorization');
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      authUser = await verifyAuthToken(authHeader.substring(7));
+    }
+  }
+
+  const isPrivileged = Boolean(
+    authUser && (checkIsAdmin(authUser.role) || checkIsMonitor(authUser.role) || authUser.isAdmin)
+  );
+  if (!isPrivileged) {
+    return null;
+  }
+
+  const monitors = await prisma.user.findMany({
+    where: {
+      isActive: true,
+      role: { contains: 'lop_truong', mode: 'insensitive' },
+    },
+    select: {
+      student: {
+        select: { maLop: true },
+      },
+    },
+  });
+
+  const keys = new Set<string>();
+  for (const m of monitors) {
+    const key = (m.student?.maLop || '').trim().toUpperCase();
+    if (key) keys.add(key);
+  }
+  return keys;
+}
 
 async function fetchDistinctExamMetadata(batchCode?: string) {
   const classesRaw = await prisma.student.findMany({
@@ -53,6 +100,7 @@ export async function handleGetExamRecords(req: NextRequest): Promise<NextRespon
     const all = searchParams.get('all') === 'true';
     const batchCode = searchParams.get('batchCode') || undefined;
     const includeClassmatesCount = searchParams.get('includeClassmatesCount') === 'true';
+    const includeMonitorlessPhones = searchParams.get('includeMonitorlessPhones') === 'true';
     const distinct = searchParams.get('distinct');
     const mode = searchParams.get('mode');
 
@@ -69,20 +117,24 @@ export async function handleGetExamRecords(req: NextRequest): Promise<NextRespon
 
     const where = buildExamRecordWhere(searchParams);
     const orderBy = buildExamRecordOrderBy(searchParams);
+    const monitorClassKeys = includeMonitorlessPhones
+      ? await resolveAuthorizedMonitorClassKeys(req)
+      : null;
+    const studentSelect = monitorClassKeys ? STUDENT_SELECT_WITH_PHONE : LEAN_STUDENT_SELECT;
 
     if (all) {
       const records = await prisma.examRecord.findMany({
         where,
         include: {
           student: {
-            select: LEAN_STUDENT_SELECT,
+            select: studentSelect,
           },
         },
         orderBy,
       });
 
       const formatted = await enrichWithRoomClassStats(
-        records.map(formatExamRecord),
+        records.map((r) => formatExamRecord(r, { monitorClassKeys })),
         includeClassmatesCount
       );
 
@@ -101,7 +153,7 @@ export async function handleGetExamRecords(req: NextRequest): Promise<NextRespon
         where,
         include: {
           student: {
-            select: LEAN_STUDENT_SELECT,
+            select: studentSelect,
           },
         },
         skip,
@@ -112,7 +164,7 @@ export async function handleGetExamRecords(req: NextRequest): Promise<NextRespon
     ]);
 
     const formatted = await enrichWithRoomClassStats(
-      records.map(formatExamRecord),
+      records.map((r) => formatExamRecord(r, { monitorClassKeys })),
       includeClassmatesCount
     );
 

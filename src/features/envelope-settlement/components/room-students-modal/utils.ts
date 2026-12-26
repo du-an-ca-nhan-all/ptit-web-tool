@@ -6,6 +6,38 @@ export function normalizeClassKey(className?: string | null): string {
   return (className || '').trim().toUpperCase();
 }
 
+const PHONE_PLACEHOLDERS = new Set(['null', 'undefined', 'n/a', 'na', 'none', '-', '—', '--']);
+
+export function sanitizeStudentPhone(value: unknown): string | null {
+  if (value === null || value === undefined || typeof value === 'boolean') {
+    return null;
+  }
+  const trimmed = String(value).trim();
+  if (!trimmed) return null;
+  if (PHONE_PLACEHOLDERS.has(trimmed.toLowerCase())) return null;
+  return trimmed;
+}
+
+export function buildTelHref(phone: string): string {
+  const compact = phone.replace(/[\s.-]+/g, '');
+  return `tel:${compact}`;
+}
+
+/**
+ * Cột SĐT chỉ hiển thị khi người dùng đang lọc chọn đích danh một lớp cụ thể
+ * và lớp đó chưa có lớp trưởng (ẩn ở chế độ "Tất cả" và ở lớp đã có lớp trưởng).
+ */
+export function isSelectedClassWithoutMonitor(
+  selectedClass?: string | null,
+  monitorClassKeys?: Set<string>
+): boolean {
+  const key = normalizeClassKey(selectedClass);
+  if (!key || key === 'ALL') {
+    return false;
+  }
+  return !(monitorClassKeys?.has(key) ?? false);
+}
+
 export function buildMonitorClassKeys(loginUsers: LoginUser[] = []): Set<string> {
   const keys = new Set<string>();
   loginUsers.forEach((user) => {
@@ -82,22 +114,40 @@ export function computeClassBreakdown(roomRecords: ExamRecord[]): ClassBreakdown
 export function filterAndSortStudents(
   roomRecords: ExamRecord[],
   selectedClass: string,
-  searchQuery: string
+  searchQuery: string,
+  options?: { allowPhoneSearch?: boolean }
 ): ExamRecord[] {
   let result = roomRecords;
 
   if (selectedClass && selectedClass !== 'ALL') {
     const cleanCls = selectedClass.trim().toUpperCase();
-    result = result.filter((r) => (r.MaLop || '').trim().toUpperCase() === cleanCls);
+    result = result.filter((r) => (r.MaLop || 'Khác').trim().toUpperCase() === cleanCls);
   }
 
   if (searchQuery.trim()) {
     const q = searchQuery.toLowerCase().trim();
+    const digitsQuery = q.replace(/\D/g, '');
+    const allowPhoneSearch = Boolean(options?.allowPhoneSearch);
+
     result = result.filter((r) => {
       const mssv = (r.MaSV || '').toLowerCase();
       const fullName = `${r.HoLotSV || r.HoDem || ''} ${r.TenSV || r.Ten || ''}`.toLowerCase();
       const lop = (r.MaLop || '').toLowerCase();
-      return mssv.includes(q) || fullName.includes(q) || lop.includes(q);
+      if (mssv.includes(q) || fullName.includes(q) || lop.includes(q)) {
+        return true;
+      }
+
+      if (allowPhoneSearch) {
+        const phone = sanitizeStudentPhone(r.soDienThoai);
+        if (phone) {
+          if (phone.toLowerCase().includes(q)) return true;
+          if (digitsQuery.length >= 2 && phone.replace(/\D/g, '').includes(digitsQuery)) {
+            return true;
+          }
+        }
+      }
+
+      return false;
     });
   }
 

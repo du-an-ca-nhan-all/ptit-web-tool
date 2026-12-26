@@ -1,19 +1,33 @@
-import React from 'react';
-import { Users } from 'lucide-react';
+import React, { useState } from 'react';
+import { Check, Copy, Phone, Users } from 'lucide-react';
 import { ExamRecord } from '../../../../types';
-import { getStudentFullName } from './utils';
+import { buildTelHref, getStudentFullName, sanitizeStudentPhone } from './utils';
 
 interface RoomStudentsTableProps {
   students: ExamRecord[];
   searchQuery: string;
   userClass: string;
+  showPhoneColumn?: boolean;
 }
 
 export default function RoomStudentsTable({
   students,
   searchQuery,
   userClass,
+  showPhoneColumn = false,
 }: RoomStudentsTableProps) {
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const handleCopyPhone = (rowKey: string, phone: string) => {
+    if (!phone) return;
+    navigator.clipboard?.writeText(phone).then(() => {
+      setCopiedKey(rowKey);
+      setTimeout(() => {
+        setCopiedKey((prev) => (prev === rowKey ? null : prev));
+      }, 2000);
+    });
+  };
+
   return (
     <div className="flex-1 overflow-y-auto">
       {students.length === 0 ? (
@@ -35,7 +49,9 @@ export default function RoomStudentsTable({
                 <th className="px-4 py-3 w-32">Mã SV</th>
                 <th className="px-4 py-3 min-w-[180px]">Họ và Tên</th>
                 <th className="px-3 py-3 w-20 text-center">Phái</th>
-                <th className="px-3 py-3 w-28">Ngày sinh</th>
+                {showPhoneColumn && (
+                  <th className="px-3 py-3 min-w-[175px] whitespace-nowrap">SĐT</th>
+                )}
                 <th className="px-4 py-3 w-32">Lớp</th>
                 <th className="px-3 py-3 w-24 text-center">Tổ thi</th>
                 <th className="px-3 py-3 w-28 text-center">Trạng thái</th>
@@ -44,12 +60,14 @@ export default function RoomStudentsTable({
             <tbody className="divide-y divide-slate-100 text-slate-700 font-medium">
               {students.map((student, idx) => {
                 const fullName = getStudentFullName(student);
+                const rowKey = String(student.id || `${student.MaSV}-${idx}`);
                 const isMyClass =
                   userClass && (student.MaLop || '').trim().toUpperCase() === userClass.trim().toUpperCase();
+                const phone = showPhoneColumn ? sanitizeStudentPhone(student.soDienThoai) : null;
 
                 return (
                   <tr
-                    key={student.id || `${student.MaSV}-${idx}`}
+                    key={rowKey}
                     className={`hover:bg-slate-50/80 transition-colors ${
                       isMyClass ? 'bg-blue-50/30' : ''
                     }`}
@@ -62,9 +80,39 @@ export default function RoomStudentsTable({
                     <td className="px-3 py-2.5 text-center text-slate-500">
                       {student.PHAI || (student as any).Phai || '-'}
                     </td>
-                    <td className="px-3 py-2.5 font-mono text-slate-600">
-                      {student.NgaySinhC || (student as any).NgaySinh || '-'}
-                    </td>
+                    {showPhoneColumn && (
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        {phone ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <a
+                              href={buildTelHref(phone)}
+                              className="inline-flex items-center gap-1 font-mono font-bold text-blue-700 hover:text-blue-900 hover:underline"
+                              title={`Gọi cho ${fullName || student.MaSV}`}
+                            >
+                              <Phone className="w-3 h-3 text-blue-500 shrink-0" />
+                              <span>{phone}</span>
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyPhone(rowKey, phone)}
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-bold transition-colors cursor-pointer active:scale-95"
+                              title="Sao chép số điện thoại"
+                            >
+                              {copiedKey === rowKey ? (
+                                <>
+                                  <Check className="w-3 h-3 text-emerald-600" />
+                                  <span className="text-emerald-700">Đã chép</span>
+                                </>
+                              ) : (
+                                <Copy className="w-3 h-3 text-slate-500" />
+                              )}
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] italic text-slate-400">Chưa cập nhật</span>
+                        )}
+                      </td>
+                    )}
                     <td className="px-4 py-2.5">
                       <span
                         className={`inline-block px-2 py-0.5 rounded font-bold text-[11px] border ${
