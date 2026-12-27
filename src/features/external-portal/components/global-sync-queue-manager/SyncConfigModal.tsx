@@ -121,7 +121,7 @@ const JOB_CONFIG_FIELDS: JobConfigFieldSpec[] = [
   {
     key: 'defaultPasswordCheckJob',
     title: 'Job 8: Kiểm Tra Mật Khẩu Mặc Định QLDTTX',
-    subtitle: 'Độc lập • Kiểm tra SV chưa có TK hệ thống dùng MK ngày sinh ddmmyyyy & bổ sung hồ sơ trống',
+    subtitle: 'Độc lập • Kiểm tra SV chưa liên kết cổng QLDTTX dùng MK ngày sinh ddmmyyyy & bổ sung hồ sơ trống',
     placeholder: '03:00',
     showIntervalDays: true,
     defaultIntervalDays: 50,

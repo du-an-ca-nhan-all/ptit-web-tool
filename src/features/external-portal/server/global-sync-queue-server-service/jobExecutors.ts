@@ -302,6 +302,7 @@ export async function executeDefaultPasswordCheck(params: {
 
   if (
     outcome.status === 'INVALID_DOB' ||
+    outcome.status === 'SKIPPED_LINKED_QLDTTX' ||
     outcome.status === 'SKIPPED_HAS_ACCOUNT' ||
     outcome.status === 'NOT_FOUND'
   ) {

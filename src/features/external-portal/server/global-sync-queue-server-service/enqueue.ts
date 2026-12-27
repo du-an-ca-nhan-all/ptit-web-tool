@@ -3,7 +3,10 @@ import {
   EnqueueGlobalSyncOptions,
   GLOBAL_JOB_DEFINITIONS,
 } from '../../types/globalSyncQueue.types';
-import { normalizeDobToDefaultPassword } from '../../utils/defaultPasswordNormalizer';
+import {
+  buildValidLinkedQldttxUsernameSet,
+  filterDefaultPasswordBatchCandidates,
+} from '../../utils/qldttxLinkEligibility';
 import { mergeJob7AccountCandidates } from '../classmate-contacts-sync-service/candidateSelection';
 import { processGlobalSyncQueue } from './worker';
 
@@ -85,7 +88,7 @@ export async function enqueueSingleGlobalJobType(options: EnqueueGlobalSyncOptio
     });
   }
 
-  // JOB 8: Kiểm tra mật khẩu mặc định QLDTTX cho toàn bộ sinh viên chưa có tài khoản trong hệ thống
+  // JOB 8: Kiểm tra mật khẩu mặc định QLDTTX cho toàn bộ sinh viên chưa liên kết cổng QLDTTX hợp lệ
   if (options.jobType === 'CHECK_DEFAULT_PASSWORD') {
     return await enqueueDefaultPasswordCheckBatch({
       options,
@@ -399,11 +402,11 @@ async function enqueueClassmateContactsBatch(params: {
 /**
  * Đưa Job 8 (CHECK_DEFAULT_PASSWORD) vào hàng đợi:
  * - Chặn chạy chồng chéo (FR-008)
- * - Phạm vi: toàn bộ sinh viên CHƯA CÓ tài khoản hệ thống (`user: { is: null }`) (Q1, FR-003)
+ * - Phạm vi: toàn bộ sinh viên CHƯA LIÊN KẾT cổng QLDTTX hợp lệ (bao gồm cả SV đã có tài khoản User)
  * - Sinh viên thiếu/sai ngày sinh được đánh dấu trực tiếp `INVALID_DOB` (không gửi request lên cổng trường)
  * - Chế độ mặc định (`forceRescan=false`): bỏ qua nhóm `CHANGED`, tự động kiểm tra lại `USING_DEFAULT`,
- *   `UNCHECKED`, `ERROR`, và `INVALID_DOB` đã được bổ sung ngày sinh hợp lệ (Q2, FR-006)
- * - Chế độ "Kiểm tra lại toàn bộ" (`forceRescan=true`): kiểm tra lại mọi SV chưa có tài khoản hệ thống có ngày sinh hợp lệ (FR-007)
+ *   `UNCHECKED`, `ERROR`, và `INVALID_DOB` đã được bổ sung ngày sinh hợp lệ
+ * - Chế độ "Kiểm tra lại toàn bộ" (`forceRescan=true`): kiểm tra lại mọi SV chưa liên kết QLDTTX hợp lệ có ngày sinh hợp lệ
  */
 async function enqueueDefaultPasswordCheckBatch(params: {
   options: EnqueueGlobalSyncOptions;
@@ -441,45 +444,51 @@ async function enqueueDefaultPasswordCheckBatch(params: {
       ? Array.from(new Set(options.targetUsernames.map((u) => u.trim().toUpperCase()).filter(Boolean)))
       : null;
 
-  const candidates = await prisma.student.findMany({
-    where: {
-      user: { is: null },
-      ...(targetUpperList ? { maSV: { in: targetUpperList } } : {}),
-    },
-    select: {
-      id: true,
-      maSV: true,
-      hoTen: true,
-      hoLot: true,
-      ten: true,
-      ngaySinh: true,
-      qldttxDefaultPwdStatus: true,
-    },
-    orderBy: [{ maLop: 'asc' }, { maSV: 'asc' }],
+  const [candidates, rawQldttxAccounts] = await Promise.all([
+    prisma.student.findMany({
+      where: targetUpperList ? { maSV: { in: targetUpperList } } : undefined,
+      select: {
+        id: true,
+        maSV: true,
+        hoTen: true,
+        hoLot: true,
+        ten: true,
+        ngaySinh: true,
+        qldttxDefaultPwdStatus: true,
+      },
+      orderBy: [{ maLop: 'asc' }, { maSV: 'asc' }],
+    }),
+    prisma.externalAccount.findMany({
+      where: {
+        OR: [
+          { systemKey: 'QLDTTX_PTTC1' },
+          { systemUrl: { contains: 'qldttx.pttc1.edu.vn' } },
+        ],
+      },
+      select: {
+        username: true,
+        systemKey: true,
+        systemUrl: true,
+        extPassword: true,
+        token: true,
+        refreshToken: true,
+      },
+    }),
+  ]);
+
+  const linkedQldttxUsernames = buildValidLinkedQldttxUsernameSet(rawQldttxAccounts);
+  const {
+    eligibleStudents,
+    invalidDobUpdates,
+    skippedLinkedQldttxCount,
+    skippedChangedCount,
+  } = filterDefaultPasswordBatchCandidates({
+    students: candidates,
+    linkedQldttxUsernames,
+    forceRescan,
   });
 
   const now = new Date();
-  const eligibleStudents: Array<{ maSV: string; fullName: string }> = [];
-  const invalidDobUpdates: Array<{ id: number; reason: string }> = [];
-  let skippedChangedCount = 0;
-
-  for (const st of candidates) {
-    const dobRes = normalizeDobToDefaultPassword(st.ngaySinh);
-    if (!dobRes.valid) {
-      if (st.qldttxDefaultPwdStatus !== 'INVALID_DOB' || forceRescan) {
-        invalidDobUpdates.push({ id: st.id, reason: dobRes.reason || 'Ngày sinh không hợp lệ' });
-      }
-      continue;
-    }
-
-    if (!forceRescan && st.qldttxDefaultPwdStatus === 'CHANGED') {
-      skippedChangedCount += 1;
-      continue;
-    }
-
-    const fullName = st.hoTen || `${st.hoLot || ''} ${st.ten || ''}`.trim() || st.maSV;
-    eligibleStudents.push({ maSV: st.maSV.toUpperCase(), fullName });
-  }
 
   // Cập nhật trạng thái INVALID_DOB trực tiếp (không tạo request đăng nhập thừa lên cổng QLDTTX)
   if (invalidDobUpdates.length > 0) {
@@ -503,6 +512,9 @@ async function enqueueDefaultPasswordCheckBatch(params: {
 
   if (eligibleStudents.length === 0) {
     const extraNotes: string[] = [];
+    if (skippedLinkedQldttxCount > 0) {
+      extraNotes.push(`${skippedLinkedQldttxCount} SV đã liên kết cổng QLDTTX`);
+    }
     if (skippedChangedCount > 0) {
       extraNotes.push(`${skippedChangedCount} SV đã xác nhận đổi mật khẩu`);
     }
@@ -512,12 +524,13 @@ async function enqueueDefaultPasswordCheckBatch(params: {
     const suffix = extraNotes.length > 0 ? ` (${extraNotes.join(', ')})` : '';
     return {
       success: false,
-      message: `Không có sinh viên chưa có tài khoản hệ thống nào đủ điều kiện cần kiểm tra mới${suffix}.`,
+      message: `Không có sinh viên chưa liên kết cổng QLDTTX nào đủ điều kiện cần kiểm tra mới${suffix}.`,
       totalItems: 0,
       batchId: null,
       jobType: 'CHECK_DEFAULT_PASSWORD' as const,
       forceRescan,
       invalidDobMarkedCount: invalidDobUpdates.length,
+      skippedLinkedQldttxCount,
       skippedChangedCount,
     };
   }
@@ -558,10 +571,17 @@ async function enqueueDefaultPasswordCheckBatch(params: {
     });
   });
 
-  const detailNote =
-    skippedChangedCount > 0 || invalidDobUpdates.length > 0
-      ? ` (bỏ qua ${skippedChangedCount} SV đã đổi MK, đánh dấu ${invalidDobUpdates.length} SV thiếu/sai ngày sinh)`
-      : '';
+  const detailParts: string[] = [];
+  if (skippedLinkedQldttxCount > 0) {
+    detailParts.push(`loại ${skippedLinkedQldttxCount} SV đã liên kết QLDTTX`);
+  }
+  if (skippedChangedCount > 0) {
+    detailParts.push(`bỏ qua ${skippedChangedCount} SV đã đổi MK`);
+  }
+  if (invalidDobUpdates.length > 0) {
+    detailParts.push(`đánh dấu ${invalidDobUpdates.length} SV thiếu/sai ngày sinh`);
+  }
+  const detailNote = detailParts.length > 0 ? ` (${detailParts.join(', ')})` : '';
 
   return {
     success: true,
@@ -571,6 +591,7 @@ async function enqueueDefaultPasswordCheckBatch(params: {
     forceRescan,
     totalItems: eligibleStudents.length,
     invalidDobMarkedCount: invalidDobUpdates.length,
+    skippedLinkedQldttxCount,
     skippedChangedCount,
   };
 }

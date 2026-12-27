@@ -2,7 +2,7 @@
  * Orchestrator for Job 8 (CHECK_DEFAULT_PASSWORD) & single-student default-password verification.
  *
  * Enforces:
- * - Target scope: ONLY students without a system account (`student.user === null`)
+ * - Target scope: ALL students WITHOUT a valid linked QLDTTX external account (does NOT exclude students who have a system User account)
  * - Valid calendar DOB normalized to 8-digit `ddmmyyyy`
  * - Ephemeral-session fill-missing-only profile enrichment on match (FR-010, SC-003)
  * - ZERO persistence/logging/exposure of passwords or ephemeral access tokens
@@ -23,6 +23,7 @@ import {
   normalizeDobToDefaultPassword,
   type EnrichableProfileField,
 } from '../utils/defaultPasswordNormalizer';
+import { hasValidQldttxLinkForAccounts } from '../utils/qldttxLinkEligibility';
 
 export const MAX_CONSECUTIVE_PORTAL_ERRORS = 5;
 
@@ -57,6 +58,7 @@ export interface DefaultPasswordCheckOutcome {
     | 'CHANGED'
     | 'INVALID_DOB'
     | 'ERROR'
+    | 'SKIPPED_LINKED_QLDTTX'
     | 'SKIPPED_HAS_ACCOUNT'
     | 'NOT_FOUND';
   checkedAt: string | null;
@@ -77,7 +79,7 @@ export interface CheckDefaultPasswordDeps {
 }
 
 /**
- * Kiểm tra mật khẩu mặc định QLDTTX cho 1 sinh viên cụ thể (chưa có tài khoản hệ thống).
+ * Kiểm tra mật khẩu mặc định QLDTTX cho 1 sinh viên cụ thể (chưa liên kết cổng QLDTTX hợp lệ).
  * Nếu đăng nhập thành công bằng mật khẩu ngày sinh:
  *  - Tận dụng phiên tạm thời để bổ sung các trường hồ sơ còn trống (không ghi đè dữ liệu hợp lệ đã có)
  *  - Hủy ngay phiên tạm thời, tuyệt đối không lưu mật khẩu hay tạo ExternalAccount.
@@ -99,7 +101,20 @@ export async function checkDefaultPasswordForStudent(
       soCMND: true,
       noiSinh: true,
       quocTich: true,
-      user: { select: { id: true } },
+      user: {
+        select: {
+          id: true,
+          externalAccounts: {
+            select: {
+              systemKey: true,
+              systemUrl: true,
+              extPassword: true,
+              token: true,
+              refreshToken: true,
+            },
+          },
+        },
+      },
     },
   });
 
@@ -116,17 +131,17 @@ export async function checkDefaultPasswordForStudent(
     };
   }
 
-  // Q1 / Q4: Chỉ áp dụng cho sinh viên chưa có tài khoản trong hệ thống
-  if (student.user) {
+  // Chỉ loại trừ nếu sinh viên đã liên kết cổng QLDTTX hợp lệ (giữ nguyên trạng thái lịch sử đã lưu)
+  if (hasValidQldttxLinkForAccounts(student.user?.externalAccounts)) {
     return {
       maSV: student.maSV,
-      status: 'SKIPPED_HAS_ACCOUNT',
+      status: 'SKIPPED_LINKED_QLDTTX',
       checkedAt: null,
       error: null,
       isPortalOutage: false,
       profileEnriched: false,
       enrichedFields: [],
-      message: 'Bỏ qua: Sinh viên đã có tài khoản trong hệ thống.',
+      message: 'Bỏ qua: Sinh viên đã liên kết tài khoản cổng QLDTTX.',
     };
   }
 

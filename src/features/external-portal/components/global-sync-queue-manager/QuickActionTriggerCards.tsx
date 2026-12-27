@@ -304,7 +304,7 @@ export function QuickActionTriggerCards({
             <span>Job 8: MK Mặc Định QLDTTX</span>
           </h4>
           <p className="text-[11px] sm:text-xs text-slate-500 mt-1 line-clamp-2">
-            Kiểm tra SV chưa có TK hệ thống dùng MK ngày sinh (ddmmyyyy) &amp; bổ sung hồ sơ trống (bỏ qua SV đã đổi MK).
+            Kiểm tra SV chưa liên kết cổng QLDTTX dùng MK ngày sinh (ddmmyyyy) &amp; bổ sung hồ sơ trống (bỏ qua SV đã đổi MK).
           </p>
           <div className="mt-2 flex items-center justify-between gap-2 text-[10px] text-rose-800">
             <span className="font-semibold bg-white/80 border border-rose-200 px-2 py-0.5 rounded-md truncate">

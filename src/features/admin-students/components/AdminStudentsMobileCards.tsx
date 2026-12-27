@@ -66,10 +66,11 @@ export function AdminStudentsMobileCards({
         const dpInfo =
           DEFAULT_PASSWORD_STATUS_LABELS[dpStatus] || DEFAULT_PASSWORD_STATUS_LABELS.UNCHECKED;
         const hasValidDob = hasValidDobForDefaultPassword(student.ngaySinh);
-        const canCheckDefaultPwd = !student.account.exists && hasValidDob;
+        const isQldttxLinked = Boolean(student.defaultPasswordCheck?.isQldttxLinked);
+        const canCheckDefaultPwd = !isQldttxLinked && hasValidDob;
         const isCheckingThis = checkingDefaultPwdMaSV === student.maSV;
-        const defaultPwdBtnTitle = student.account.exists
-          ? 'Chỉ kiểm tra MK mặc định cho SV chưa có tài khoản hệ thống'
+        const defaultPwdBtnTitle = isQldttxLinked
+          ? 'Sinh viên đã liên kết cổng QLDTTX — không cần kiểm tra MK mặc định'
           : !hasValidDob
             ? 'Thiếu hoặc sai định dạng ngày sinh'
             : 'Kiểm tra MK mặc định QLDTTX ngay';

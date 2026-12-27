@@ -90,10 +90,11 @@ export function StudentDetailDrawer({
     Boolean(currentAdminUsername && detail) &&
     currentAdminUsername!.trim().toUpperCase() === detail!.maSV.toUpperCase();
   const hasValidDob = Boolean(detail && hasValidDobForDefaultPassword(detail.ngaySinh));
-  const canCheckDefaultPwd = Boolean(detail && !detail.account.exists && hasValidDob);
+  const isQldttxLinked = Boolean(detail?.defaultPasswordCheck?.isQldttxLinked);
+  const canCheckDefaultPwd = Boolean(detail && !isQldttxLinked && hasValidDob);
   const isCheckingDefaultPwd = Boolean(detail && checkingDefaultPwdMaSV === detail.maSV);
-  const defaultPwdBtnTitle = detail?.account.exists
-    ? 'Chỉ kiểm tra mật khẩu mặc định cho sinh viên chưa có tài khoản hệ thống'
+  const defaultPwdBtnTitle = isQldttxLinked
+    ? 'Sinh viên đã liên kết cổng QLDTTX — không cần kiểm tra mật khẩu mặc định'
     : !hasValidDob
       ? 'Sinh viên thiếu hoặc sai định dạng ngày sinh (cần dd/mm/yyyy)'
       : 'Kiểm tra lại mật khẩu mặc định QLDTTX ngay';

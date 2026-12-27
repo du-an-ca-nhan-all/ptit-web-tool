@@ -74,7 +74,11 @@ export function aggregateDefaultPasswordSummaryFromRows(
         totals.skippedCount += 1;
       } else if (st === 'ERROR') {
         totals.errorCount += 1;
-      } else if (st === 'SKIPPED_HAS_ACCOUNT' || st === 'NOT_FOUND') {
+      } else if (
+        st === 'SKIPPED_LINKED_QLDTTX' ||
+        st === 'SKIPPED_HAS_ACCOUNT' ||
+        st === 'NOT_FOUND'
+      ) {
         totals.skippedCount += 1;
       }
     } catch {

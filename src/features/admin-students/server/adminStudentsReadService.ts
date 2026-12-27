@@ -2,6 +2,7 @@ import { prisma } from '@/src/lib/prisma';
 import { getUserRoles } from '@/src/lib/auth';
 import { cleanProfileString } from '@/src/features/external-portal/server/qldttx-server-service/profileSanitizer';
 import { normalizeDefaultPasswordStatus } from '@/src/features/external-portal/utils/defaultPasswordNormalizer';
+import { hasValidQldttxLinkForAccounts } from '@/src/features/external-portal/utils/qldttxLinkEligibility';
 import type {
   AdminStudentDeleteGuard,
   AdminStudentDetail,
@@ -68,6 +69,9 @@ function buildStudentRowInclude(activeBatchCode: string | null) {
             systemKey: true,
             systemUrl: true,
             extUsername: true,
+            extPassword: true,
+            token: true,
+            refreshToken: true,
             status: true,
             lastSyncAt: true,
             syncMessage: true,
@@ -253,6 +257,7 @@ export function mapRawStudentToAdminRow(
       status: normalizeDefaultPasswordStatus(s.qldttxDefaultPwdStatus),
       checkedAt: s.qldttxDefaultPwdCheckedAt ? s.qldttxDefaultPwdCheckedAt.toISOString() : null,
       error: cleanProfileString(s.qldttxDefaultPwdError),
+      isQldttxLinked: hasValidQldttxLinkForAccounts(u?.externalAccounts),
     },
     portals,
     telegram,
@@ -451,6 +456,9 @@ export async function getAdminStudentDetail(
               systemName: true,
               systemUrl: true,
               extUsername: true,
+              extPassword: true,
+              token: true,
+              refreshToken: true,
               status: true,
               lastSyncAt: true,
               syncMessage: true,

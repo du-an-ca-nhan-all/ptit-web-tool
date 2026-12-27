@@ -94,6 +94,7 @@ export interface AdminStudentDefaultPasswordSummary {
   status: DefaultPasswordCheckStatus;
   checkedAt: string | null;
   error: string | null;
+  isQldttxLinked?: boolean;
 }
 
 export interface AdminStudentAcademicSummary {

@@ -441,10 +441,11 @@ export function AdminStudentsTable({
                 student.portals.slink.status !== 'NONE' ||
                 student.portals.lms.status !== 'NONE';
               const hasValidDob = hasValidDobForDefaultPassword(student.ngaySinh);
-              const canCheckDefaultPwd = !student.account.exists && hasValidDob;
+              const isQldttxLinked = Boolean(student.defaultPasswordCheck?.isQldttxLinked);
+              const canCheckDefaultPwd = !isQldttxLinked && hasValidDob;
               const isCheckingThisDefaultPwd = checkingDefaultPwdMaSV === student.maSV;
-              const defaultPwdBtnTitle = student.account.exists
-                ? 'Chỉ kiểm tra mật khẩu mặc định cho sinh viên chưa có tài khoản hệ thống'
+              const defaultPwdBtnTitle = isQldttxLinked
+                ? 'Sinh viên đã liên kết cổng QLDTTX — không cần kiểm tra mật khẩu mặc định'
                 : !hasValidDob
                   ? 'Thiếu hoặc sai định dạng ngày sinh (cần dd/mm/yyyy)'
                   : 'Kiểm tra mật khẩu mặc định QLDTTX ngay';

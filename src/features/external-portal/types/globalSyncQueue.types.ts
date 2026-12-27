@@ -81,7 +81,7 @@ export const GLOBAL_JOB_DEFINITIONS: Record<
     name: 'Kiểm Tra Mật Khẩu Mặc Định QLDTTX (50 ngày/lần)',
     shortName: 'Kiểm tra MK mặc định QLDTTX',
     description:
-      'Kiểm tra tài khoản cổng QLDTTX của sinh viên chưa có tài khoản hệ thống đang dùng mật khẩu ngày sinh ddmmyyyy và bổ sung hồ sơ trống (tuyệt đối không lưu mật khẩu)',
+      'Kiểm tra tài khoản cổng QLDTTX của sinh viên chưa liên kết cổng QLDTTX đang dùng mật khẩu ngày sinh ddmmyyyy và bổ sung hồ sơ trống (tuyệt đối không lưu mật khẩu)',
     icon: 'ShieldAlert',
   },
   SYNC_TODAY_EXAMS: {

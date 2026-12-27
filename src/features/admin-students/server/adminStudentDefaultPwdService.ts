@@ -10,8 +10,9 @@ import {
 import { AdminStudentServiceError } from './adminStudentsMutationService';
 
 /**
- * Kiểm tra mật khẩu mặc định QLDTTX cho một sinh viên đơn lẻ từ màn hình /admin/students (FR-014, Q4).
- * Chỉ cho phép khi sinh viên CHƯA CÓ tài khoản hệ thống và có ngày sinh hợp lệ.
+ * Kiểm tra mật khẩu mặc định QLDTTX cho một sinh viên đơn lẻ từ màn hình /admin/students.
+ * Cho phép kiểm tra mọi sinh viên CHƯA LIÊN KẾT cổng QLDTTX hợp lệ và có ngày sinh hợp lệ
+ * (kể cả sinh viên đã có tài khoản hệ thống).
  * Ghi nhận ActivityLog (tuyệt đối không lưu hay ghi mật khẩu).
  */
 export async function checkSingleAdminStudentDefaultPassword(
@@ -27,9 +28,9 @@ export async function checkSingleAdminStudentDefaultPassword(
     throw new AdminStudentServiceError(`Không tìm thấy sinh viên có mã ${cleanMaSV}.`, 404);
   }
 
-  if (outcome.status === 'SKIPPED_HAS_ACCOUNT') {
+  if (outcome.status === 'SKIPPED_LINKED_QLDTTX' || outcome.status === 'SKIPPED_HAS_ACCOUNT') {
     throw new AdminStudentServiceError(
-      'Sinh viên đã có tài khoản trong hệ thống — thao tác kiểm tra mật khẩu mặc định chỉ áp dụng cho sinh viên chưa có tài khoản hệ thống.',
+      'Sinh viên đã liên kết tài khoản cổng QLDTTX — không cần kiểm tra mật khẩu mặc định.',
       400
     );
   }
