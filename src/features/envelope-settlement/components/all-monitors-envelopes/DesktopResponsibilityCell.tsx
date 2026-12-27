@@ -122,47 +122,23 @@ export default function DesktopResponsibilityCell({
                     </p>
                   )}
 
-                  <div className="flex flex-col w-full gap-1.5 mt-1 pt-1.5 border-t border-emerald-200/70">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => onOpenAssignModal(session, cls)}
-                          className="text-[11px] font-bold text-indigo-700 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2 py-0.5 rounded-md cursor-pointer transition-colors"
-                        >
-                          Đổi người
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onCancelClaim(session.id)}
-                          disabled={loadingClaimId === session.id}
-                          className="text-[11px] font-bold text-rose-700 hover:text-rose-900 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2 py-0.5 rounded-md cursor-pointer transition-colors"
-                          title="Hủy nhận, trở về gợi ý tự động"
-                        >
-                          {loadingClaimId === session.id ? 'Đang hủy...' : 'Hủy nhận'}
-                        </button>
-                      </div>
-                    </div>
-
-                    {session.classCounts.filter((c) => c.className !== cls).length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1 pt-1 border-t border-emerald-100/70">
-                        <span className="text-[10px] text-slate-500 font-medium">Chuyển sang:</span>
-                        {session.classCounts
-                          .filter((c) => c.className !== cls)
-                          .map((c) => (
-                            <button
-                              key={c.className}
-                              type="button"
-                              onClick={() => onOpenAssignModal(session, c.className)}
-                              disabled={loadingClaimId === session.id}
-                              className="text-[10px] font-bold text-blue-700 hover:text-blue-900 bg-white hover:bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded transition-colors cursor-pointer"
-                              title={`Chuyển trách nhiệm sang lớp ${c.className}`}
-                            >
-                              {c.className}
-                            </button>
-                          ))}
-                      </div>
-                    )}
+                  <div className="flex items-center gap-2 w-full mt-1 pt-1.5 border-t border-emerald-200/70">
+                    <button
+                      type="button"
+                      onClick={() => onOpenAssignModal(session, cls)}
+                      className="text-[11px] font-bold text-indigo-700 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2 py-0.5 rounded-md cursor-pointer transition-colors"
+                    >
+                      Đổi người
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onCancelClaim(session.id)}
+                      disabled={loadingClaimId === session.id}
+                      className="text-[11px] font-bold text-rose-700 hover:text-rose-900 bg-rose-50 hover:bg-rose-100 border border-rose-200 px-2 py-0.5 rounded-md cursor-pointer transition-colors"
+                      title="Hủy nhận phụ trách phòng thi này"
+                    >
+                      {loadingClaimId === session.id ? 'Đang hủy...' : 'Hủy nhận'}
+                    </button>
                   </div>
                 </div>
               </div>

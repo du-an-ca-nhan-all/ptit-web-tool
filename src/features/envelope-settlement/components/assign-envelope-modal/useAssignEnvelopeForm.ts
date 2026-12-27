@@ -68,18 +68,26 @@ export function useAssignEnvelopeForm({
     return session.classCounts || [];
   }, [session]);
 
-  // Khi ấn "Nhận chuẩn bị nước" trên phòng chưa nhận, mặc định nhận cho lớp mình & khóa không cho chuyển lớp khác
+  // Khóa lớp khi nhận mới (mặc định lớp mình) HOẶC khi "Đổi người" trên phòng đã nhận (chỉ đổi người đi, không đổi lớp)
+  const existingAssignedClass = (currentAssignment?.assignedClass || '').trim();
   const cleanUserClass = (userClass || '').trim();
-  const isClassLocked = Boolean(!currentAssignment && cleanUserClass);
+  const isEditingExisting = Boolean(existingAssignedClass);
+  const isClassLocked = Boolean(isEditingExisting || cleanUserClass);
 
-  const lockedOwnClassName = useMemo(() => {
-    if (!cleanUserClass) return '';
-    const upperUser = cleanUserClass.toUpperCase();
+  const lockedClassName = useMemo(() => {
+    const rawTarget = existingAssignedClass || cleanUserClass;
+    if (!rawTarget) return '';
+    const upperTarget = rawTarget.toUpperCase();
     const matched = roomClasses.find(
-      (c) => (c.className || '').trim().toUpperCase() === upperUser
+      (c) => (c.className || '').trim().toUpperCase() === upperTarget
     );
-    return matched?.className || cleanUserClass;
-  }, [cleanUserClass, roomClasses]);
+    return matched?.className || rawTarget;
+  }, [existingAssignedClass, cleanUserClass, roomClasses]);
+
+  const isSelectedOwnClass = useMemo(() => {
+    if (!cleanUserClass || !selectedClass) return false;
+    return selectedClass.trim().toUpperCase() === cleanUserClass.toUpperCase();
+  }, [cleanUserClass, selectedClass]);
 
   const setSelectedClass = useCallback(
     (nextClass: string) => {
@@ -96,12 +104,12 @@ export function useAssignEnvelopeForm({
       return;
     }
 
-    const modalKey = `${session.id}__${initialClass || ''}__${lockedOwnClassName}`;
+    const modalKey = `${session.id}__${initialClass || ''}__${lockedClassName}`;
     if (initializedKeyRef.current === modalKey) return;
     initializedKeyRef.current = modalKey;
 
     const defaultClass = isClassLocked
-      ? lockedOwnClassName
+      ? lockedClassName
       : initialClass || currentAssignment?.assignedClass || roomClasses[0]?.className || '';
     setSelectedClassState(defaultClass);
     setSubmitError('');
@@ -134,7 +142,7 @@ export function useAssignEnvelopeForm({
     roomClasses,
     defaultPrice,
     isClassLocked,
-    lockedOwnClassName,
+    lockedClassName,
   ]);
 
   const classMonitor = useMemo(() => {
@@ -279,7 +287,7 @@ export function useAssignEnvelopeForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const effectiveTargetClass = isClassLocked ? lockedOwnClassName : selectedClass;
+    const effectiveTargetClass = isClassLocked ? lockedClassName : selectedClass;
     if (!session || !effectiveTargetClass) return;
 
     setSubmitError('');
@@ -335,6 +343,8 @@ export function useAssignEnvelopeForm({
     selectedClass,
     setSelectedClass,
     isClassLocked,
+    isEditingExisting,
+    isSelectedOwnClass,
     assigneeType,
     setAssigneeType,
     assistantStudentId,

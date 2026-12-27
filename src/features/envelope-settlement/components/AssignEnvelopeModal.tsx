@@ -22,6 +22,8 @@ export default function AssignEnvelopeModal({
     selectedClass,
     setSelectedClass,
     isClassLocked,
+    isEditingExisting,
+    isSelectedOwnClass,
     assigneeType,
     setAssigneeType,
     assistantStudentId,
@@ -73,7 +75,9 @@ export default function AssignEnvelopeModal({
             </div>
             <div>
               <h3 className="font-bold text-slate-800 text-base leading-tight">
-                Xác Nhận Phụ Trách Nước Uống & Hỗ Trợ
+                {isEditingExisting
+                  ? 'Đổi Người Phụ Trách Nước Uống & Hỗ Trợ'
+                  : 'Xác Nhận Phụ Trách Nước Uống & Hỗ Trợ'}
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 Phòng <strong className="text-rose-600 font-bold">{session.room}</strong> • {session.date} ({session.time})
@@ -102,6 +106,8 @@ export default function AssignEnvelopeModal({
             roomClasses={roomClasses}
             selectedClass={selectedClass}
             isClassLocked={isClassLocked}
+            isOwnClass={isSelectedOwnClass}
+            isEditingExisting={isEditingExisting}
             onSelectClass={setSelectedClass}
           />
 
