@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, Crown, Users, Edit3, Sparkles } from 'lucide-react';
+import { CheckCircle2, CircleDashed, Crown, Users, Edit3 } from 'lucide-react';
 import { LoginUser } from '../../../../types';
 import {
   calculateRoomPrice,
@@ -190,8 +190,8 @@ export default function MobileEnvelopeList({
                     Đã nhận
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-1 rounded-lg whitespace-nowrap">
-                    <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-slate-100 border border-dashed border-slate-300 px-2 py-1 rounded-lg whitespace-nowrap">
+                    <CircleDashed className="w-3.5 h-3.5 text-amber-500" />
                     Chưa nhận
                   </span>
                 )}

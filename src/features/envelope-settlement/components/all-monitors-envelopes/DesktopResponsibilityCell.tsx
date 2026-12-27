@@ -1,7 +1,8 @@
 import React from 'react';
-import { AlertTriangle, CheckCircle2, Hand, UserCheck, Users, Sparkles } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, UserCheck, Users } from 'lucide-react';
 import { LoginUser, isUserMonitor } from '../../../../types';
 import { EnhancedExamSession } from './types';
+import UnclaimedResponsibilityBox from './UnclaimedResponsibilityBox';
 
 interface DesktopResponsibilityCellProps {
   session: EnhancedExamSession;
@@ -168,83 +169,24 @@ export default function DesktopResponsibilityCell({
             );
           }
 
-          const suggestedClassCount = session.classCounts.find((c) => c.className === cls)?.count || 0;
           return (
-            <div
-              key={cls}
-              className="flex flex-col gap-2 items-start bg-amber-50/40 border border-dashed border-amber-300 p-2.5 rounded-xl shadow-2xs"
-            >
-              <div className="flex items-center justify-between w-full gap-2">
-                <div className="flex flex-col min-w-0">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded flex items-center gap-1 shrink-0">
-                      <Sparkles className="w-3 h-3 text-amber-600" />
-                      Chưa nhận
-                    </span>
-                    <span className="font-bold text-slate-800 text-sm truncate">Lớp {cls}</span>
-                    <span className="text-xs text-slate-500 font-semibold shrink-0">
-                      ({suggestedClassCount} SV)
-                    </span>
-                    {isMyClass && (
-                      <span className="bg-blue-100 text-blue-800 text-[10px] px-1.5 py-0.5 rounded font-bold shrink-0">
-                        Lớp bạn
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-[10px] text-slate-400 font-medium mt-0.5 truncate">
-                    Đông SV nhất phòng (chưa ai nhận)
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => onOpenAssignModal(session, cls)}
-                  disabled={loadingClaimId === session.id}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95 shrink-0 inline-flex items-center gap-1.5 ${
-                    isMyClass
-                      ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-amber-200'
-                      : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300'
-                  }`}
-                  title="Xác nhận nhận phòng thi này hoặc gán sinh viên hỗ trợ"
-                >
-                  <Hand className="w-3.5 h-3.5" />
-                  <span>
-                    {loadingClaimId === session.id ? 'Đang lưu...' : 'Nhận chuẩn bị nước'}
-                  </span>
-                </button>
-              </div>
-
-              {session.classCounts.filter((c) => c.className !== cls).length > 0 && (
-                <div className="w-full pt-1.5 border-t border-amber-200/60 flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">Lớp khác:</span>
-                  {session.classCounts
-                    .filter((c) => c.className !== cls)
-                    .map((c) => {
-                      const isOtherMyClass =
-                        userClass && c.className.trim().toUpperCase() === userClass.trim().toUpperCase();
-                      return (
-                        <button
-                          key={c.className}
-                          type="button"
-                          onClick={() => onOpenAssignModal(session, c.className)}
-                          disabled={loadingClaimId === session.id}
-                          className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md border transition-all cursor-pointer shadow-2xs active:scale-95 ${
-                            isOtherMyClass
-                              ? 'bg-blue-600 text-white border-blue-600 shadow-blue-200'
-                              : 'bg-white text-blue-700 border-blue-200 hover:bg-blue-50'
-                          }`}
-                          title={`Nhận phòng này cho lớp ${c.className}`}
-                        >
-                          <Hand className="w-3 h-3" />
-                          <span>{isOtherMyClass ? `Nhận cho lớp tôi (${c.className})` : c.className}</span>
-                        </button>
-                      );
-                    })}
-                </div>
-              )}
-            </div>
+            <UnclaimedResponsibilityBox
+              key={cls || 'unclaimed'}
+              session={session}
+              userClass={userClass}
+              loadingClaimId={loadingClaimId}
+              onOpenAssignModal={onOpenAssignModal}
+            />
           );
         })}
+        {!session.isClaimedManual && session.responsibleClasses.length === 0 && (
+          <UnclaimedResponsibilityBox
+            session={session}
+            userClass={userClass}
+            loadingClaimId={loadingClaimId}
+            onOpenAssignModal={onOpenAssignModal}
+          />
+        )}
       </div>
     </td>
   );
