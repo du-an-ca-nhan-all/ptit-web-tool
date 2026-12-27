@@ -1,12 +1,9 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { ExamRecord, isUserMonitor } from '../../../../types';
 import { isActiveClassMember } from '../../../../utils/dataModel';
 import { SaveEnvelopeOptions } from '../../../../config/envelopeAssignmentConfig';
 import { getDefaultRoomPrice } from '../../../../config/pricingConfig';
-import {
-  fetchClassRecordsOnDemand,
-  fetchRoomRecordsOnDemand,
-} from '../all-monitors-envelopes/roomRecordsCache';
+import { fetchRoomRecordsOnDemand } from '../all-monitors-envelopes/roomRecordsCache';
 import { AssignEnvelopeModalProps, AssigneeType, ClassStudentOption } from './types';
 
 function getStudentFullName(record: ExamRecord): string {
@@ -21,7 +18,15 @@ function getStudentFullName(record: ExamRecord): string {
 
 type UseAssignEnvelopeFormParams = Pick<
   AssignEnvelopeModalProps,
-  'isOpen' | 'onClose' | 'session' | 'initialClass' | 'records' | 'loginUsers' | 'currentAssignment' | 'onConfirm'
+  | 'isOpen'
+  | 'onClose'
+  | 'session'
+  | 'initialClass'
+  | 'userClass'
+  | 'records'
+  | 'loginUsers'
+  | 'currentAssignment'
+  | 'onConfirm'
 >;
 
 export function useAssignEnvelopeForm({
@@ -29,12 +34,13 @@ export function useAssignEnvelopeForm({
   onClose,
   session,
   initialClass,
+  userClass,
   records = [],
   loginUsers = [],
   currentAssignment,
   onConfirm,
 }: UseAssignEnvelopeFormParams) {
-  const [selectedClass, setSelectedClass] = useState<string>('');
+  const [selectedClass, setSelectedClassState] = useState<string>('');
   const [assigneeType, setAssigneeType] = useState<AssigneeType>('MONITOR');
   const [assistantStudentId, setAssistantStudentId] = useState<string>('');
   const [assistantStudentName, setAssistantStudentName] = useState<string>('');
@@ -44,7 +50,6 @@ export function useAssignEnvelopeForm({
   const [priceInput, setPriceInput] = useState<string>('600000');
   const [submitError, setSubmitError] = useState<string>('');
   const [lazyRoomRecords, setLazyRoomRecords] = useState<ExamRecord[]>([]);
-  const [lazyClassRecords, setLazyClassRecords] = useState<ExamRecord[]>([]);
   const [isLoadingStudents, setIsLoadingStudents] = useState<boolean>(false);
   const initializedKeyRef = useRef<string | null>(null);
 
@@ -58,11 +63,31 @@ export function useAssignEnvelopeForm({
     });
   }, [session]);
 
-  // Find candidate classes in this room
   const roomClasses = useMemo(() => {
     if (!session) return [];
     return session.classCounts || [];
   }, [session]);
+
+  // Khi ấn "Nhận chuẩn bị nước" trên phòng chưa nhận, mặc định nhận cho lớp mình & khóa không cho chuyển lớp khác
+  const cleanUserClass = (userClass || '').trim();
+  const isClassLocked = Boolean(!currentAssignment && cleanUserClass);
+
+  const lockedOwnClassName = useMemo(() => {
+    if (!cleanUserClass) return '';
+    const upperUser = cleanUserClass.toUpperCase();
+    const matched = roomClasses.find(
+      (c) => (c.className || '').trim().toUpperCase() === upperUser
+    );
+    return matched?.className || cleanUserClass;
+  }, [cleanUserClass, roomClasses]);
+
+  const setSelectedClass = useCallback(
+    (nextClass: string) => {
+      if (isClassLocked) return;
+      setSelectedClassState(nextClass);
+    },
+    [isClassLocked]
+  );
 
   // Set initial state ONLY when modal opens or switches to a different session/class
   useEffect(() => {
@@ -71,12 +96,14 @@ export function useAssignEnvelopeForm({
       return;
     }
 
-    const modalKey = `${session.id}__${initialClass || ''}`;
+    const modalKey = `${session.id}__${initialClass || ''}__${lockedOwnClassName}`;
     if (initializedKeyRef.current === modalKey) return;
     initializedKeyRef.current = modalKey;
 
-    const defaultClass = initialClass || currentAssignment?.assignedClass || roomClasses[0]?.className || '';
-    setSelectedClass(defaultClass);
+    const defaultClass = isClassLocked
+      ? lockedOwnClassName
+      : initialClass || currentAssignment?.assignedClass || roomClasses[0]?.className || '';
+    setSelectedClassState(defaultClass);
     setSubmitError('');
 
     if (currentAssignment?.assistantStudentId) {
@@ -89,7 +116,6 @@ export function useAssignEnvelopeForm({
       setAssistantStudentName('');
     }
 
-    // Price initialization
     const currentPrice = currentAssignment?.customPrice ?? defaultPrice;
     const hasCustom =
       currentAssignment?.customPrice !== undefined &&
@@ -100,9 +126,17 @@ export function useAssignEnvelopeForm({
 
     setNote(currentAssignment?.note || '');
     setStudentSearch('');
-  }, [isOpen, session, initialClass, currentAssignment, roomClasses, defaultPrice]);
+  }, [
+    isOpen,
+    session,
+    initialClass,
+    currentAssignment,
+    roomClasses,
+    defaultPrice,
+    isClassLocked,
+    lockedOwnClassName,
+  ]);
 
-  // Get monitor for selected class
   const classMonitor = useMemo(() => {
     if (!selectedClass) return null;
     const cleanCls = selectedClass.trim().toUpperCase();
@@ -113,13 +147,24 @@ export function useAssignEnvelopeForm({
     );
   }, [selectedClass, loginUsers]);
 
-  // Lazy-load room & class students on demand when operating on lightweight sessions
-  const hasInlineRecords = Boolean(
-    (session?.records && session.records.length > 0) || records.length > 0
-  );
+  // Lấy bản ghi SV có thi tại phòng này (ưu tiên session.records -> lọc từ records -> lazy fetch)
+  const inlineRoomRecords = useMemo(() => {
+    if (!session) return [];
+    if (session.records && session.records.length > 0) return session.records;
+    if (records.length === 0) return [];
+    return records.filter(
+      (r) =>
+        (r.MaPThi || '').trim() === (session.room || '').trim() &&
+        (r.NgayThi || '').trim() === (session.date || '').trim() &&
+        (r.GioThi || '').trim() === (session.time || '').trim() &&
+        (!session.subject || (r.TenMH || '').trim() === (session.subject || '').trim())
+    );
+  }, [session, records]);
+
+  const hasInlineRoomRecords = inlineRoomRecords.length > 0;
 
   useEffect(() => {
-    if (!isOpen || !session || !selectedClass || hasInlineRecords || assigneeType !== 'ASSISTANT') {
+    if (!isOpen || !session || hasInlineRoomRecords || assigneeType !== 'ASSISTANT') {
       setIsLoadingStudents(false);
       return;
     }
@@ -127,20 +172,15 @@ export function useAssignEnvelopeForm({
     const controller = new AbortController();
     setIsLoadingStudents(true);
 
-    const batchCode = session.batchCode || currentAssignment?.batchCode || '';
-    Promise.all([
-      fetchRoomRecordsOnDemand(session, controller.signal),
-      fetchClassRecordsOnDemand(batchCode, selectedClass, controller.signal),
-    ])
-      .then(([roomRecs, classRecs]) => {
+    fetchRoomRecordsOnDemand(session, controller.signal)
+      .then((roomRecs) => {
         if (!controller.signal.aborted) {
           setLazyRoomRecords(roomRecs);
-          setLazyClassRecords(classRecs);
         }
       })
       .catch((err: any) => {
         if (err?.name !== 'AbortError') {
-          console.error('[useAssignEnvelopeForm] Failed to load candidate students:', err);
+          console.error('[useAssignEnvelopeForm] Failed to load room students:', err);
         }
       })
       .finally(() => {
@@ -152,52 +192,62 @@ export function useAssignEnvelopeForm({
     return () => {
       controller.abort();
     };
-  }, [isOpen, session, selectedClass, hasInlineRecords, assigneeType, currentAssignment?.batchCode]);
+  }, [isOpen, session, hasInlineRoomRecords, assigneeType]);
 
-  // Get all students of selected class (from room records first, then batch records)
-  const classStudents = useMemo(() => {
-    if (!selectedClass) return [];
-    const cleanCls = selectedClass.trim().toUpperCase();
-
-    // Map of maSV -> full name & room status
+  // Danh sách sinh viên thi phòng này chia 2 phần:
+  // Phần 1: SV lớp mình có thi phòng đó | Phần 2: SV lớp khác có thi phòng đó
+  const roomStudents = useMemo(() => {
+    if (!session) return [];
+    const cleanCls = (selectedClass || '').trim().toUpperCase();
     const studentMap = new Map<string, ClassStudentOption>();
 
-    const effectiveRoomRecords =
-      session?.records && session.records.length > 0 ? session.records : lazyRoomRecords;
-    const effectiveBatchRecords = records.length > 0 ? records : lazyClassRecords;
+    const effectiveRoomRecords = hasInlineRoomRecords ? inlineRoomRecords : lazyRoomRecords;
 
-    // 1. Students in this current exam room (chỉ lấy SV đang học thuộc quản lý của lớp)
     effectiveRoomRecords.forEach((r) => {
-      if (!isActiveClassMember(r)) return;
-      if (r.MaLop && r.MaLop.trim().toUpperCase() === cleanCls && r.MaSV) {
-        const name = getStudentFullName(r);
-        studentMap.set(r.MaSV, { maSV: r.MaSV, name, inRoom: true });
-      }
-    });
-
-    // 2. Other students of this class in the batch (chỉ lấy SV đang học thuộc quản lý của lớp)
-    effectiveBatchRecords.forEach((r) => {
-      if (!isActiveClassMember(r)) return;
-      if (r.MaLop && r.MaLop.trim().toUpperCase() === cleanCls && r.MaSV && !studentMap.has(r.MaSV)) {
-        const name = getStudentFullName(r);
-        studentMap.set(r.MaSV, { maSV: r.MaSV, name, inRoom: false });
-      }
+      if (!isActiveClassMember(r) || !r.MaSV) return;
+      const key = r.MaSV.trim().toUpperCase();
+      if (studentMap.has(key)) return;
+      const recClass = (r.MaLop || '').trim();
+      const isOwnClass = Boolean(cleanCls) && recClass.toUpperCase() === cleanCls;
+      studentMap.set(key, {
+        maSV: key,
+        name: getStudentFullName(r),
+        className: recClass || undefined,
+        inRoom: true,
+        isOwnClass,
+      });
     });
 
     return Array.from(studentMap.values()).sort((a, b) => {
-      if (a.inRoom !== b.inRoom) return a.inRoom ? -1 : 1;
+      if (a.isOwnClass !== b.isOwnClass) return a.isOwnClass ? -1 : 1;
+      if (!a.isOwnClass) {
+        const clsCmp = (a.className || '').localeCompare(b.className || '', 'vi');
+        if (clsCmp !== 0) return clsCmp;
+      }
       return a.name.localeCompare(b.name, 'vi');
     });
-  }, [selectedClass, session, records, lazyRoomRecords, lazyClassRecords]);
+  }, [selectedClass, session, hasInlineRoomRecords, inlineRoomRecords, lazyRoomRecords]);
 
-  // Filter students based on search query
   const filteredStudents = useMemo(() => {
-    if (!studentSearch.trim()) return classStudents;
+    if (!studentSearch.trim()) return roomStudents;
     const q = studentSearch.toLowerCase().trim();
-    return classStudents.filter(
-      (s) => s.name.toLowerCase().includes(q) || s.maSV.toLowerCase().includes(q)
+    return roomStudents.filter(
+      (s) =>
+        s.name.toLowerCase().includes(q) ||
+        s.maSV.toLowerCase().includes(q) ||
+        (s.className && s.className.toLowerCase().includes(q))
     );
-  }, [classStudents, studentSearch]);
+  }, [roomStudents, studentSearch]);
+
+  const inRoomOwnClassStudents = useMemo(
+    () => filteredStudents.filter((s) => s.isOwnClass),
+    [filteredStudents]
+  );
+
+  const inRoomOtherClassStudents = useMemo(
+    () => filteredStudents.filter((s) => !s.isOwnClass),
+    [filteredStudents]
+  );
 
   const handlePriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value.replace(/\D/g, '');
@@ -221,7 +271,7 @@ export function useAssignEnvelopeForm({
     setSubmitError('');
     const normalized = rawValue.trim().toUpperCase();
     if (!normalized) return;
-    const matched = classStudents.find((s) => s.maSV.trim().toUpperCase() === normalized);
+    const matched = roomStudents.find((s) => s.maSV.trim().toUpperCase() === normalized);
     if (matched) {
       setAssistantStudentName(matched.name);
     }
@@ -229,7 +279,8 @@ export function useAssignEnvelopeForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!session || !selectedClass) return;
+    const effectiveTargetClass = isClassLocked ? lockedOwnClassName : selectedClass;
+    if (!session || !effectiveTargetClass) return;
 
     setSubmitError('');
 
@@ -270,7 +321,7 @@ export function useAssignEnvelopeForm({
       options.customPrice = null;
     }
 
-    const result = await onConfirm(session.id, selectedClass, options);
+    const result = await onConfirm(session.id, effectiveTargetClass, options);
     if (result && result.success === false) {
       setSubmitError(result.message || 'Không thể lưu phân công hỗ trợ nước. Vui lòng thử lại.');
       return;
@@ -283,6 +334,7 @@ export function useAssignEnvelopeForm({
   return {
     selectedClass,
     setSelectedClass,
+    isClassLocked,
     assigneeType,
     setAssigneeType,
     assistantStudentId,
@@ -299,6 +351,8 @@ export function useAssignEnvelopeForm({
     roomClasses,
     classMonitor,
     filteredStudents,
+    inRoomOwnClassStudents,
+    inRoomOtherClassStudents,
     isLoadingStudents,
     currentPriceVal,
     handlePriceChange,

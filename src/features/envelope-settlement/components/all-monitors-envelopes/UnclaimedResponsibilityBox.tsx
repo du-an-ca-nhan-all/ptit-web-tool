@@ -32,7 +32,12 @@ export default function UnclaimedResponsibilityBox({
 
       <button
         type="button"
-        onClick={() => onOpenAssignModal(session, myClassInRoom?.className)}
+        onClick={() =>
+          onOpenAssignModal(
+            session,
+            myClassInRoom?.className || (userClass.trim() || undefined)
+          )
+        }
         disabled={isLoading}
         className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer active:scale-95 shrink-0 inline-flex items-center gap-1.5 disabled:opacity-50 ${
           myClassInRoom

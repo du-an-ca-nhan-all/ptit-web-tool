@@ -223,6 +223,7 @@ export default function AllMonitorsEnvelopes({
           onClose={() => setAssigningSession(null)}
           session={assigningSession}
           initialClass={assigningInitialClass}
+          userClass={userClass}
           records={records}
           loginUsers={loginUsers}
           currentAssignment={

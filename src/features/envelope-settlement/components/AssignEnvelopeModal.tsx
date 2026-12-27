@@ -11,6 +11,7 @@ export default function AssignEnvelopeModal({
   onClose,
   session,
   initialClass,
+  userClass,
   records = [],
   loginUsers = [],
   currentAssignment,
@@ -20,6 +21,7 @@ export default function AssignEnvelopeModal({
   const {
     selectedClass,
     setSelectedClass,
+    isClassLocked,
     assigneeType,
     setAssigneeType,
     assistantStudentId,
@@ -35,7 +37,8 @@ export default function AssignEnvelopeModal({
     defaultPrice,
     roomClasses,
     classMonitor,
-    filteredStudents,
+    inRoomOwnClassStudents,
+    inRoomOtherClassStudents,
     isLoadingStudents,
     currentPriceVal,
     handlePriceChange,
@@ -47,6 +50,7 @@ export default function AssignEnvelopeModal({
     onClose,
     session,
     initialClass,
+    userClass,
     records,
     loginUsers,
     currentAssignment,
@@ -97,11 +101,13 @@ export default function AssignEnvelopeModal({
           <ClassSelectorSection
             roomClasses={roomClasses}
             selectedClass={selectedClass}
+            isClassLocked={isClassLocked}
             onSelectClass={setSelectedClass}
           />
 
           {/* 2. Assignee: Monitor vs Assistant Student */}
           <AssigneeSelectorSection
+            selectedClass={selectedClass}
             assigneeType={assigneeType}
             onChangeAssigneeType={setAssigneeType}
             classMonitor={classMonitor}
@@ -111,7 +117,8 @@ export default function AssignEnvelopeModal({
             onChangeAssistantStudentName={setAssistantStudentName}
             studentSearch={studentSearch}
             onChangeStudentSearch={setStudentSearch}
-            filteredStudents={filteredStudents}
+            inRoomOwnClassStudents={inRoomOwnClassStudents}
+            inRoomOtherClassStudents={inRoomOtherClassStudents}
             isLoadingStudents={isLoadingStudents}
           />
 

@@ -6,7 +6,9 @@ export type AssigneeType = 'MONITOR' | 'ASSISTANT';
 export interface ClassStudentOption {
   maSV: string;
   name: string;
+  className?: string;
   inRoom: boolean;
+  isOwnClass: boolean;
 }
 
 export interface AssignEnvelopeConfirmResult {
@@ -19,6 +21,7 @@ export interface AssignEnvelopeModalProps {
   onClose: () => void;
   session: ExamSession | null;
   initialClass?: string;
+  userClass?: string;
   records?: ExamRecord[];
   loginUsers?: LoginUser[];
   currentAssignment?: EnvelopeAssignment;
