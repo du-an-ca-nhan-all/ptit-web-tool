@@ -9,6 +9,7 @@ import {
   Filter,
   Calendar,
   GraduationCap,
+  UserCheck,
   X,
 } from 'lucide-react';
 import { EnvelopeCounts, EnvelopeFilterStatus } from './types';
@@ -25,6 +26,7 @@ interface EnvelopeFilterBarProps {
   availableDates: string[];
   availableClasses: string[];
   userClass: string;
+  hasCurrentUser?: boolean;
   counts: EnvelopeCounts;
   isFilterActive: boolean;
   handleResetFilters: () => void;
@@ -44,6 +46,7 @@ export default function EnvelopeFilterBar({
   availableDates,
   availableClasses,
   userClass,
+  hasCurrentUser = false,
   counts,
   isFilterActive,
   handleResetFilters,
@@ -90,6 +93,9 @@ export default function EnvelopeFilterBar({
               <option value="ABSENT_ASSIGNEE">
                 Cảnh báo: Người phụ trách không có trong phòng ({counts.absentAssignee})
               </option>
+            )}
+            {hasCurrentUser && (
+              <option value="MY_EXAM_ROOMS">Phòng tôi có thi ({counts.myExamRooms})</option>
             )}
             {userClass && (
               <>
@@ -204,6 +210,21 @@ export default function EnvelopeFilterBar({
           >
             <AlertTriangle className="w-3 h-3" />
             <span>Ngoài phòng thi ({counts.absentAssignee})</span>
+          </button>
+        )}
+        {hasCurrentUser && (
+          <button
+            type="button"
+            onClick={() => setFilterStatus('MY_EXAM_ROOMS')}
+            className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              filterStatus === 'MY_EXAM_ROOMS'
+                ? 'bg-teal-600 text-white shadow-2xs shadow-teal-200'
+                : 'bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100'
+            }`}
+            title="Các phòng thi mà bản thân bạn có tên trong danh sách dự thi"
+          >
+            <UserCheck className="w-3 h-3" />
+            <span>Phòng tôi có thi ({counts.myExamRooms})</span>
           </button>
         )}
         {userClass && (

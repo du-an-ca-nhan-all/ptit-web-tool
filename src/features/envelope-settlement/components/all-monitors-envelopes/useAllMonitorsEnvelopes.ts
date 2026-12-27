@@ -1,8 +1,13 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { ExamRecord, LoginUser, ExamSession, isUserMonitor } from '../../../../types';
 import { getEffectiveResponsibleClass } from '../../../../config/envelopeAssignmentConfig';
 import { EnhancedExamSession, EnvelopeFilterStatus } from './types';
-import { computeEnvelopeCounts, filterEnvelopeSessions, parseDate } from './utils';
+import {
+  computeEnvelopeCounts,
+  filterEnvelopeSessions,
+  isCurrentUserTakingExamInSession,
+  parseDate,
+} from './utils';
 import { evaluateAssigneeRoomPresence } from './assigneePresence';
 import { useEnvelopeActions } from './useEnvelopeActions';
 
@@ -23,13 +28,25 @@ export function useAllMonitorsEnvelopes({
   currentUser: currentUserProp,
   isAdmin,
 }: UseAllMonitorsEnvelopesParams) {
+  const currentUser = currentUserProp ?? null;
+  const currentUsername = (currentUser?.username || '').trim().toUpperCase();
+
   const [searchTerm, setSearchTerm] = useState('');
-  const [filterStatus, setFilterStatus] = useState<EnvelopeFilterStatus>('ALL');
+  const [filterStatus, setFilterStatusState] = useState<EnvelopeFilterStatus>(() =>
+    currentUser?.lop?.trim() ? 'MY_CLASS_STRICT_LARGEST' : 'ALL'
+  );
+  const hasAppliedDefaultFilterRef = useRef<boolean>(Boolean(currentUser?.lop?.trim()));
+  const hasUserChangedFilterRef = useRef<boolean>(false);
   const [filterDate, setFilterDate] = useState<string>('ALL');
   const [filterClass, setFilterClass] = useState<string>('ALL');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const [hideWaterFund, setHideWaterFund] = useState(false);
+
+  const setFilterStatus = useCallback((next: EnvelopeFilterStatus) => {
+    hasUserChangedFilterRef.current = true;
+    setFilterStatusState(next);
+  }, []);
 
   useEffect(() => {
     try {
@@ -54,19 +71,28 @@ export function useAllMonitorsEnvelopes({
   const actions = useEnvelopeActions();
   const { envelopeAssignments } = actions;
 
-  const currentUser = currentUserProp ?? null;
-
   const userClass = useMemo(() => {
     if (currentUser?.lop?.trim()) return currentUser.lop.trim();
-    const uname = (currentUser?.username || '').trim().toUpperCase();
-    if (uname) {
+    if (currentUsername) {
       const matched = loginUsers.find(
-        (u) => (u.username || '').trim().toUpperCase() === uname && u.lop?.trim()
+        (u) => (u.username || '').trim().toUpperCase() === currentUsername && u.lop?.trim()
       );
       if (matched?.lop) return matched.lop.trim();
     }
     return '';
-  }, [currentUser, loginUsers]);
+  }, [currentUser, currentUsername, loginUsers]);
+
+  // Nếu userClass được nạp sau (từ loginUsers), tự động chọn mặc định "Lớp tôi đông nhất" 1 lần duy nhất
+  useEffect(() => {
+    if (
+      userClass &&
+      !hasAppliedDefaultFilterRef.current &&
+      !hasUserChangedFilterRef.current
+    ) {
+      hasAppliedDefaultFilterRef.current = true;
+      setFilterStatusState('MY_CLASS_STRICT_LARGEST');
+    }
+  }, [userClass]);
 
   const effectiveIsAdmin = useMemo(() => {
     if (typeof isAdmin === 'boolean') return isAdmin;
@@ -125,10 +151,12 @@ export function useAllMonitorsEnvelopes({
         monitorByClassMap,
         userByUsernameMap,
       });
+      const isMyExamRoom = isCurrentUserTakingExamInSession(session, currentUsername, records);
       return {
         ...session,
         responsibleClasses,
         isClaimedManual,
+        isMyExamRoom,
         assignmentInfo,
         assigneeRoomWarning,
       };
@@ -136,6 +164,7 @@ export function useAllMonitorsEnvelopes({
   }, [
     sessions,
     records,
+    currentUsername,
     monitorClasses,
     monitorByClassMap,
     userByUsernameMap,
@@ -199,7 +228,8 @@ export function useAllMonitorsEnvelopes({
     filterStatus !== 'ALL' || filterDate !== 'ALL' || filterClass !== 'ALL' || searchTerm.trim() !== '';
 
   const handleResetFilters = () => {
-    setFilterStatus('ALL');
+    hasUserChangedFilterRef.current = true;
+    setFilterStatusState('ALL');
     setFilterDate('ALL');
     setFilterClass('ALL');
     setSearchTerm('');
@@ -227,6 +257,7 @@ export function useAllMonitorsEnvelopes({
     hideWaterFund,
     handleToggleHideWaterFund,
     userClass,
+    hasCurrentUser: Boolean(currentUsername),
     effectiveIsAdmin,
     monitorClasses,
     monitorByClassMap,

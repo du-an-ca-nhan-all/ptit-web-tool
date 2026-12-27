@@ -1,4 +1,46 @@
+import { ExamRecord, ExamSession } from '../../../../types';
+import { isActiveClassMember } from '../../../../utils/dataModel';
 import { EnhancedExamSession, EnvelopeCounts, EnvelopeFilterStatus } from './types';
+
+export function isCurrentUserTakingExamInSession(
+  s: Pick<ExamSession, 'records' | 'activeStudentIds' | 'room' | 'date' | 'time' | 'subject'>,
+  currentUsername: string,
+  allRecords?: ExamRecord[]
+): boolean {
+  const cleanUsername = (currentUsername || '').trim().toUpperCase();
+  if (!cleanUsername) return false;
+
+  if (
+    Array.isArray(s.activeStudentIds) &&
+    s.activeStudentIds.some((id) => (id || '').trim().toUpperCase() === cleanUsername)
+  ) {
+    return true;
+  }
+
+  if (Array.isArray(s.records) && s.records.length > 0) {
+    return s.records.some(
+      (r) =>
+        isActiveClassMember(r) &&
+        !r.isPostponed &&
+        (r.MaSV || '').trim().toUpperCase() === cleanUsername
+    );
+  }
+
+  if (Array.isArray(allRecords) && allRecords.length > 0) {
+    return allRecords.some(
+      (r) =>
+        isActiveClassMember(r) &&
+        !r.isPostponed &&
+        (r.MaSV || '').trim().toUpperCase() === cleanUsername &&
+        ((r.MAPTHI || r.MaPThi || '').trim() === (s.room || '').trim()) &&
+        (r.NgayThi || '').trim() === (s.date || '').trim() &&
+        (r.GioThi || '').trim() === (s.time || '').trim() &&
+        (r.TenMH || '').trim() === (s.subject || '').trim()
+    );
+  }
+
+  return false;
+}
 
 export function parseDate(dStr: string): number {
   if (!dStr) return 0;
@@ -44,6 +86,7 @@ export function computeEnvelopeCounts(
   let unclaimed = 0;
   let claimed = 0;
   let absentAssignee = 0;
+  let myExamRooms = 0;
   let myClass = 0;
   let myClassStrictLargest = 0;
   let myClassSuggested = 0;
@@ -72,6 +115,10 @@ export function computeEnvelopeCounts(
       absentAssignee++;
     }
 
+    if (s.isMyExamRoom) {
+      myExamRooms++;
+    }
+
     if (cleanUserClass) {
       let userCount = 0;
       let maxCount = 0;
@@ -97,7 +144,17 @@ export function computeEnvelopeCounts(
     }
   }
 
-  return { total, unclaimed, claimed, absentAssignee, myClass, myClassStrictLargest, myClassSuggested, myClaimed };
+  return {
+    total,
+    unclaimed,
+    claimed,
+    absentAssignee,
+    myExamRooms,
+    myClass,
+    myClassStrictLargest,
+    myClassSuggested,
+    myClaimed,
+  };
 }
 
 export function filterEnvelopeSessions(
@@ -119,6 +176,8 @@ export function filterEnvelopeSessions(
     filtered = filtered.filter((s) => s.isClaimedManual);
   } else if (filterStatus === 'ABSENT_ASSIGNEE') {
     filtered = filtered.filter((s) => Boolean(s.assigneeRoomWarning?.isAbsentFromRoom));
+  } else if (filterStatus === 'MY_EXAM_ROOMS') {
+    filtered = filtered.filter((s) => s.isMyExamRoom);
   } else if (filterStatus === 'MY_CLASS' && userClass) {
     const cleanUClass = userClass.trim().toUpperCase();
     filtered = filtered.filter(

@@ -16,6 +16,7 @@ export type EnvelopeFilterStatus =
   | 'UNCLAIMED'
   | 'CLAIMED'
   | 'ABSENT_ASSIGNEE'
+  | 'MY_EXAM_ROOMS'
   | 'MY_CLASS'
   | 'MY_CLASS_STRICT_LARGEST'
   | 'MY_CLASS_SUGGESTED'
@@ -34,6 +35,7 @@ export interface AssigneeRoomWarning {
 export type EnhancedExamSession = ExamSession & {
   responsibleClasses: string[];
   isClaimedManual: boolean;
+  isMyExamRoom: boolean;
   assignmentInfo: ReturnType<typeof getEffectiveResponsibleClass>['assignmentInfo'];
   assigneeRoomWarning: AssigneeRoomWarning | null;
 };
@@ -43,6 +45,7 @@ export interface EnvelopeCounts {
   unclaimed: number;
   claimed: number;
   absentAssignee: number;
+  myExamRooms: number;
   myClass: number;
   myClassStrictLargest: number;
   myClassSuggested: number;

@@ -50,6 +50,7 @@ export default function AllMonitorsEnvelopes({
     setViewingStudentsSession,
     viewingStudentsClassFilter,
     userClass,
+    hasCurrentUser,
     effectiveIsAdmin,
     monitorClasses,
     monitorByClassMap,
@@ -137,6 +138,7 @@ export default function AllMonitorsEnvelopes({
         availableDates={availableDates}
         availableClasses={availableClasses}
         userClass={userClass}
+        hasCurrentUser={hasCurrentUser}
         counts={counts}
         isFilterActive={isFilterActive}
         handleResetFilters={handleResetFilters}
