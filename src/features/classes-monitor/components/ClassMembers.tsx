@@ -125,11 +125,13 @@ export default function ClassMembers({
               hasExamSchedule={hasExamSchedule}
               canManageClass={data.canManageClass}
               isAdmin={data.isAdmin}
+              classMonitor={data.classMonitor}
               onSelectStudentDetail={actions.setSelectedStudentDetail}
               onSelectStudentSchedule={onSelectStudentSchedule}
               onEditStudent={actions.openEditStudentModal}
               onExcludeStudent={actions.openExcludeModal}
               onResetPassword={actions.openResetPasswordModal}
+              onOpenAssignMonitorModal={monitor.openAssignMonitorModal}
               onImpersonate={onImpersonate}
               onRestoreStudent={actions.handleRestoreStudent}
             />

@@ -11,6 +11,7 @@ import {
   ArrowRightLeft,
   KeyRound,
 } from 'lucide-react';
+import { LoginUser } from '../../types/class.types';
 import { ActiveTab } from './types';
 
 interface StudentMobileCardsProps {
@@ -19,11 +20,13 @@ interface StudentMobileCardsProps {
   hasExamSchedule: boolean;
   canManageClass: boolean;
   isAdmin: boolean;
+  classMonitor: LoginUser | null;
   onSelectStudentDetail: (student: any) => void;
   onSelectStudentSchedule?: (studentId: string) => void;
   onEditStudent: (student: any) => void;
   onExcludeStudent: (student: any) => void;
   onResetPassword: (student: any) => void;
+  onOpenAssignMonitorModal: (preselectedMaSV?: string | null) => void;
   onImpersonate?: (username: string) => void;
   onRestoreStudent: (student: any) => void;
 }
@@ -34,11 +37,13 @@ export default function StudentMobileCards({
   hasExamSchedule,
   canManageClass,
   isAdmin,
+  classMonitor,
   onSelectStudentDetail,
   onSelectStudentSchedule,
   onEditStudent,
   onExcludeStudent,
   onResetPassword,
+  onOpenAssignMonitorModal,
   onImpersonate,
   onRestoreStudent,
 }: StudentMobileCardsProps) {
@@ -185,7 +190,7 @@ export default function StudentMobileCards({
                     </button>
                   )}
 
-                  <div className="flex items-center gap-1 ml-auto">
+                  <div className="flex items-center gap-1 ml-auto flex-wrap">
                     <button
                       type="button"
                       onClick={() => onSelectStudentDetail(student)}
@@ -217,14 +222,35 @@ export default function StudentMobileCards({
                     )}
 
                     {isAdmin && (
-                      <button
-                        type="button"
-                        onClick={() => onResetPassword(student)}
-                        className="p-1.5 text-slate-600 hover:text-emerald-700 bg-slate-50 hover:bg-emerald-50 border border-slate-200 rounded-xl transition cursor-pointer"
-                        title={`Đặt lại mật khẩu cho ${student.MaSV}`}
-                      >
-                        <KeyRound className="w-3.5 h-3.5" />
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => onResetPassword(student)}
+                          className="p-1.5 text-slate-600 hover:text-emerald-700 bg-slate-50 hover:bg-emerald-50 border border-slate-200 rounded-xl transition cursor-pointer"
+                          title={`Đặt lại mật khẩu cho ${student.MaSV}`}
+                        >
+                          <KeyRound className="w-3.5 h-3.5" />
+                        </button>
+
+                        {student.MaSV?.toUpperCase() === classMonitor?.username?.toUpperCase() ? (
+                          <span
+                            className="p-1.5 text-amber-600 bg-amber-50 border border-amber-200 rounded-xl cursor-default inline-flex items-center justify-center"
+                            title="Đang là Lớp Trưởng"
+                          >
+                            <Crown className="w-3.5 h-3.5 fill-amber-400 text-amber-600" />
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onOpenAssignMonitorModal(student.MaSV)}
+                            className="p-1.5 text-slate-600 hover:text-amber-700 bg-slate-50 hover:bg-amber-50 border border-slate-200 rounded-xl transition cursor-pointer"
+                            title={`Chỉ định ${student.HoLotSV} ${student.TenSV} làm Lớp Trưởng`}
+                            aria-label={`Chỉ định ${student.HoLotSV} ${student.TenSV} làm Lớp Trưởng`}
+                          >
+                            <Crown className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </>
                     )}
 
                     {onImpersonate && (
