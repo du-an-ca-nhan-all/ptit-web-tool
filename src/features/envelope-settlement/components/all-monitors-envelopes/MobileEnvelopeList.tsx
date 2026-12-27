@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, Users, Edit3, Sparkles } from 'lucide-react';
+import { CheckCircle2, Crown, Users, Edit3, Sparkles } from 'lucide-react';
 import { LoginUser } from '../../../../types';
 import {
   calculateRoomPrice,
@@ -123,22 +123,26 @@ export default function MobileEnvelopeList({
                       key={c.className}
                       type="button"
                       onClick={() => onOpenRoomStudents(session, c.className)}
-                      className={`text-xs px-2 py-0.5 rounded-md font-bold border flex gap-1 items-center transition-all cursor-pointer hover:opacity-90 active:scale-95 shadow-2xs ${
+                      className={`text-xs px-2.5 py-1 rounded-lg font-bold border flex gap-1 items-center transition-all cursor-pointer active:scale-95 shadow-2xs ${
                         isMyClass
-                          ? 'bg-blue-600 text-white border-blue-600'
+                          ? 'bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100'
                           : isMonitorClass
-                          ? 'bg-blue-100 text-blue-800 border-blue-200'
-                          : 'bg-white text-slate-600 border-slate-200'
+                          ? 'bg-amber-50/70 text-slate-800 hover:bg-amber-100/70 border-amber-200'
+                          : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border-slate-200'
                       }`}
                       title={
                         isMonitorClass
                           ? `Bấm để xem thông tin lớp trưởng và danh sách ${c.count} SV lớp ${c.className}`
-                          : `Xem danh sách ${c.count} SV lớp ${c.className}`
+                          : `Xem danh sách ${c.count} SV và SĐT liên hệ lớp ${c.className} (chưa có lớp trưởng)`
                       }
                     >
+                      {isMonitorClass && (
+                        <Crown className="w-3 h-3 shrink-0 text-amber-500 fill-amber-400" />
+                      )}
                       <span>{c.className}</span>
-                      <span className={`w-px h-2.5 ${isMyClass ? 'bg-blue-400' : isMonitorClass ? 'bg-blue-300' : 'bg-slate-300'}`}></span>
-                      <span className="font-extrabold">{c.count}</span>
+                      <span className="text-[10px] px-1 py-0.2 rounded font-extrabold bg-slate-200/80 text-slate-700">
+                        {c.count}
+                      </span>
                     </button>
                   );
                 })}
