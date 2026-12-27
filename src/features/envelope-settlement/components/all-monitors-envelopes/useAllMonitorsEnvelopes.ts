@@ -1,10 +1,5 @@
 import { useMemo, useState, useEffect } from 'react';
 import { ExamRecord, LoginUser, ExamSession, isUserMonitor } from '../../../../types';
-import {
-  calculateRoomPrice,
-  getPricingConfig,
-  getSessionPriceOverrides,
-} from '../../../../config/pricingConfig';
 import { getEffectiveResponsibleClass } from '../../../../config/envelopeAssignmentConfig';
 import { EnhancedExamSession, EnvelopeFilterStatus } from './types';
 import { computeEnvelopeCounts, filterEnvelopeSessions, parseDate } from './utils';
@@ -57,7 +52,7 @@ export function useAllMonitorsEnvelopes({
   };
 
   const actions = useEnvelopeActions();
-  const { envelopeAssignments, pricingVersion } = actions;
+  const { envelopeAssignments } = actions;
 
   const currentUser = currentUserProp ?? null;
 
@@ -211,25 +206,6 @@ export function useAllMonitorsEnvelopes({
     setPage(1);
   };
 
-  const totalExpectedMoney = useMemo(() => {
-    const customConfig = getPricingConfig();
-    const overrides = getSessionPriceOverrides();
-    return displayedSessions.reduce(
-      (sum, s) =>
-        sum +
-        calculateRoomPrice({
-          subject: s.subject,
-          subjectCode: s.subjectCode,
-          room: s.room,
-          examFormat: s.examFormat,
-          sessionKey: s.id,
-          customConfig,
-          overrides,
-        }),
-      0
-    );
-  }, [displayedSessions, pricingVersion]);
-
   const claimedCountInDisplayed = useMemo(() => {
     return displayedSessions.filter((s) => s.isClaimedManual).length;
   }, [displayedSessions]);
@@ -262,7 +238,6 @@ export function useAllMonitorsEnvelopes({
     totalPages,
     paginatedSessions,
     isFilterActive,
-    totalExpectedMoney,
     claimedCountInDisplayed,
     handleResetFilters,
   };

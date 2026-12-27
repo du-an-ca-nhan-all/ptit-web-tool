@@ -7,6 +7,7 @@ import RoomStudentsModal from './RoomStudentsModal';
 import { AllMonitorsEnvelopesProps } from './all-monitors-envelopes/types';
 import { useAllMonitorsEnvelopes } from './all-monitors-envelopes/useAllMonitorsEnvelopes';
 import EnvelopeFilterBar from './all-monitors-envelopes/EnvelopeFilterBar';
+import EnvelopeRulesGuideBanner from './all-monitors-envelopes/EnvelopeRulesGuideBanner';
 import EnvelopeSummaryCards from './all-monitors-envelopes/EnvelopeSummaryCards';
 import MobileEnvelopeList from './all-monitors-envelopes/MobileEnvelopeList';
 import DesktopEnvelopeTable from './all-monitors-envelopes/DesktopEnvelopeTable';
@@ -60,7 +61,6 @@ export default function AllMonitorsEnvelopes({
     totalPages,
     paginatedSessions,
     isFilterActive,
-    totalExpectedMoney,
     claimedCountInDisplayed,
     handleOpenRoomStudents,
     handleOpenAssignModal,
@@ -121,6 +121,9 @@ export default function AllMonitorsEnvelopes({
         </div>
       </div>
 
+      {/* RULES GUIDE BANNER */}
+      <EnvelopeRulesGuideBanner />
+
       {/* FILTER BAR SECTION */}
       <EnvelopeFilterBar
         searchTerm={searchTerm}
@@ -146,7 +149,6 @@ export default function AllMonitorsEnvelopes({
         isFilterActive={isFilterActive}
         displayedCount={displayedSessions.length}
         totalEnhancedCount={enhancedSessions.length}
-        totalExpectedMoney={totalExpectedMoney}
         claimedCountInDisplayed={claimedCountInDisplayed}
       />
 
