@@ -8,7 +8,6 @@ import { LoginScreenProps } from './login-screen/types';
 import { useLoginScreen } from './login-screen/useLoginScreen';
 import LoginHeader from './login-screen/LoginHeader';
 import LoginFormTab from './login-screen/LoginFormTab';
-import RegisterFormTab from './login-screen/RegisterFormTab';
 import AdminContactFooter from './login-screen/AdminContactFooter';
 
 export default function LoginScreen({
@@ -44,56 +43,22 @@ export default function LoginScreen({
       )}
 
       <div className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200/80 relative z-10 animate-in zoom-in-95 duration-300 my-auto shrink-0">
-        {/* Header with Switcher Tabs */}
-        <LoginHeader
-          mode={state.mode}
-          onSelectLogin={state.handleSelectLoginTab}
-          onSelectRegister={state.handleSelectRegisterTab}
+        {/* Header */}
+        <LoginHeader />
+
+        {/* Unified Login Form (tự động kích hoạt qua QLDTTX nếu chưa có mật khẩu) */}
+        <LoginFormTab
+          username={state.username}
+          password={state.password}
+          showPassword={state.showPassword}
+          error={state.error}
+          isLoading={state.isLoading}
+          onUsernameChange={state.setUsername}
+          onPasswordChange={state.setPassword}
+          onToggleShowPassword={() => state.setShowPassword(!state.showPassword)}
+          onSubmit={state.handleLoginSubmit}
+          onOpenForgotModal={() => state.setIsForgotModalOpen(true)}
         />
-
-        {/* ===================== TAB 1: LOGIN FORM ===================== */}
-        {state.mode === 'LOGIN' && (
-          <LoginFormTab
-            username={state.username}
-            password={state.password}
-            showPassword={state.showPassword}
-            error={state.error}
-            isLoading={state.isLoading}
-            onUsernameChange={state.setUsername}
-            onPasswordChange={state.setPassword}
-            onToggleShowPassword={() => state.setShowPassword(!state.showPassword)}
-            onSubmit={state.handleLoginSubmit}
-            onOpenForgotModal={() => state.setIsForgotModalOpen(true)}
-            onSwitchToRegister={state.handleSwitchToRegisterFromLogin}
-          />
-        )}
-
-        {/* ===================== TAB 2: REGISTER FORM ===================== */}
-        {state.mode === 'REGISTER' && (
-          <RegisterFormTab
-            regUsername={state.regUsername}
-            regPassword={state.regPassword}
-            regNote={state.regNote}
-            showRegPassword={state.showRegPassword}
-            regSuccessMsg={state.regSuccessMsg}
-            isAutoApproved={state.isAutoApproved}
-            isProfileSynced={state.isProfileSynced}
-            regError={state.regError}
-            isRegistering={state.isRegistering}
-            isCheckingStudent={state.isCheckingStudent}
-            studentInfo={state.studentInfo}
-            studentLookupError={state.studentLookupError}
-            studentLookupNotice={state.studentLookupNotice}
-            onRegUsernameChange={state.setRegUsername}
-            onRegPasswordChange={state.setRegPassword}
-            onRegNoteChange={state.setRegNote}
-            onToggleShowRegPassword={() => state.setShowRegPassword(!state.showRegPassword)}
-            onSubmit={state.handleRegisterSubmit}
-            onOpenForgotModal={() => state.setIsForgotModalOpen(true)}
-            onSwitchToLogin={() => state.setMode('LOGIN')}
-            onBackToLoginFromSuccess={state.handleBackToLoginFromRegisterSuccess}
-          />
-        )}
 
         {/* Bottom Spacing & Admin Contact Information */}
         <AdminContactFooter />
@@ -103,7 +68,7 @@ export default function LoginScreen({
       <ForgotPasswordModal
         isOpen={state.isForgotModalOpen}
         onClose={() => state.setIsForgotModalOpen(false)}
-        defaultUsername={state.username || state.regUsername}
+        defaultUsername={state.username}
         onSuccess={state.handleForgotPasswordSuccess}
       />
     </div>

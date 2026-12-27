@@ -44,7 +44,7 @@ export const authServerService = {
       return {
         success: false,
         error:
-          'Tài khoản chưa được kích hoạt mật khẩu. Vui lòng bấm "Đăng Ký Tài Khoản" để tạo mật khẩu và gửi yêu cầu kích hoạt.',
+          'Tài khoản chưa được kích hoạt mật khẩu. Vui lòng đăng nhập trực tiếp bằng mật khẩu Cổng QLDTTX để hệ thống tự động kích hoạt.',
         status: 401,
       };
     }

@@ -9,6 +9,7 @@ import {
   EyeOff,
   ArrowRight,
   KeyRound,
+  Sparkles,
 } from 'lucide-react';
 
 interface LoginFormTabProps {
@@ -22,7 +23,6 @@ interface LoginFormTabProps {
   onToggleShowPassword: () => void;
   onSubmit: (e: React.FormEvent) => void;
   onOpenForgotModal: () => void;
-  onSwitchToRegister: () => void;
 }
 
 export default function LoginFormTab({
@@ -36,7 +36,6 @@ export default function LoginFormTab({
   onToggleShowPassword,
   onSubmit,
   onOpenForgotModal,
-  onSwitchToRegister,
 }: LoginFormTabProps) {
   return (
     <div className="p-4 sm:p-7">
@@ -46,6 +45,15 @@ export default function LoginFormTab({
           <span className="leading-snug">{error}</span>
         </div>
       )}
+
+      <div className="bg-blue-50/80 border border-blue-200/80 rounded-xl sm:rounded-2xl p-3 mb-4 text-[11px] sm:text-xs text-blue-900 flex items-start gap-2 leading-relaxed">
+        <Sparkles className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+        <span>
+          <strong>Chưa có mật khẩu?</strong> Không cần đăng ký — chỉ cần nhập{' '}
+          <strong>Mã sinh viên</strong> và <strong>mật khẩu Cổng QLDTTX</strong>{' '}
+          (<span className="font-mono font-semibold">qldttx.pttc1.edu.vn</span>), hệ thống sẽ tự động kích hoạt và đăng nhập ngay.
+        </span>
+      </div>
 
       <form onSubmit={onSubmit} className="space-y-3.5 sm:space-y-4">
         <div>
@@ -61,7 +69,7 @@ export default function LoginFormTab({
               value={username}
               onChange={(e) => onUsernameChange(e.target.value)}
               className="block w-full pl-10 pr-3 py-2.5 sm:py-2.5 border border-slate-300 rounded-xl sm:rounded-2xl bg-slate-50 text-sm sm:text-xs font-mono font-bold text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all uppercase"
-              placeholder="Ví dụ: K25DTCN402 hoặc admin"
+              placeholder="Ví dụ: K25DTCN402"
               disabled={isLoading}
               autoCapitalize="characters"
             />
@@ -91,7 +99,7 @@ export default function LoginFormTab({
               value={password}
               onChange={(e) => onPasswordChange(e.target.value)}
               className="block w-full pl-10 pr-10 py-2.5 sm:py-2.5 border border-slate-300 rounded-xl sm:rounded-2xl bg-slate-50 text-sm sm:text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all"
-              placeholder="Nhập mật khẩu..."
+              placeholder="Nhập mật khẩu (hoặc MK Cổng QLDTTX)..."
               disabled={isLoading}
             />
             <button
@@ -108,10 +116,13 @@ export default function LoginFormTab({
         <button
           type="submit"
           disabled={isLoading}
-          className="w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold py-3 px-4 rounded-xl sm:rounded-2xl transition-all focus:outline-none focus:ring-4 focus:ring-blue-500/30 flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-blue-500/25 active:scale-[0.99] touch-manipulation mt-2"
+          className="w-full bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold py-3 px-4 rounded-xl sm:rounded-2xl transition-all focus:outline-none focus:ring-4 focus:ring-blue-500/30 flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-blue-500/25 active:scale-[0.99] touch-manipulation mt-2 disabled:opacity-60"
         >
           {isLoading ? (
-            <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+            <>
+              <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              <span>Đang xác thực...</span>
+            </>
           ) : (
             <>
               <span>Đăng Nhập</span>
@@ -120,17 +131,7 @@ export default function LoginFormTab({
           )}
         </button>
 
-        <div className="pt-3.5 border-t border-slate-100 text-center space-y-2">
-          <p className="text-xs text-slate-500">
-            Chưa kích hoạt mật khẩu?{' '}
-            <button
-              type="button"
-              onClick={onSwitchToRegister}
-              className="text-blue-600 font-bold hover:underline cursor-pointer inline-flex items-center gap-0.5"
-            >
-              Đăng ký kích hoạt ngay
-            </button>
-          </p>
+        <div className="pt-3.5 border-t border-slate-100 text-center">
           <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[11px]">
             <button
               type="button"

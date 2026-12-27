@@ -191,8 +191,8 @@ export function ResetFormView({
         <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl text-[11px] text-amber-800 flex items-start gap-2">
           <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
           <span>
-            Hệ thống sẽ làm trống trường mật khẩu của tài khoản. Sinh viên sẽ dùng tính năng{' '}
-            <strong>Đăng Ký Tài Khoản</strong> để tự đặt lại mật khẩu mới.
+            Hệ thống sẽ làm trống trường mật khẩu của tài khoản. Sinh viên chỉ cần{' '}
+            <strong>đăng nhập trực tiếp bằng mật khẩu Cổng QLDTTX</strong> để hệ thống tự động kích hoạt lại mật khẩu mới.
           </span>
         </div>
       )}
