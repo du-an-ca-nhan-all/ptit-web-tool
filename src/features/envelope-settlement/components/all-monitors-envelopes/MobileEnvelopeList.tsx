@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, CircleDashed, Crown, Users, Edit3 } from 'lucide-react';
+import { CheckCircle2, CircleDashed, Crown, Sparkles, Users, Edit3 } from 'lucide-react';
 import { LoginUser } from '../../../../types';
 import {
   calculateRoomPrice,
@@ -118,6 +118,13 @@ export default function MobileEnvelopeList({
                   const cleanClassName = (c.className || '').trim().toUpperCase();
                   const isMonitorClass = monitorClasses.has(cleanClassName);
                   const isMyClass = userClass && cleanClassName === userClass.trim().toUpperCase();
+                  const suggestedClassKey = !session.isClaimedManual
+                    ? (session.responsibleClasses[0] || '').trim().toUpperCase()
+                    : '';
+                  const isSuggested = Boolean(suggestedClassKey) && cleanClassName === suggestedClassKey;
+                  const baseTooltip = isMonitorClass
+                    ? `Bấm để xem thông tin lớp trưởng và danh sách ${c.count} SV lớp ${c.className}`
+                    : `Xem danh sách ${c.count} SV và SĐT liên hệ lớp ${c.className} (chưa có lớp trưởng)`;
                   return (
                     <button
                       key={c.className}
@@ -131,9 +138,9 @@ export default function MobileEnvelopeList({
                           : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border-slate-200'
                       }`}
                       title={
-                        isMonitorClass
-                          ? `Bấm để xem thông tin lớp trưởng và danh sách ${c.count} SV lớp ${c.className}`
-                          : `Xem danh sách ${c.count} SV và SĐT liên hệ lớp ${c.className} (chưa có lớp trưởng)`
+                        isSuggested
+                          ? `${baseTooltip} • Gợi ý nhận chuẩn bị nước (đông SV nhất)`
+                          : baseTooltip
                       }
                     >
                       {isMonitorClass && (
@@ -160,6 +167,18 @@ export default function MobileEnvelopeList({
                       {isMyClass && (
                         <span className="text-[9px] bg-white/20 text-white px-1 py-0.2 rounded font-semibold">
                           Lớp bạn
+                        </span>
+                      )}
+                      {isSuggested && (
+                        <span
+                          className={`inline-flex items-center gap-0.5 text-[9px] px-1 py-0.2 rounded font-extrabold ${
+                            isMyClass
+                              ? 'bg-amber-400 text-amber-950'
+                              : 'bg-amber-100 text-amber-800 border border-amber-300'
+                          }`}
+                        >
+                          <Sparkles className="w-2.5 h-2.5 shrink-0" />
+                          Gợi ý
                         </span>
                       )}
                     </button>
