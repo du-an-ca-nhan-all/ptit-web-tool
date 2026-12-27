@@ -160,9 +160,9 @@ export default function DesktopEnvelopeTable({
                           onClick={() => onOpenRoomStudents(session, c.className)}
                           className={`text-xs px-2.5 py-1 rounded-lg font-bold border flex gap-1 items-center transition-all cursor-pointer active:scale-95 shadow-2xs ${
                             isMyClass
-                              ? 'bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100'
+                              ? 'bg-blue-600 text-white hover:bg-blue-700 border-blue-600'
                               : isMonitorClass
-                              ? 'bg-amber-50/70 text-slate-800 hover:bg-amber-100/70 border-amber-200'
+                              ? 'bg-blue-100/90 text-blue-900 hover:bg-blue-200/80 border-blue-300'
                               : 'bg-slate-50 text-slate-700 hover:bg-slate-100 border-slate-200'
                           }`}
                           title={
@@ -172,12 +172,31 @@ export default function DesktopEnvelopeTable({
                           }
                         >
                           {isMonitorClass && (
-                            <Crown className="w-3 h-3 shrink-0 text-amber-500 fill-amber-400" />
+                            <Crown
+                              className={`w-3 h-3 shrink-0 ${
+                                isMyClass
+                                  ? 'text-amber-300 fill-amber-300'
+                                  : 'text-amber-500 fill-amber-400'
+                              }`}
+                            />
                           )}
                           <span>{c.className}</span>
-                          <span className="text-[10px] px-1 py-0.2 rounded font-extrabold bg-slate-200/80 text-slate-700">
+                          <span
+                            className={`text-[10px] px-1 py-0.2 rounded font-extrabold ${
+                              isMyClass
+                                ? 'bg-blue-700 text-white'
+                                : isMonitorClass
+                                ? 'bg-blue-200/90 text-blue-900'
+                                : 'bg-slate-200/80 text-slate-700'
+                            }`}
+                          >
                             {c.count}
                           </span>
+                          {isMyClass && (
+                            <span className="text-[9px] bg-white/20 text-white px-1 py-0.2 rounded font-semibold">
+                              Lớp bạn
+                            </span>
+                          )}
                         </button>
                       );
                     })}
