@@ -6,6 +6,7 @@ import {
 import {
   buildValidLinkedQldttxUsernameSet,
   filterDefaultPasswordBatchCandidates,
+  hasValidQldttxLinkForAccounts,
 } from '../../utils/qldttxLinkEligibility';
 import { mergeJob7AccountCandidates } from '../classmate-contacts-sync-service/candidateSelection';
 import { processGlobalSyncQueue } from './worker';
@@ -283,11 +284,8 @@ async function enqueueClassmateContactsBatch(params: {
   ]);
 
   const linkedUsernames = rawExtAccounts
-    .filter(
-      (acc) =>
-        (acc.extPassword && acc.extPassword.trim()) ||
-        (acc.refreshToken && acc.refreshToken.trim()) ||
-        acc.token
+    .filter((acc) =>
+      hasValidQldttxLinkForAccounts([{ systemKey: 'QLDTTX_PTTC1', ...acc }])
     )
     .map((acc) => acc.username);
 

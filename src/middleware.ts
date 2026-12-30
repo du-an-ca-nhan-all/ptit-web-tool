@@ -11,6 +11,7 @@ const PUBLIC_API_PREFIXES = [
   '/api/auth/me',
   '/api/cron',
   '/api/init-db',
+  '/api/chatbot/webhook',
 ];
 
 export async function middleware(request: NextRequest) {

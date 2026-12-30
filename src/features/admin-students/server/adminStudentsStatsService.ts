@@ -43,6 +43,7 @@ export async function computeAdminStudentsStats(
       email2: true,
       soCMND: true,
       qldttxDefaultPwdStatus: true,
+      gradeRecord: { select: { id: true } },
       examRecords: {
         where: activeBatchCode ? { batchCode: activeBatchCode } : { id: -1 },
         take: 1,
@@ -66,7 +67,6 @@ export async function computeAdminStudentsStats(
               isEnabled: true,
             },
           },
-          gradeRecord: { select: { id: true } },
           slinkGradeRecord: { select: { id: true } },
           lmsRecord: { select: { id: true } },
         },
@@ -157,6 +157,10 @@ export async function computeAdminStudentsStats(
       stats.withExams += 1;
     }
 
+    if (row.gradeRecord || row.user?.slinkGradeRecord) {
+      stats.withGrades += 1;
+    }
+
     const dpStatus = row.qldttxDefaultPwdStatus || 'UNCHECKED';
     if (dpStatus === 'USING_DEFAULT') {
       stats.defaultPassword.usingDefault += 1;
@@ -222,7 +226,6 @@ export async function computeAdminStudentsStats(
       stats.telegram.disabled += 1;
     }
 
-    if (u.gradeRecord || u.slinkGradeRecord) stats.withGrades += 1;
     if (u.lmsRecord) stats.withLms += 1;
   }
 

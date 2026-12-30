@@ -161,10 +161,19 @@ export async function detectRecentTelegramChats(botToken: string): Promise<{
 
     const data = await res.json();
     if (!res.ok || !data.ok || !Array.isArray(data.result)) {
+      const rawDesc = String(data.description || '');
+      if (data.error_code === 409 && rawDesc.toLowerCase().includes('webhook')) {
+        return {
+          success: false,
+          chats: [],
+          error:
+            'Bot Telegram hệ thống đang bật chế độ Webhook cho Chatbot 2 chiều nên không thể dùng getUpdates để quét tự động. Vui lòng nhập Chat ID thủ công hoặc tạm tắt Webhook ở tab "7. Chatbot (Telegram & Zalo)".',
+        };
+      }
       return {
         success: false,
         chats: [],
-        error: formatTelegramError(data.description || 'Không thể lấy thông tin cập nhật từ bot', data.error_code),
+        error: formatTelegramError(rawDesc || 'Không thể lấy thông tin cập nhật từ bot', data.error_code),
       };
     }
 

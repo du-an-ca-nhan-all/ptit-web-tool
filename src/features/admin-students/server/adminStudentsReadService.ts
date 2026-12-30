@@ -52,6 +52,15 @@ function normalizePortalStatus(status?: string | null): PortalConnectionStatus {
 
 function buildStudentRowInclude(activeBatchCode: string | null) {
   return {
+    gradeRecord: {
+      select: {
+        gpa4: true,
+        gpa10: true,
+        creditsAcc: true,
+        classification: true,
+        lastPulledAt: true,
+      },
+    },
     examRecords: {
       where: activeBatchCode ? { batchCode: activeBatchCode } : { id: -1 },
       select: { id: true },
@@ -84,15 +93,6 @@ function buildStudentRowInclude(activeBatchCode: string | null) {
             botUsername: true,
             lastTestStatus: true,
             lastTestedAt: true,
-          },
-        },
-        gradeRecord: {
-          select: {
-            gpa4: true,
-            gpa10: true,
-            creditsAcc: true,
-            classification: true,
-            lastPulledAt: true,
           },
         },
         slinkGradeRecord: {
@@ -192,7 +192,7 @@ export function mapRawStudentToAdminRow(
         lastTestedAt: tg.lastTestedAt ? tg.lastTestedAt.toISOString() : null,
       };
 
-  const qldtGrade = u?.gradeRecord;
+  const qldtGrade = s.gradeRecord;
   const slinkGrade = u?.slinkGradeRecord;
   let chosenGrade = qldtGrade;
   let gradeSource: 'QLDTTX' | 'SLINK' | null = qldtGrade ? 'QLDTTX' : null;
@@ -358,6 +358,7 @@ export async function computeStudentDeleteGuard(
   const [
     examRecords,
     envelopeConfirmations,
+    qldtGradeRecord,
     user,
     externalAccounts,
     courseRegistrations,
@@ -368,12 +369,15 @@ export async function computeStudentDeleteGuard(
         OR: [{ claimedByUsername: cleanMaSV }, { assistantStudentId: cleanMaSV }],
       },
     }),
+    prisma.studentGradeRecord.findUnique({
+      where: { username: cleanMaSV },
+      select: { id: true },
+    }),
     prisma.user.findUnique({
       where: { username: cleanMaSV },
       select: {
         id: true,
         telegramConfig: { select: { id: true } },
-        gradeRecord: { select: { id: true } },
         slinkGradeRecord: { select: { id: true } },
         timetableRecord: { select: { id: true } },
         lmsRecord: { select: { id: true } },
@@ -408,7 +412,7 @@ export async function computeStudentDeleteGuard(
       hasUserAccount: Boolean(user),
       externalAccounts,
       hasTelegram: Boolean(user?.telegramConfig),
-      hasGrades: Boolean(user?.gradeRecord || user?.slinkGradeRecord),
+      hasGrades: Boolean(qldtGradeRecord || user?.slinkGradeRecord),
       hasTimetable: Boolean(user?.timetableRecord),
       hasLms: Boolean(user?.lmsRecord),
       courseRegistrations,
@@ -427,6 +431,21 @@ export async function getAdminStudentDetail(
   const student = await prisma.student.findUnique({
     where: { maSV: cleanMaSV },
     include: {
+      gradeRecord: {
+        select: {
+          gpa4: true,
+          gpa10: true,
+          creditsAcc: true,
+          creditsPassed: true,
+          creditsReg: true,
+          classification: true,
+          totalSubjects: true,
+          totalPassed: true,
+          totalFailed: true,
+          totalInProgress: true,
+          lastPulledAt: true,
+        },
+      },
       examRecords: {
         where: activeBatchCode ? { batchCode: activeBatchCode } : { id: -1 },
         orderBy: [{ ngayThi: 'asc' }, { gioThi: 'asc' }],
@@ -484,21 +503,6 @@ export async function getAdminStudentDetail(
               lastTestedAt: true,
               lastTestStatus: true,
               lastTestError: true,
-            },
-          },
-          gradeRecord: {
-            select: {
-              gpa4: true,
-              gpa10: true,
-              creditsAcc: true,
-              creditsPassed: true,
-              creditsReg: true,
-              classification: true,
-              totalSubjects: true,
-              totalPassed: true,
-              totalFailed: true,
-              totalInProgress: true,
-              lastPulledAt: true,
             },
           },
           slinkGradeRecord: {
@@ -625,20 +629,20 @@ export async function getAdminStudentDetail(
           lastTestError: u.telegramConfig.lastTestError || null,
         }
       : null,
-    gradesQldt: u?.gradeRecord
+    gradesQldt: student.gradeRecord
       ? {
-          gpa4: u.gradeRecord.gpa4 ?? null,
-          gpa10: u.gradeRecord.gpa10 ?? null,
-          creditsAcc: u.gradeRecord.creditsAcc || 0,
-          creditsPassed: u.gradeRecord.creditsPassed || 0,
-          creditsReg: u.gradeRecord.creditsReg || 0,
-          classification: u.gradeRecord.classification || null,
-          totalSubjects: u.gradeRecord.totalSubjects || 0,
-          totalPassed: u.gradeRecord.totalPassed || 0,
-          totalFailed: u.gradeRecord.totalFailed || 0,
-          totalInProgress: u.gradeRecord.totalInProgress || 0,
-          lastPulledAt: u.gradeRecord.lastPulledAt
-            ? u.gradeRecord.lastPulledAt.toISOString()
+          gpa4: student.gradeRecord.gpa4 ?? null,
+          gpa10: student.gradeRecord.gpa10 ?? null,
+          creditsAcc: student.gradeRecord.creditsAcc || 0,
+          creditsPassed: student.gradeRecord.creditsPassed || 0,
+          creditsReg: student.gradeRecord.creditsReg || 0,
+          classification: student.gradeRecord.classification || null,
+          totalSubjects: student.gradeRecord.totalSubjects || 0,
+          totalPassed: student.gradeRecord.totalPassed || 0,
+          totalFailed: student.gradeRecord.totalFailed || 0,
+          totalInProgress: student.gradeRecord.totalInProgress || 0,
+          lastPulledAt: student.gradeRecord.lastPulledAt
+            ? student.gradeRecord.lastPulledAt.toISOString()
             : null,
         }
       : null,

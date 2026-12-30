@@ -62,7 +62,8 @@ export function isQldttxAuthError(errMsg: string): boolean {
 export async function readCachedStudentGrades(
   cleanUsername: string,
   fallbackSyncAt: Date | null | undefined,
-  requireSemesters: boolean
+  requireSemesters: boolean,
+  options?: { isConfigured?: boolean; hasLinkedAccount?: boolean }
 ): Promise<StudentGradesResult | null> {
   const cachedRecord = await prisma.studentGradeRecord.findUnique({
     where: { username: cleanUsername },
@@ -83,12 +84,20 @@ export async function readCachedStudentGrades(
     cachedRecord.createdAt ||
     fallbackSyncAt;
 
-  return buildGradeResultFromRawData(cleanUsername, parsed, {
-    isConfigured: true,
+  const isConfigured = options?.isConfigured ?? true;
+  const hasLinkedAccount = options?.hasLinkedAccount ?? isConfigured;
+
+  const built = buildGradeResultFromRawData(cleanUsername, parsed, {
+    isConfigured,
     isLiveSync: false,
     isCachedDb: true,
     lastSyncAt: syncTime ? new Date(syncTime).toISOString() : null,
   });
+
+  return {
+    ...built,
+    hasLinkedAccount,
+  };
 }
 
 export async function persistStudentGradeRecord(

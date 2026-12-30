@@ -207,6 +207,19 @@ export default function AdminHeaderBanner({
             </span>
           )}
         </button>
+
+        <button
+          type="button"
+          onClick={() => onChangeSubTab('CHATBOT')}
+          className={`px-5 py-2.5 rounded-2xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            activeSubTab === 'CHATBOT'
+              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20'
+              : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+          }`}
+        >
+          <Bot className="w-4 h-4" />
+          <span>7. Chatbot (Telegram & Zalo)</span>
+        </button>
       </div>
     </>
   );

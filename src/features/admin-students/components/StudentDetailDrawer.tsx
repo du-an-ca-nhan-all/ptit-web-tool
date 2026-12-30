@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bell,
   BookOpen,
@@ -22,6 +22,7 @@ import {
 import { DEFAULT_PASSWORD_STATUS_LABELS, STUDENT_STATUS_LABELS } from '../constants/columns';
 import { hasValidDobForDefaultPassword } from '@/src/features/external-portal/utils/defaultPasswordNormalizer';
 import type { AdminStudentDetail, AdminStudentRow } from '../types/adminStudents.types';
+import { StudentQldttxGradesModal } from './StudentQldttxGradesModal';
 
 interface StudentDetailDrawerProps {
   isOpen: boolean;
@@ -83,6 +84,11 @@ export function StudentDetailDrawer({
   onSelectStudentSchedule,
 }: StudentDetailDrawerProps) {
   const [activeTab, setActiveTab] = useState<DrawerTab>('PROFILE');
+  const [showQldttxGradesModal, setShowQldttxGradesModal] = useState(false);
+
+  useEffect(() => {
+    setShowQldttxGradesModal(false);
+  }, [detail?.maSV, isOpen]);
 
   if (!isOpen) return null;
 
@@ -419,8 +425,19 @@ export function StudentDetailDrawer({
                 <div className="flex flex-col gap-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="rounded-2xl border border-slate-200 p-3.5">
-                      <div className="text-[11px] font-extrabold text-indigo-700 uppercase mb-2">
-                        Bảng Điểm QLDTTX
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <div className="text-[11px] font-extrabold text-indigo-700 uppercase">
+                          Bảng Điểm QLDTTX
+                        </div>
+                        {detail.gradesQldt && (
+                          <button
+                            type="button"
+                            onClick={() => setShowQldttxGradesModal(true)}
+                            className="px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[10px] font-bold transition cursor-pointer"
+                          >
+                            Xem chi tiết
+                          </button>
+                        )}
                       </div>
                       {detail.gradesQldt ? (
                         <>
@@ -570,6 +587,14 @@ export function StudentDetailDrawer({
           )}
         </div>
       </div>
+      {detail && (
+        <StudentQldttxGradesModal
+          isOpen={showQldttxGradesModal}
+          maSV={detail.maSV}
+          hoTen={detail.hoTen}
+          onClose={() => setShowQldttxGradesModal(false)}
+        />
+      )}
     </div>
   );
 }

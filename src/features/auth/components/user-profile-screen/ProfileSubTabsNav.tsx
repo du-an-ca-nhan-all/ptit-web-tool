@@ -6,6 +6,7 @@ import {
   Award,
   Globe,
   Send,
+  Bot,
   CalendarDays,
   ShieldCheck,
   Lock,
@@ -112,6 +113,18 @@ export function ProfileSubTabsNav({
       >
         <Send className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
         <span>Cấu Hình Telegram</span>
+      </button>
+
+      <button
+        onClick={() => onSelectSubTab('CHATBOT')}
+        className={`shrink-0 py-2 sm:py-2.5 px-3 sm:px-4 rounded-xl sm:rounded-2xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer active:scale-95 whitespace-nowrap relative ${
+          activeSubTab === 'CHATBOT'
+            ? 'bg-indigo-600 text-white shadow-xs shadow-indigo-200'
+            : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+        }`}
+      >
+        <Bot className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+        <span>Chatbot (Telegram & Zalo)</span>
       </button>
 
       <button

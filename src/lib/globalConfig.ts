@@ -69,10 +69,35 @@ export interface GlobalNightlySyncConfigValue {
   lastSyncDate?: string | null;
 }
 
+export interface ChatbotConfigValue {
+  maintenanceMode: boolean;
+  maintenanceMessage: string;
+  gradeRefreshCooldownMinutes: number;
+
+  telegramEnabled: boolean;
+  telegramWebhookSecret: string | null;
+  telegramWebhookUrl: string | null;
+  telegramWebhookUpdatedAt: string | null;
+
+  zaloEnabled: boolean;
+  zaloBotToken: string | null;
+  zaloBotId: string | null;
+  zaloBotName: string | null;
+  zaloBotUrl: string | null;
+  zaloApiBaseUrl: string;
+  zaloWebhookSecret: string | null;
+  zaloWebhookUrl: string | null;
+  zaloWebhookUpdatedAt: string | null;
+  zaloLastTestedAt: string | null;
+  zaloLastTestStatus: 'SUCCESS' | 'FAILED' | null;
+  zaloLastTestError: string | null;
+}
+
 export const GLOBAL_CONFIG_KEYS = {
   TELEGRAM_BOT: 'telegram_bot',
   TELEGRAM_ADMIN: 'telegram_admin',
   GLOBAL_NIGHTLY_SYNC: 'global_nightly_sync',
+  CHATBOT_CONFIG: 'chatbot_config',
 } as const;
 
 /**

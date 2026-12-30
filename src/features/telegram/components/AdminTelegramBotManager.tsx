@@ -8,6 +8,7 @@ import GlobalBotConfigTab from './admin-telegram-bot-manager/GlobalBotConfigTab'
 import QueueMonitorTab from './admin-telegram-bot-manager/QueueMonitorTab';
 import RemindersTab from './admin-telegram-bot-manager/RemindersTab';
 import SubscribersTab from './admin-telegram-bot-manager/SubscribersTab';
+import { AdminChatbotConfigTab } from '../../chatbot';
 import {
   AdminDetectTarget,
   AdminSubTab,
@@ -200,6 +201,20 @@ export default function AdminTelegramBotManager({ currentUser }: AdminTelegramBo
           onRefreshQueue={queue.fetchQueueStats}
           onToggleQueuePause={queue.handleToggleQueuePause}
           onClearQueue={queue.handleClearQueue}
+        />
+      )}
+
+      {activeSubTab === 'CHATBOT' && (
+        <AdminChatbotConfigTab
+          onFeedback={(type, msg) => {
+            if (type === 'success') {
+              setSuccessMsg(msg);
+              setErrorMsg('');
+            } else {
+              setErrorMsg(msg);
+              setSuccessMsg('');
+            }
+          }}
         />
       )}
 

@@ -1,5 +1,6 @@
 import { prisma } from '@/src/lib/prisma';
 import { GlobalJobType } from '../../types/globalSyncQueue.types';
+import { hasValidQldttxLinkForAccounts } from '../../utils/qldttxLinkEligibility';
 import {
   executeTimetableSync,
   executeGradesSync,
@@ -29,8 +30,8 @@ export async function processSingleGlobalSyncItem(item: any) {
         },
       });
 
-      const hasUsableLinkedAcc = Boolean(
-        linkedExtAcc && (linkedExtAcc.extPassword || linkedExtAcc.token || linkedExtAcc.refreshToken)
+      const hasUsableLinkedAcc = hasValidQldttxLinkForAccounts(
+        linkedExtAcc ? [linkedExtAcc] : []
       );
 
       if (hasUsableLinkedAcc && linkedExtAcc) {

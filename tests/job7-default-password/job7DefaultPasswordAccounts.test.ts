@@ -195,6 +195,20 @@ test('executeClassmateContactsWithDefaultPassword handles USING_DEFAULT, CHANGED
           groupErrors: [],
         };
       },
+      syncGrades: async (p: any) => {
+        assert.equal(p.username, 'K23DTCN127');
+        assert.equal(p.token, 'Bearer secret_ephemeral_token');
+        return {
+          status: 'SYNCED',
+          gpa10: 8.15,
+          gpa4: 3.35,
+          totalCreditsAccumulated: 45,
+          totalPassedCredits: 45,
+          totalCreditsRegistered: 48,
+          totalSubjects: 15,
+          classification: 'Giỏi',
+        };
+      },
       updateStudentStatus: async (u) => {
         statusUpdates.push(u);
       },

@@ -26,9 +26,6 @@ model User {
   // Quan hệ 1-1 với TelegramConfig
   telegramConfig   TelegramConfig?
   
-  // Quan hệ 1-1 với StudentGradeRecord
-  gradeRecord      StudentGradeRecord?
-  
   // Quan hệ 1-1 với StudentTimetableRecord
   timetableRecord  StudentTimetableRecord?
   
@@ -46,6 +43,10 @@ model User {
   
   // Quan hệ 1-N với ReminderParticipant được gán vào lịch cá nhân của user
   reminderParticipants ReminderParticipant[] @relation("UserReminderParticipants")
+
+  // Quan hệ 1-N với ChatbotApiKey & ChatbotChannelLink (Chatbot Telegram & Zalo Bot)
+  chatbotApiKeys      ChatbotApiKey[]
+  chatbotChannelLinks ChatbotChannelLink[]
   
   createdAt        DateTime          @default(now())
   updatedAt        DateTime          @updatedAt
@@ -80,6 +81,9 @@ model Student {
   
   // Quan hệ 1-1 với User
   user         User?
+  
+  // Quan hệ 1-1 với StudentGradeRecord (gắn trực tiếp theo maSV, hoạt động cả khi chưa có User)
+  gradeRecord  StudentGradeRecord?
   
   // Quan hệ 1-N với Lịch thi
   examRecords  ExamRecord[]
@@ -370,8 +374,8 @@ model ExamRoom {
 // 16. Bảng StudentGradeRecord: Lưu trữ bảng điểm, điểm thành phần & kết quả học tập theo từng sinh viên
 model StudentGradeRecord {
   id              Int       @id @default(autoincrement())
-  username        String    @unique // Mã sinh viên (User.username)
-  user            User?     @relation(fields: [username], references: [username], onDelete: Cascade)
+  username        String    @unique // Mã sinh viên (Student.maSV)
+  student         Student?  @relation(fields: [username], references: [maSV], onDelete: Cascade)
   
   // Dữ liệu JSON thô đầy đủ từ QLDTTX (semesters, components, etc.)
   rawData         String    // JSON string chứa toàn bộ danh sách điểm và thành phần
@@ -885,4 +889,56 @@ model ScannedCourseGroup {
 
   @@index([hocKy])
   @@index([scannedAt])
+}
+
+// 37. Bảng ChatbotApiKey: Lưu API key chatbot cá nhân (chỉ lưu SHA-256 hash & prefix hiển thị, không lưu nguyên văn)
+model ChatbotApiKey {
+  id           Int                  @id @default(autoincrement())
+  username     String               // Mã sinh viên / Username (User.username)
+  user         User                 @relation(fields: [username], references: [username], onDelete: Cascade)
+
+  keyHash      String               @unique // SHA-256 hex digest của API key gốc
+  keyPrefix    String               // Dạng rút gọn che bớt để người dùng đối chiếu (vd: ptit_cb_a1b2...9f0e)
+  status       String               @default("ACTIVE") // 'ACTIVE' | 'REVOKED'
+  lastUsedAt   DateTime?            // Lần gần nhất dùng khóa để liên kết kênh
+  revokedAt    DateTime?            // Thời điểm thu hồi hoặc thay thế bằng khóa mới
+
+  channelLinks ChatbotChannelLink[]
+
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  @@index([username])
+  @@index([status])
+  @@index([username, status])
+}
+
+// 38. Bảng ChatbotChannelLink: Lưu liên kết 1-1 theo từng nền tảng (Telegram / Zalo Bot) với tài khoản hệ thống
+model ChatbotChannelLink {
+  id                  Int           @id @default(autoincrement())
+  username            String        // Mã sinh viên / Username (User.username)
+  user                User          @relation(fields: [username], references: [username], onDelete: Cascade)
+
+  platform            String        // 'TELEGRAM' | 'ZALO'
+  externalUserId      String        // ID người dùng trên Telegram hoặc Zalo Bot
+  externalChatId      String        // ID cuộc trò chuyện riêng (1-1) để gửi phản hồi
+  externalDisplayName String?       // Tên hiển thị / @username trên nền tảng nhắn tin
+
+  apiKeyId            Int
+  apiKey              ChatbotApiKey @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+
+  isActive            Boolean       @default(true)
+  linkedAt            DateTime      @default(now())
+  unlinkedAt          DateTime?
+  lastInteractionAt   DateTime?
+
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  @@index([username])
+  @@index([platform])
+  @@index([apiKeyId])
+  @@index([isActive])
+  @@index([platform, externalUserId, isActive])
+  @@index([username, platform, isActive])
 }

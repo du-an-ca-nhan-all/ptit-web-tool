@@ -237,8 +237,8 @@ export function QuickActionTriggerCards({
             <span>Job 7: SĐT &amp; Email TKB</span>
           </h4>
           <p className="text-[11px] sm:text-xs text-slate-500 mt-1 line-clamp-2">
-            Quét DSSV tổ học TKB bổ sung SĐT &amp; Email từ cả <strong>TK liên kết QLDT</strong> &amp;{' '}
-            <strong>TK dùng MK mặc định</strong> (bỏ qua tổ học đã quét).
+            Quét SĐT &amp; Email TKB từ <strong>TK liên kết QLDT</strong> &amp;{' '}
+            <strong>TK dùng MK mặc định</strong> (đồng bộ thêm <strong>Điểm QLDTTX</strong> cho nhóm MK mặc định).
           </p>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-teal-800">
             <span

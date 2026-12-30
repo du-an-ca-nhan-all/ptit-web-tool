@@ -72,6 +72,42 @@ test('buildAdminStudentsWhere builds multi-dimensional AND conditions accurately
   assert.ok(Array.isArray(where.AND));
   assert.equal((where.AND as unknown[]).length, 10);
 
+  // hasGrades=YES/NO must query Student.gradeRecord directly (works for students without User account)
+  const yesGradesWhere = buildAdminStudentsWhere(
+    { ...DEFAULT_ADMIN_STUDENTS_FILTERS, hasGrades: 'YES' },
+    '20252_TX'
+  );
+  assert.deepEqual(yesGradesWhere, {
+    AND: [
+      {
+        OR: [
+          { gradeRecord: { isNot: null } },
+          { user: { is: { slinkGradeRecord: { isNot: null } } } },
+        ],
+      },
+    ],
+  });
+
+  const noGradesWhere = buildAdminStudentsWhere(
+    { ...DEFAULT_ADMIN_STUDENTS_FILTERS, hasGrades: 'NO' },
+    '20252_TX'
+  );
+  assert.deepEqual(noGradesWhere, {
+    AND: [
+      {
+        AND: [
+          { gradeRecord: { is: null } },
+          {
+            OR: [
+              { user: { is: null } },
+              { user: { is: { slinkGradeRecord: { is: null } } } },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+
   const emptyWhere = buildAdminStudentsWhere(DEFAULT_ADMIN_STUDENTS_FILTERS, '20252_TX');
   assert.deepEqual(emptyWhere, {});
 });
@@ -83,7 +119,11 @@ test('buildAdminStudentsOrderBy maps all supported sort keys', () => {
     { maSV: 'asc' },
   ]);
   const gpaOrder = buildAdminStudentsOrderBy('gpa', 'desc');
-  assert.equal(gpaOrder.length, 3);
+  assert.deepEqual(gpaOrder, [
+    { gradeRecord: { gpa4: { sort: 'desc', nulls: 'last' } } },
+    { user: { slinkGradeRecord: { gpa4: { sort: 'desc', nulls: 'last' } } } },
+    { maSV: 'asc' },
+  ]);
 });
 
 test('checkSelfAccountGuard blocks self-lock, self-demote admin, and self-delete', () => {

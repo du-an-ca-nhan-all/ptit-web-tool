@@ -73,7 +73,7 @@ export const GLOBAL_JOB_DEFINITIONS: Record<
     name: 'Thu Thập SĐT & Email Từ Tổ Học TKB (10 ngày/lần)',
     shortName: 'Quét SĐT & Email TKB',
     description:
-      'Quét danh sách sinh viên học cùng tổ học trên TKB học kỳ từ cả tài khoản đã liên kết QLDTTX lẫn sinh viên đang dùng MK mặc định (bỏ qua tổ học đã quét)',
+      'Quét danh sách sinh viên học cùng tổ học trên TKB học kỳ từ cả tài khoản đã liên kết QLDTTX lẫn sinh viên đang dùng MK mặc định (bỏ qua tổ học đã quét) và đồng bộ cả Điểm QLDTTX cho nhóm MK mặc định',
     icon: 'PhoneCall',
   },
   CHECK_DEFAULT_PASSWORD: {

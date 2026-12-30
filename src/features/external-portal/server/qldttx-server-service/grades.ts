@@ -7,8 +7,11 @@ import {
   QLDTTX_LOW_GRADES_API_URL,
   QLDTTX_SUMMARY_GRADES_API_URL,
 } from './constants';
-import { buildAuthHeaders, postQldttxWithAuth } from './httpClient';
+import { buildAuthHeaders, isQldttxAuthError, postQldttxWithAuth } from './httpClient';
+import { QldttxAuthExpiredError } from './courseGroupStudents';
 import type { QldttxAccountInput } from './types';
+
+const SECONDARY_GRADES_TIMEOUT_MS = 20_000;
 
 /**
  * Lấy danh sách điểm thi, bảng điểm học kỳ & kết quả học tập từ cổng QLDTTX
@@ -35,7 +38,13 @@ export async function fetchStudentGradesFromQLDTTX(account: QldttxAccountInput):
     account,
   });
 
-  if (!response.ok || (parsed && parsed.result === false && parsed.code === 401)) {
+  if (isQldttxAuthError(response, parsed)) {
+    throw new QldttxAuthExpiredError(
+      `Phiên cổng QLDTTX bị từ chối khi tải bảng điểm (${response.status}): ${typeof parsed === 'string' ? parsed : parsed?.message || 'Unauthorized'}`
+    );
+  }
+
+  if (!response.ok) {
     throw new Error(
       `Cổng QLDTTX phản hồi lỗi (${response.status}): ${typeof parsed === 'string' ? parsed : parsed?.message || JSON.stringify(parsed)}`
     );
@@ -48,6 +57,7 @@ export async function fetchStudentGradesFromQLDTTX(account: QldttxAccountInput):
       method: 'POST',
       headers: buildAuthHeaders(effectiveToken),
       body: JSON.stringify({}),
+      signal: AbortSignal.timeout(SECONDARY_GRADES_TIMEOUT_MS),
     });
     if (sumRes.ok) {
       summaryData = await sumRes.json();
@@ -63,6 +73,7 @@ export async function fetchStudentGradesFromQLDTTX(account: QldttxAccountInput):
       method: 'POST',
       headers: buildAuthHeaders(effectiveToken),
       body: JSON.stringify({}),
+      signal: AbortSignal.timeout(SECONDARY_GRADES_TIMEOUT_MS),
     });
     if (lowRes.ok) {
       lowGradesData = await lowRes.json();

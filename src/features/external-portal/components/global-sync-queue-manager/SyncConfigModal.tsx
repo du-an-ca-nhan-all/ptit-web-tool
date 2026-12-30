@@ -108,7 +108,7 @@ const JOB_CONFIG_FIELDS: JobConfigFieldSpec[] = [
   {
     key: 'classmateContactsJob',
     title: 'Job 7: Thu Thập SĐT & Email Từ TKB Học Kỳ',
-    subtitle: 'Độc lập • Quét từ cả TK liên kết QLDTTX & SV dùng MK mặc định, bỏ qua tổ học đã quét',
+    subtitle: 'Độc lập • Quét từ cả TK liên kết QLDTTX & SV dùng MK mặc định (đồng bộ cả Điểm QLDTTX cho nhóm MK mặc định)',
     placeholder: '02:00',
     showIntervalDays: true,
     defaultIntervalDays: 10,

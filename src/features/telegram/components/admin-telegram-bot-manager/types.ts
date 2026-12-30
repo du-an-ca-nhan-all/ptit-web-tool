@@ -44,7 +44,8 @@ export type AdminSubTab =
   | 'REMINDERS'
   | 'BROADCAST'
   | 'ADMIN_ALERTS'
-  | 'QUEUE';
+  | 'QUEUE'
+  | 'CHATBOT';
 
 export type SubscriberFilterStatus = 'ALL' | 'ACTIVE' | 'INACTIVE' | 'CUSTOM' | 'SYSTEM';
 

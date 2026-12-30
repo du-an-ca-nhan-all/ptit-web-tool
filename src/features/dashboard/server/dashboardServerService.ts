@@ -2,6 +2,7 @@ import { prisma } from '@/src/lib/prisma';
 import { checkIsAdmin, checkIsMonitor, getUserRoles } from '@/src/lib/auth';
 import { getStudentTimetableCalendar } from '@/src/features/external-portal/server/studentTimetableServerService';
 import { getOrFetchStudentLmsOverview } from '@/src/features/external-portal/server/lmsServerService';
+import { hasValidQldttxLinkForAccounts } from '@/src/features/external-portal/utils/qldttxLinkEligibility';
 import { DashboardData } from '../types/dashboard.types';
 import { buildAcademicSummary } from './dashboard-server-service/academicSummary';
 import { buildExamSummaries } from './dashboard-server-service/examSummary';
@@ -31,8 +32,11 @@ export async function getDashboardData(
     prisma.user.findUnique({
       where: { username: cleanUsername },
       include: {
-        student: true,
-        gradeRecord: true,
+        student: {
+          include: {
+            gradeRecord: true,
+          },
+        },
         slinkGradeRecord: true,
         telegramConfig: true,
         externalAccounts: true,
@@ -124,10 +128,12 @@ export async function getDashboardData(
     followerFlowConfigPromise,
   ]);
 
+  const hasValidQldttxLink = hasValidQldttxLinkForAccounts(qldttxAccount ? [qldttxAccount] : []);
   const { nextExam, upcomingExams } = buildExamSummaries(rawExams, now);
   const academicSummary = buildAcademicSummary({
     slinkRecord: user.slinkGradeRecord,
-    gradeRecord: user.gradeRecord,
+    // Điểm QLDTTX đồng bộ từ nguồn MK mặc định (chưa liên kết cổng) không hiển thị trên dashboard cá nhân
+    gradeRecord: hasValidQldttxLink ? (user.student?.gradeRecord ?? null) : null,
     slinkAccount,
     qldttxAccount,
   });

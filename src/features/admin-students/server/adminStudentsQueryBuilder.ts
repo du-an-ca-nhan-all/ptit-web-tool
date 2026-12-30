@@ -366,28 +366,20 @@ export function buildAdminStudentsWhere(
 
   if (filters.hasGrades === 'YES') {
     andConditions.push({
-      user: {
-        is: {
-          OR: [
-            { gradeRecord: { isNot: null } },
-            { slinkGradeRecord: { isNot: null } },
-          ],
-        },
-      },
+      OR: [
+        { gradeRecord: { isNot: null } },
+        { user: { is: { slinkGradeRecord: { isNot: null } } } },
+      ],
     });
   } else if (filters.hasGrades === 'NO') {
     andConditions.push({
-      OR: [
-        { user: { is: null } },
+      AND: [
+        { gradeRecord: { is: null } },
         {
-          user: {
-            is: {
-              AND: [
-                { gradeRecord: { is: null } },
-                { slinkGradeRecord: { is: null } },
-              ],
-            },
-          },
+          OR: [
+            { user: { is: null } },
+            { user: { is: { slinkGradeRecord: { is: null } } } },
+          ],
         },
       ],
     });
@@ -415,7 +407,7 @@ export function buildAdminStudentsOrderBy(
       ];
     case 'gpa':
       return [
-        { user: { gradeRecord: { gpa4: { sort: sortDir, nulls: 'last' } } } },
+        { gradeRecord: { gpa4: { sort: sortDir, nulls: 'last' } } },
         { user: { slinkGradeRecord: { gpa4: { sort: sortDir, nulls: 'last' } } } },
         { maSV: 'asc' },
       ];

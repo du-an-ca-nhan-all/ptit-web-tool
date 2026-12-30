@@ -21,6 +21,12 @@ export interface CourseGroupCandidate {
 
 export type Job7AuthSource = 'LINKED_QLDTTX' | 'DEFAULT_PASSWORD';
 
+export type Job7GradeSyncStatus =
+  | 'SYNCED'
+  | 'FAILED'
+  | 'SKIPPED_AUTH_CHANGED'
+  | 'NOT_APPLICABLE';
+
 export interface ClassmateContactsItemResultData {
   authSource?: Job7AuthSource;
   passwordChangedDetected?: boolean;
@@ -37,6 +43,13 @@ export interface ClassmateContactsItemResultData {
   phonesFilledCount: number;
   emailsFilledCount: number;
   groupErrors: Array<{ idToHoc: string; maMon?: string; error: string }>;
+  gradeSyncStatus?: Job7GradeSyncStatus;
+  gradeSyncGpa10?: number | null;
+  gradeSyncGpa4?: number | null;
+  gradeSyncPassedCredits?: number | null;
+  gradeSyncTotalSubjects?: number | null;
+  gradeSyncError?: string | null;
+  tkbScanError?: string | null;
 }
 
 export interface ClassmateContactsSyncDeps {

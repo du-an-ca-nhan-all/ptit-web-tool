@@ -39,6 +39,7 @@ export type ProfileSubTab =
   | 'LMS'
   | 'EXTERNAL_ACCOUNTS'
   | 'TELEGRAM'
+  | 'CHATBOT'
   | 'SECURITY';
 
 export interface TabChangeOptions {

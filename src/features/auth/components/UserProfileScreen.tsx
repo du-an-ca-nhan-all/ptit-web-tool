@@ -8,6 +8,7 @@ import { ProfileOverviewTab } from './Profile/ProfileOverviewTab';
 import { ProfileSecurityTab } from './Profile/ProfileSecurityTab';
 import { ProfileExternalAccountsTab } from './Profile/ProfileExternalAccountsTab';
 import { TelegramConfigSection } from '../../telegram';
+import { UserChatbotSettingsSection } from '../../chatbot';
 import { StudentTimetableCalendar, StudentGradesView, LmsCoursesView } from '../../external-portal';
 import { UserProfileScreenProps } from './user-profile-screen/types';
 import { useProfileEditor } from './user-profile-screen/useProfileEditor';
@@ -224,6 +225,13 @@ export default function UserProfileScreen({
             else if (tab === 'SCHEDULE') setActiveSubTab('SCHEDULE');
             else if (onNavigateTab) onNavigateTab(tab);
           }}
+        />
+      )}
+
+      {/* SUB-TAB: CHATBOT (TELEGRAM & ZALO BOT) */}
+      {activeSubTab === 'CHATBOT' && (
+        <UserChatbotSettingsSection
+          currentUser={{ username: currentUser.username, isAdmin }}
         />
       )}
 

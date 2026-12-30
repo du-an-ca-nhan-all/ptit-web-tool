@@ -245,6 +245,14 @@ export function BatchSelectorHeader({
                 <span className="bg-rose-50/70 border border-rose-200 text-rose-700 rounded-md px-2 py-0.5 font-semibold">
                   Nguồn MK mặc định: <strong>{activeBatchContactsSummary.defaultPwdAccountsProcessed ?? 0}</strong>
                 </span>
+                <span className="bg-violet-50 border border-violet-200 text-violet-700 rounded-md px-2 py-0.5 font-semibold">
+                  Đồng bộ Điểm QLDTTX: <strong>{activeBatchContactsSummary.gradesSyncedCount ?? 0}</strong>
+                </span>
+                {(activeBatchContactsSummary.gradesFailedCount ?? 0) > 0 && (
+                  <span className="bg-amber-50 border border-amber-200 text-amber-800 rounded-md px-2 py-0.5 font-semibold">
+                    Lỗi điểm QLDTTX: <strong>{activeBatchContactsSummary.gradesFailedCount}</strong>
+                  </span>
+                )}
                 {(activeBatchContactsSummary.passwordChangedDetectedCount ?? 0) > 0 && (
                   <span className="bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-md px-2 py-0.5 font-semibold">
                     Phát hiện đã đổi MK: <strong>{activeBatchContactsSummary.passwordChangedDetectedCount}</strong>

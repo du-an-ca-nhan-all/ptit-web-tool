@@ -25,11 +25,12 @@ export async function GET(req: NextRequest) {
     const targetUsername = searchParams.get('targetUsername')?.trim().toUpperCase();
     const source = (searchParams.get('source') || searchParams.get('system') || 'qldttx').toLowerCase();
 
+    const isAdmin = checkIsAdmin(authUser.role);
+    const isActualAdmin = isAdmin || Boolean(authUser.impersonatedBy);
     let usernameToQuery = authUser.username.toUpperCase();
     if (targetUsername && targetUsername !== authUser.username.toUpperCase()) {
-      const isAdmin = checkIsAdmin(authUser.role);
       const isMonitor = authUser.isMonitor;
-      if (!isAdmin && !isMonitor) {
+      if (!isActualAdmin && !isMonitor) {
         return NextResponse.json({ error: 'Bạn không có quyền xem kết quả học tập của tài khoản khác' }, { status: 403 });
       }
       usernameToQuery = targetUsername;
@@ -37,7 +38,11 @@ export async function GET(req: NextRequest) {
 
     const gradesData = source === 'slink'
       ? await getStudentSlinkGrades(usernameToQuery, { forceRefresh: refresh })
-      : await getStudentGrades(usernameToQuery, { forceRefresh: refresh });
+      : await getStudentGrades(usernameToQuery, {
+          forceRefresh: refresh,
+          // Điểm QLDTTX đồng bộ từ nguồn MK mặc định (chưa liên kết cổng QLDTTX) chỉ hiển thị cho Quản trị viên
+          allowUnlinkedCachedRead: isActualAdmin,
+        });
 
     // Ghi log khi người dùng bấm Làm mới hoặc khi Cán sự/Admin tra cứu sinh viên khác
     if (refresh || (targetUsername && targetUsername !== authUser.username.toUpperCase())) {

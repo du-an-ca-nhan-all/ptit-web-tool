@@ -14,6 +14,7 @@ export type {
   ClassmateContactsSyncDeps,
   CourseGroupCandidate,
   Job7AuthSource,
+  Job7GradeSyncStatus,
 } from './classmate-contacts-sync-service/repository';
 
 // Per-batch in-memory set of claimed `idToHoc` to prevent duplicate scans across
@@ -43,6 +44,7 @@ export async function syncClassmateContactsForStudentAccount(params: {
   forceRescan?: boolean;
   persistToken?: boolean;
   authSource?: Job7AuthSource;
+  onEphemeralTokenRefreshed?: (token: string) => void;
   delayBetweenRequestsMs?: number;
   deps?: Partial<ClassmateContactsSyncDeps>;
 }): Promise<ClassmateContactsItemResultData> {
@@ -63,6 +65,7 @@ export async function syncClassmateContactsForStudentAccount(params: {
     if (newToken && isUsableQldttxToken(newToken)) {
       currentToken = newToken.trim();
       latestNewToken = newToken.trim();
+      params.onEphemeralTokenRefreshed?.(currentToken);
     }
   };
 

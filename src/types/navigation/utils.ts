@@ -41,6 +41,9 @@ export const getNavigationPath = (
         case 'TELEGRAM':
           basePath = '/profile/Telegram';
           break;
+        case 'CHATBOT':
+          basePath = '/profile/Chatbot';
+          break;
         case 'SECURITY':
           basePath = '/profile/Security';
           break;
@@ -211,7 +214,7 @@ export const getInitialHomeState = (): InitialHomeState => {
   const querySubTab = (searchParams.get('subTab') || hashParams.get('subTab'))?.toUpperCase() as ProfileSubTab;
   if (
     querySubTab &&
-    ['OVERVIEW', 'SCHEDULE', 'GRADES', 'LMS', 'EXTERNAL_ACCOUNTS', 'TELEGRAM', 'SECURITY'].includes(querySubTab)
+    ['OVERVIEW', 'SCHEDULE', 'GRADES', 'LMS', 'EXTERNAL_ACCOUNTS', 'TELEGRAM', 'CHATBOT', 'SECURITY'].includes(querySubTab)
   ) {
     profileSubTab = querySubTab;
   }
