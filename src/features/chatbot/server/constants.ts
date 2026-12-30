@@ -16,6 +16,13 @@ export const CHATBOT_RATE_LIMITS = {
   DEFAULT_REFRESH_COOLDOWN_MINUTES: 5,
   MIN_REFRESH_COOLDOWN_MINUTES: 1,
   MAX_REFRESH_COOLDOWN_MINUTES: 60,
+  PENDING_LOOKUP_TTL_MS: 5 * 60 * 1000, // 5 minutes
+} as const;
+
+export const CHATBOT_ROLE_MENU_LIMITS = {
+  CLASS_PICKER_PAGE_SIZE: 8,
+  MAX_SEARCH_SUGGESTIONS: 8,
+  MIN_SEARCH_QUERY_LENGTH: 2,
 } as const;
 
 export const DEFAULT_ZALO_API_BASE_URL = 'https://bot-api.zapps.me';
@@ -75,6 +82,12 @@ export const CHATBOT_CALLBACK = {
   LOOKUP_EXAM_PREFIX: 'cb:lookup_exam:', // cb:lookup_exam:<maSV>:<nearest|all>:<auto|qldttx|system>
   LOOKUP_TKB_PREFIX: 'cb:lookup_tkb:', // cb:lookup_tkb:<maSV>:<default|today|week|next_week|subjects>
   LOOKUP_LMS_PREFIX: 'cb:lookup_lms:', // cb:lookup_lms:<maSV>:<all|incomplete>
+  ROLE_MONITOR_MENU: 'cb:role:monitor',
+  ROLE_ADMIN_MENU: 'cb:role:admin',
+  MONITOR_CLASS_PAGE_PREFIX: 'cb:mon_class:', // cb:mon_class:<page>
+  MONITOR_PICK_SV_PREFIX: 'cb:mon_pick:', // cb:mon_pick:<maSV>:<page>
+  PROMPT_LOOKUP_PREFIX: 'cb:prompt:', // cb:prompt:<adm|mon>:<profile|grades|exam|tkb|lms>
+  CANCEL_PENDING: 'cb:cancel_pending',
 } as const;
 
 export const CHATBOT_PLATFORM_LABELS: Record<ChatbotPlatform, string> = {

@@ -6,6 +6,7 @@ import {
 } from '@/src/features/external-portal/server/studentGradesServerService';
 import { getStudentSlinkGrades } from '@/src/features/external-portal/server/slinkGradesServerService';
 import { CHATBOT_CALLBACK, CHATBOT_RATE_LIMITS } from './constants';
+import { buildStudentLookupQuickNavButtons } from './roleMenuService';
 import type { ChatbotButton, ChatbotGradeSource, ChatbotReply } from './types';
 
 // In-memory live refresh cooldown tracker keyed by `${username}:${source}`
@@ -470,16 +471,12 @@ export async function buildAdminStudentGradesReply(params: {
       reply: {
         text:
           `ℹ️ Sinh viên <b>${escapeHtml(student.hoTen || cleanMaSV)}</b> (<code>${escapeHtml(cleanMaSV)}</code>) hiện chưa có dữ liệu điểm QLDTTX nào được đồng bộ trên hệ thống.`,
-        buttons: [
-          [
-            {
-              label: `👤 Xem hồ sơ ${cleanMaSV}`,
-              callbackData: `${CHATBOT_CALLBACK.ADMIN_SV_PREFIX}${cleanMaSV}`,
-              commandHint: `/sv ${cleanMaSV}`,
-            },
-            { label: '🏠 Menu chính', callbackData: CHATBOT_CALLBACK.MENU, commandHint: '/menu' },
-          ],
-        ],
+        buttons: buildStudentLookupQuickNavButtons({
+          targetMaSV: cleanMaSV,
+          isAdmin: true,
+          isMonitor: false,
+          activeSection: 'GRADES',
+        }),
       },
     };
   }
@@ -502,6 +499,12 @@ export async function buildAdminStudentGradesReply(params: {
                 commandHint: `/diemsv ${cleanMaSV}`,
               },
             ],
+            ...buildStudentLookupQuickNavButtons({
+              targetMaSV: cleanMaSV,
+              isAdmin: true,
+              isMonitor: false,
+              activeSection: 'GRADES',
+            }),
           ],
         },
       };
@@ -524,8 +527,13 @@ export async function buildAdminStudentGradesReply(params: {
               callbackData: `${CHATBOT_CALLBACK.ADMIN_GRADES_PREFIX}${cleanMaSV}`,
               commandHint: `/diemsv ${cleanMaSV}`,
             },
-            { label: '🏠 Menu chính', callbackData: CHATBOT_CALLBACK.MENU, commandHint: '/menu' },
           ],
+          ...buildStudentLookupQuickNavButtons({
+            targetMaSV: cleanMaSV,
+            isAdmin: true,
+            isMonitor: false,
+            activeSection: 'GRADES',
+          }),
         ],
       },
     };
@@ -545,14 +553,14 @@ export async function buildAdminStudentGradesReply(params: {
     }
     semRows.push(row);
   }
-  semRows.push([
-    {
-      label: `👤 Hồ sơ ${cleanMaSV}`,
-      callbackData: `${CHATBOT_CALLBACK.ADMIN_SV_PREFIX}${cleanMaSV}`,
-      commandHint: `/sv ${cleanMaSV}`,
-    },
-    { label: '🏠 Menu chính', callbackData: CHATBOT_CALLBACK.MENU, commandHint: '/menu' },
-  ]);
+  semRows.push(
+    ...buildStudentLookupQuickNavButtons({
+      targetMaSV: cleanMaSV,
+      isAdmin: true,
+      isMonitor: false,
+      activeSection: 'GRADES',
+    })
+  );
 
   return {
     found: true,

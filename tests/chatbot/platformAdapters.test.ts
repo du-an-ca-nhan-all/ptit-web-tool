@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildTelegramCommandsForRole,
   buildTelegramInlineKeyboard,
   parseTelegramWebhookUpdate,
+  resetTelegramChatCommands,
+  syncTelegramChatCommands,
   verifyTelegramWebhookSecret,
 } from '../../src/features/chatbot/server/telegramAdapter';
 import {
@@ -154,4 +157,75 @@ test('platformAdapters: Telegram inline keyboard and Zalo quick-command hints ex
   assert.ok(zaloText.includes('/lichthi'));
   assert.ok(zaloText.includes('/tkb'));
   assert.ok(zaloText.includes('/lms'));
+});
+
+test('017 Telegram per-chat / command menu sync & reset + Zalo role menu hints', async () => {
+  // 1. All 4 role combos produce valid Telegram command sets
+  const studentCmds = buildTelegramCommandsForRole({ isAdmin: false, isMonitor: false }).map((c) => c.command);
+  assert.deepEqual(studentCmds, ['menu', 'info', 'diem', 'lichthi', 'tkb', 'lms', 'unlink', 'help']);
+
+  const monitorCmds = buildTelegramCommandsForRole({ isAdmin: false, isMonitor: true }).map((c) => c.command);
+  assert.ok(monitorCmds.includes('menu_loptruong'));
+  assert.ok(monitorCmds.includes('lop_sv'));
+  assert.ok(monitorCmds.includes('lichthisv'));
+  assert.equal(monitorCmds.includes('menu_admin'), false);
+  assert.equal(monitorCmds.includes('sv'), false);
+
+  const adminCmds = buildTelegramCommandsForRole({ isAdmin: true, isMonitor: false }).map((c) => c.command);
+  assert.ok(adminCmds.includes('menu_admin'));
+  assert.ok(adminCmds.includes('sv'));
+  assert.ok(adminCmds.includes('diemsv'));
+  assert.ok(adminCmds.includes('lmssv'));
+  assert.equal(adminCmds.includes('menu_loptruong'), false);
+
+  const allThreeCmds = buildTelegramCommandsForRole({ isAdmin: true, isMonitor: true });
+  const allThreeNames = allThreeCmds.map((c) => c.command);
+  assert.ok(allThreeNames.includes('menu_loptruong'));
+  assert.ok(allThreeNames.includes('menu_admin'));
+  assert.ok(allThreeNames.includes('sv'));
+  assert.ok(allThreeNames.includes('lop_sv'));
+  for (const item of allThreeCmds) {
+    assert.match(item.command, /^[a-z0-9_]{1,32}$/);
+    assert.ok(item.description.length >= 3 && item.description.length <= 256);
+  }
+
+  // 2. syncTelegramChatCommands calls setMyCommands with per-chat scope
+  let capturedUrl = '';
+  let capturedBody: any = null;
+  const syncRes = await syncTelegramChatCommands({
+    botToken: 'test-token',
+    chatId: '987654321',
+    isAdmin: true,
+    isMonitor: true,
+    fetchImpl: (async (url: any, init: any) => {
+      capturedUrl = String(url);
+      capturedBody = JSON.parse(String(init?.body || '{}'));
+      return { ok: true, json: async () => ({ ok: true }) } as any;
+    }) as typeof fetch,
+  });
+  assert.equal(syncRes.ok, true);
+  assert.ok(capturedUrl.endsWith('/setMyCommands'));
+  assert.deepEqual(capturedBody.scope, { type: 'chat', chat_id: 987654321 });
+  assert.ok(capturedBody.commands.some((c: any) => c.command === 'menu_admin'));
+
+  // 3. resetTelegramChatCommands calls deleteMyCommands with per-chat scope
+  const resetRes = await resetTelegramChatCommands({
+    botToken: 'test-token',
+    chatId: '987654321',
+    fetchImpl: (async (url: any, init: any) => {
+      capturedUrl = String(url);
+      capturedBody = JSON.parse(String(init?.body || '{}'));
+      return { ok: true, json: async () => ({ ok: true }) } as any;
+    }) as typeof fetch,
+  });
+  assert.equal(resetRes.ok, true);
+  assert.ok(capturedUrl.endsWith('/deleteMyCommands'));
+  assert.deepEqual(capturedBody.scope, { type: 'chat', chat_id: 987654321 });
+
+  // 4. Zalo quick-command hints include role sub-menu shortcuts
+  const { buildMainMenuButtons } = await import('../../src/features/chatbot/server/menuRenderer');
+  const superButtons = buildMainMenuButtons({ isAdmin: true, isMonitor: true, maLop: 'D25TXCN11-K' });
+  const zaloRoleText = formatZaloReplyText({ text: '<b>Menu</b>', buttons: superButtons });
+  assert.ok(zaloRoleText.includes('/menu_loptruong'));
+  assert.ok(zaloRoleText.includes('/menu_admin'));
 });

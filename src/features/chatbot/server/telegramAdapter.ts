@@ -195,6 +195,137 @@ export async function sendTelegramChatbotReply(params: {
   return { ok: true, sentCount };
 }
 
+export interface TelegramBotCommand {
+  command: string;
+  description: string;
+}
+
+/**
+ * Builds the per-chat Telegram `/` command menu according to the user's actual roles (FR-001, Q2).
+ */
+export function buildTelegramCommandsForRole(params: {
+  isAdmin: boolean;
+  isMonitor: boolean;
+}): TelegramBotCommand[] {
+  const commands: TelegramBotCommand[] = [
+    { command: 'menu', description: 'Mở menu chính chatbot' },
+    { command: 'info', description: 'Xem thông tin cá nhân hiện tại' },
+    { command: 'diem', description: 'Xem bảng điểm & GPA học tập' },
+    { command: 'lichthi', description: 'Xem lịch thi sắp tới & hiện tại' },
+    { command: 'tkb', description: 'Xem thời khóa biểu & lịch học' },
+    { command: 'lms', description: 'Xem tiến độ học tập LMS' },
+  ];
+
+  if (params.isMonitor) {
+    commands.push(
+      { command: 'menu_loptruong', description: 'Mở menu nút bấm Lớp trưởng' },
+      { command: 'lop_sv', description: 'Chọn sinh viên trong lớp quản lý' }
+    );
+  }
+
+  if (params.isAdmin) {
+    commands.push(
+      { command: 'menu_admin', description: 'Mở menu nút bấm Quản trị viên' },
+      { command: 'sv', description: 'Tra cứu hồ sơ sinh viên (Admin)' },
+      { command: 'diemsv', description: 'Tra cứu điểm sinh viên (Admin)' }
+    );
+  }
+
+  if (params.isMonitor || params.isAdmin) {
+    commands.push(
+      { command: 'lichthisv', description: 'Tra cứu lịch thi sinh viên' },
+      { command: 'tkbsv', description: 'Tra cứu thời khóa biểu sinh viên' },
+      { command: 'lmssv', description: 'Tra cứu tiến độ LMS sinh viên' }
+    );
+  }
+
+  commands.push(
+    { command: 'unlink', description: 'Hủy liên kết Telegram' },
+    { command: 'help', description: 'Hướng dẫn sử dụng chatbot' }
+  );
+
+  return commands;
+}
+
+function parseTelegramNumericChatId(chatId: string): number | string {
+  const trimmed = chatId.trim();
+  if (/^-?\d+$/.test(trimmed)) {
+    const asNum = Number(trimmed);
+    if (Number.isSafeInteger(asNum)) return asNum;
+  }
+  return trimmed;
+}
+
+/**
+ * Synchronizes the bottom-left `/` command menu for a specific private Telegram chat
+ * based on the user's current roles (best-effort, non-fatal).
+ */
+export async function syncTelegramChatCommands(params: {
+  botToken: string;
+  chatId: string;
+  isAdmin: boolean;
+  isMonitor: boolean;
+  fetchImpl?: typeof fetch;
+}): Promise<{ ok: boolean; error?: string }> {
+  const fetcher = params.fetchImpl ?? fetch;
+  try {
+    const res = await fetcher(`https://api.telegram.org/bot${params.botToken}/setMyCommands`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        scope: {
+          type: 'chat',
+          chat_id: parseTelegramNumericChatId(params.chatId),
+        },
+        commands: buildTelegramCommandsForRole({
+          isAdmin: params.isAdmin,
+          isMonitor: params.isMonitor,
+        }),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return {
+      ok: Boolean(res.ok && data?.ok),
+      error: data?.description,
+    };
+  } catch (err: any) {
+    console.warn('[telegramAdapter] Non-fatal syncTelegramChatCommands error:', err);
+    return { ok: false, error: err?.message || 'Network error' };
+  }
+}
+
+/**
+ * Resets the per-chat `/` command menu back to the bot default scope
+ * (triggered on /unlink, API key revocation, or inactive account).
+ */
+export async function resetTelegramChatCommands(params: {
+  botToken: string;
+  chatId: string;
+  fetchImpl?: typeof fetch;
+}): Promise<{ ok: boolean; error?: string }> {
+  const fetcher = params.fetchImpl ?? fetch;
+  try {
+    const res = await fetcher(`https://api.telegram.org/bot${params.botToken}/deleteMyCommands`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        scope: {
+          type: 'chat',
+          chat_id: parseTelegramNumericChatId(params.chatId),
+        },
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return {
+      ok: Boolean(res.ok && data?.ok),
+      error: data?.description,
+    };
+  } catch (err: any) {
+    console.warn('[telegramAdapter] Non-fatal resetTelegramChatCommands error:', err);
+    return { ok: false, error: err?.message || 'Network error' };
+  }
+}
+
 export async function registerTelegramWebhook(params: {
   botToken: string;
   webhookUrl: string;

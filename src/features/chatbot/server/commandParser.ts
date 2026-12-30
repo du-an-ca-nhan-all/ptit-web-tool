@@ -5,6 +5,8 @@ import type {
   ChatbotExamView,
   ChatbotGradeSource,
   ChatbotLmsFilter,
+  ChatbotLookupScope,
+  ChatbotPendingLookupAction,
   ChatbotTimetableView,
 } from './types';
 
@@ -70,6 +72,23 @@ function parseLmsFilterToken(raw?: string | null): ChatbotLmsFilter {
   return 'ALL';
 }
 
+function parsePendingLookupActionToken(raw?: string | null): ChatbotPendingLookupAction | null {
+  const clean = normalizeVietnameseKeyword(raw || '');
+  if (clean === 'profile' || clean === 'sv' || clean === 'hoso') return 'PROFILE';
+  if (clean === 'grades' || clean === 'diem') return 'GRADES';
+  if (clean === 'exam' || clean === 'lichthi') return 'EXAM';
+  if (clean === 'tkb' || clean === 'timetable' || clean === 'lichhoc') return 'TIMETABLE';
+  if (clean === 'lms' || clean === 'tiendo') return 'LMS';
+  return null;
+}
+
+function parsePendingLookupScopeToken(raw?: string | null): ChatbotLookupScope | null {
+  const clean = normalizeVietnameseKeyword(raw || '');
+  if (clean === 'adm' || clean === 'admin') return 'ADMIN';
+  if (clean === 'mon' || clean === 'monitor' || clean === 'loptruong') return 'MONITOR';
+  return null;
+}
+
 /**
  * Detects whether a raw message contains a personal chatbot API key pattern
  * (used to warn users immediately if they accidentally paste a key in a group chat).
@@ -100,6 +119,44 @@ export function parseChatbotCallback(callbackData: string): ChatbotCommandIntent
   if (raw === CHATBOT_CALLBACK.LMS_ALL) return { type: 'LMS_PROGRESS', filter: 'ALL' };
   if (raw === CHATBOT_CALLBACK.LMS_INCOMPLETE) return { type: 'LMS_PROGRESS', filter: 'INCOMPLETE' };
   if (raw === CHATBOT_CALLBACK.REFRESH_LMS) return { type: 'LMS_REFRESH' };
+  if (raw === CHATBOT_CALLBACK.ROLE_MONITOR_MENU) return { type: 'ROLE_MONITOR_MENU' };
+  if (raw === CHATBOT_CALLBACK.ROLE_ADMIN_MENU) return { type: 'ROLE_ADMIN_MENU' };
+  if (raw === CHATBOT_CALLBACK.CANCEL_PENDING) return { type: 'CANCEL_PENDING' };
+
+  if (raw.startsWith(CHATBOT_CALLBACK.MONITOR_CLASS_PAGE_PREFIX)) {
+    const pageRaw = raw.slice(CHATBOT_CALLBACK.MONITOR_CLASS_PAGE_PREFIX.length);
+    const page = Number.parseInt(pageRaw, 10);
+    return {
+      type: 'MONITOR_CLASS_MEMBERS',
+      page: Number.isInteger(page) && page >= 1 ? page : 1,
+    };
+  }
+
+  if (raw.startsWith(CHATBOT_CALLBACK.MONITOR_PICK_SV_PREFIX)) {
+    const rest = raw.slice(CHATBOT_CALLBACK.MONITOR_PICK_SV_PREFIX.length);
+    const [maSVRaw, pageRaw] = rest.split(':');
+    const targetMaSV = (maSVRaw || '').trim().toUpperCase();
+    const returnPage = Number.parseInt(pageRaw || '1', 10);
+    if (targetMaSV && MASV_SANITIZE_REGEX.test(targetMaSV)) {
+      return {
+        type: 'MONITOR_SELECT_STUDENT',
+        targetMaSV,
+        returnPage: Number.isInteger(returnPage) && returnPage >= 1 ? returnPage : 1,
+      };
+    }
+    return { type: 'MONITOR_CLASS_MEMBERS', page: 1 };
+  }
+
+  if (raw.startsWith(CHATBOT_CALLBACK.PROMPT_LOOKUP_PREFIX)) {
+    const rest = raw.slice(CHATBOT_CALLBACK.PROMPT_LOOKUP_PREFIX.length);
+    const [scopeRaw, actionRaw] = rest.split(':');
+    const scope = parsePendingLookupScopeToken(scopeRaw);
+    const action = parsePendingLookupActionToken(actionRaw);
+    if (scope && action) {
+      return { type: 'PROMPT_LOOKUP', scope, action };
+    }
+    return { type: 'MENU' };
+  }
 
   if (raw.startsWith(CHATBOT_CALLBACK.EXAM_PREFIX)) {
     const rest = raw.slice(CHATBOT_CALLBACK.EXAM_PREFIX.length);
@@ -253,6 +310,81 @@ export function parseChatbotInput(params: {
     normalizedFull === 'huong dan'
   ) {
     return { type: 'HELP' };
+  }
+
+  // 2b. Role Sub-Menus, Class Member Picker, Prompt Lookup & Cancel shortcuts (Telegram & Zalo parity)
+  if (
+    firstToken === '/menu_loptruong' ||
+    firstToken === '/loptruong' ||
+    normalizedFull === 'menu lop truong'
+  ) {
+    return { type: 'ROLE_MONITOR_MENU' };
+  }
+
+  if (
+    firstToken === '/menu_admin' ||
+    firstToken === '/quantri' ||
+    normalizedFull === 'menu admin' ||
+    normalizedFull === 'menu quan tri' ||
+    normalizedFull === 'menu quan tri vien'
+  ) {
+    return { type: 'ROLE_ADMIN_MENU' };
+  }
+
+  if (
+    firstToken === '/lop_sv' ||
+    firstToken === '/dssv' ||
+    normalizedFull === 'chon sinh vien' ||
+    normalizedFull === 'chon sinh vien trong lop' ||
+    normalizedFull === 'danh sach lop'
+  ) {
+    const pageArg = firstToken.startsWith('/') ? Number.parseInt(parts[1] || '1', 10) : 1;
+    return {
+      type: 'MONITOR_CLASS_MEMBERS',
+      page: Number.isInteger(pageArg) && pageArg >= 1 ? pageArg : 1,
+    };
+  }
+
+  if (firstToken === '/chon_sv') {
+    const target = (parts[1] || '').trim().toUpperCase();
+    const returnPage = Number.parseInt(parts[2] || '1', 10);
+    if (target && MASV_SANITIZE_REGEX.test(target)) {
+      return {
+        type: 'MONITOR_SELECT_STUDENT',
+        targetMaSV: target,
+        returnPage: Number.isInteger(returnPage) && returnPage >= 1 ? returnPage : 1,
+      };
+    }
+    return { type: 'MONITOR_CLASS_MEMBERS', page: 1 };
+  }
+
+  if (firstToken === '/tim_sv') {
+    return { type: 'PROMPT_LOOKUP', scope: 'ADMIN', action: 'PROFILE' };
+  }
+  if (firstToken === '/tim_diem') {
+    return { type: 'PROMPT_LOOKUP', scope: 'ADMIN', action: 'GRADES' };
+  }
+  if (firstToken === '/tim_lichthi') {
+    const scope = parsePendingLookupScopeToken(parts[1]) ?? 'MONITOR';
+    return { type: 'PROMPT_LOOKUP', scope, action: 'EXAM' };
+  }
+  if (firstToken === '/tim_tkb') {
+    const scope = parsePendingLookupScopeToken(parts[1]) ?? 'MONITOR';
+    return { type: 'PROMPT_LOOKUP', scope, action: 'TIMETABLE' };
+  }
+  if (firstToken === '/tim_lms') {
+    const scope = parsePendingLookupScopeToken(parts[1]) ?? 'MONITOR';
+    return { type: 'PROMPT_LOOKUP', scope, action: 'LMS' };
+  }
+
+  if (
+    firstToken === '/huy' ||
+    firstToken === '/cancel' ||
+    normalizedFull === 'huy' ||
+    normalizedFull === 'huy tra cuu' ||
+    normalizedFull === 'cancel'
+  ) {
+    return { type: 'CANCEL_PENDING' };
   }
 
   // 3. Link API key

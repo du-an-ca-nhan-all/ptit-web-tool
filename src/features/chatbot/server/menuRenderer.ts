@@ -1,12 +1,19 @@
 import { CHATBOT_CALLBACK, CHATBOT_PLATFORM_LABELS } from './constants';
-import type { ChatbotButton, ChatbotPlatform, ChatbotReply } from './types';
+import type {
+  ChatbotButton,
+  ChatbotPlatform,
+  ChatbotReply,
+  ChatbotRoleContext,
+} from './types';
 
 /**
- * Compact 5-button Main Menu (Q5):
- * Profile, Grades, Exam Schedule, Timetable & Class Schedule, LMS Progress + Help / Unlink.
+ * Dynamic Main Menu buttons:
+ * - Always shows the 5 Student buttons (Profile, Grades, Exam Schedule, Timetable, LMS Progress).
+ * - Dynamically adds role sub-menu entry button(s) for Class Monitor and/or Admin.
+ * - Ends with Help & Unlink.
  */
-export function buildMainMenuButtons(): ChatbotButton[][] {
-  return [
+export function buildMainMenuButtons(roles?: Partial<ChatbotRoleContext>): ChatbotButton[][] {
+  const rows: ChatbotButton[][] = [
     [
       { label: '👤 Thông tin cá nhân', callbackData: CHATBOT_CALLBACK.PROFILE, commandHint: '/info' },
       { label: '📊 Xem điểm', callbackData: CHATBOT_CALLBACK.GRADES_QLDTTX, commandHint: '/diem' },
@@ -18,16 +25,41 @@ export function buildMainMenuButtons(): ChatbotButton[][] {
     [
       { label: '🎓 Tiến độ LMS', callbackData: CHATBOT_CALLBACK.LMS_ALL, commandHint: '/lms' },
     ],
-    [
-      { label: '❓ Trợ giúp', callbackData: CHATBOT_CALLBACK.HELP, commandHint: '/help' },
-      { label: '🔌 Hủy liên kết', callbackData: CHATBOT_CALLBACK.UNLINK, commandHint: '/unlink' },
-    ],
   ];
+
+  if (roles?.isMonitor) {
+    const classSuffix = roles.maLop?.trim() ? ` (${roles.maLop.trim()})` : '';
+    rows.push([
+      {
+        label: `📋 Menu Lớp trưởng${classSuffix}`,
+        callbackData: CHATBOT_CALLBACK.ROLE_MONITOR_MENU,
+        commandHint: '/menu_loptruong',
+      },
+    ]);
+  }
+
+  if (roles?.isAdmin) {
+    rows.push([
+      {
+        label: '🛡️ Menu Quản trị viên',
+        callbackData: CHATBOT_CALLBACK.ROLE_ADMIN_MENU,
+        commandHint: '/menu_admin',
+      },
+    ]);
+  }
+
+  rows.push([
+    { label: '❓ Trợ giúp', callbackData: CHATBOT_CALLBACK.HELP, commandHint: '/help' },
+    { label: '🔌 Hủy liên kết', callbackData: CHATBOT_CALLBACK.UNLINK, commandHint: '/unlink' },
+  ]);
+
+  return rows;
 }
 
 export function buildUnlinkedGuidanceReply(
   platform: ChatbotPlatform,
-  extraNotice?: string
+  extraNotice?: string,
+  options?: { resetTelegramCommands?: boolean }
 ): ChatbotReply {
   const platformLabel = CHATBOT_PLATFORM_LABELS[platform];
   const lines: string[] = [];
@@ -54,7 +86,10 @@ export function buildUnlinkedGuidanceReply(
     '',
     '⚠️ <i>Tuyệt đối không gửi API key vào nhóm chat chung.</i>'
   );
-  return { text: lines.join('\n') };
+  return {
+    text: lines.join('\n'),
+    ...(options?.resetTelegramCommands ? { telegramCommandSync: { mode: 'RESET' as const } } : {}),
+  };
 }
 
 export function buildLinkedMenuReply(params: {
@@ -101,6 +136,8 @@ export function buildLinkedMenuReply(params: {
     lines.push(
       '',
       `📋 <b>${sectionNo}. Lệnh Lớp trưởng${classSuffix} (tra cứu SV cùng lớp, chỉ chat 1-1):</b>`,
+      '• Bấm nút <b>📋 Menu Lớp trưởng</b> bên dưới hoặc gửi <code>/menu_loptruong</code> để chọn SV trong lớp / tìm nhanh không cần gõ cú pháp',
+      '• <code>/lop_sv</code> — Mở danh sách sinh viên trong lớp dạng nút bấm',
       '• <code>/lichthisv &lt;MãSV&gt; [all]</code> — Tra cứu lịch thi của sinh viên trong lớp',
       '• <code>/tkbsv &lt;MãSV&gt; [homnay|tuannay|tuansau|mon]</code> — Tra cứu thời khóa biểu của sinh viên trong lớp',
       '• <code>/lmssv &lt;MãSV&gt; [chuaxong]</code> — Tra cứu tiến độ LMS của sinh viên trong lớp'
@@ -112,6 +149,7 @@ export function buildLinkedMenuReply(params: {
     lines.push(
       '',
       `🛡️ <b>${sectionNo}. Lệnh Quản trị viên / Admin (tra cứu toàn hệ thống, chỉ chat 1-1):</b>`,
+      '• Bấm nút <b>🛡️ Menu Quản trị viên</b> bên dưới hoặc gửi <code>/menu_admin</code> để tra cứu nhanh bằng nút bấm (hỗ trợ Mã SV hoặc tên)',
       '• <code>/sv &lt;MãSV&gt;</code> — Tra cứu hồ sơ bất kỳ sinh viên nào theo Mã SV',
       '• <code>/diemsv &lt;MãSV&gt; [số_HK]</code> — Tra cứu điểm đã đồng bộ theo Mã SV',
       '• <code>/lichthisv &lt;MãSV&gt; [all]</code> — Tra cứu lịch thi bất kỳ sinh viên nào',
@@ -122,24 +160,25 @@ export function buildLinkedMenuReply(params: {
 
   return {
     text: lines.join('\n'),
-    buttons: buildMainMenuButtons(),
+    buttons: buildMainMenuButtons({ isAdmin, isMonitor, maLop }),
+    telegramCommandSync: { mode: 'SYNC', isAdmin, isMonitor },
   };
 }
 
-export function buildUnsupportedAttachmentReply(): ChatbotReply {
+export function buildUnsupportedAttachmentReply(roles?: Partial<ChatbotRoleContext>): ChatbotReply {
   return {
     text:
       'ℹ️ Chatbot hiện chỉ hỗ trợ tin nhắn văn bản, nút bấm nhanh và các lệnh cố định (chưa xử lý hình ảnh, nhãn dán hay tệp đính kèm).\n' +
       'Bạn có thể tra cứu <b>thông tin cá nhân</b> (<code>/info</code>), <b>điểm học tập</b> (<code>/diem</code>), <b>lịch thi</b> (<code>/lichthi</code>), <b>thời khóa biểu</b> (<code>/tkb</code>) và <b>tiến độ LMS</b> (<code>/lms</code>).',
-    buttons: buildMainMenuButtons(),
+    buttons: buildMainMenuButtons(roles),
   };
 }
 
-export function buildUnknownCommandReply(): ChatbotReply {
+export function buildUnknownCommandReply(roles?: Partial<ChatbotRoleContext>): ChatbotReply {
   return {
     text:
       'ℹ️ Xin lỗi, chatbot chưa nhận diện được yêu cầu này. Hiện tại chatbot hỗ trợ tra cứu <b>thông tin cá nhân</b>, <b>điểm học tập</b>, <b>lịch thi</b>, <b>thời khóa biểu & lịch học</b> và <b>tiến độ LMS</b> qua menu nút bấm và các lệnh cố định.\n' +
       'Vui lòng chọn chức năng bên dưới hoặc gửi <code>/help</code> để xem danh sách lệnh.',
-    buttons: buildMainMenuButtons(),
+    buttons: buildMainMenuButtons(roles),
   };
 }

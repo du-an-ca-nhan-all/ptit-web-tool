@@ -13,6 +13,7 @@ import {
 } from '@/src/features/external-portal/server/student-timetable-server-service/timetableCacheRepo';
 import { getRemindersForUser, type ReminderItemDto } from '@/src/features/reminders';
 import { CHATBOT_CALLBACK, CHATBOT_RATE_LIMITS } from './constants';
+import { buildStudentLookupQuickNavButtons } from './roleMenuService';
 import {
   checkPortalRefreshCooldown,
   formatRemainingWaitText,
@@ -345,8 +346,9 @@ function buildTimetableButtons(params: {
   activeView: ChatbotTimetableView;
   canRefresh: boolean;
   lookupMaSV?: string;
+  callerRoles?: { isAdmin: boolean; isMonitor: boolean };
 }): ChatbotButton[][] {
-  const { activeView, canRefresh, lookupMaSV } = params;
+  const { activeView, canRefresh, lookupMaSV, callerRoles } = params;
   const makeCb = (view: ChatbotTimetableView) => {
     const slug =
       view === 'TODAY'
@@ -393,7 +395,16 @@ function buildTimetableButtons(params: {
     ],
   ];
 
-  if (canRefresh && !lookupMaSV) {
+  if (lookupMaSV) {
+    rows.push(
+      ...buildStudentLookupQuickNavButtons({
+        targetMaSV: lookupMaSV,
+        isAdmin: Boolean(callerRoles?.isAdmin),
+        isMonitor: Boolean(callerRoles?.isMonitor ?? !callerRoles?.isAdmin),
+        activeSection: 'TIMETABLE',
+      })
+    );
+  } else if (canRefresh) {
     rows.push([
       {
         label: '🔄 Cập nhật từ cổng trường',
@@ -554,6 +565,7 @@ export async function buildLookupStudentTimetableReply(params: {
   targetName?: string | null;
   targetClass?: string | null;
   view: ChatbotTimetableView;
+  callerRoles?: { isAdmin: boolean; isMonitor: boolean };
   deps?: Partial<TimetableFormatterDeps>;
 }): Promise<{ foundData: boolean; reply: ChatbotReply }> {
   const d: TimetableFormatterDeps = { ...DEFAULT_TIMETABLE_DEPS, ...(params.deps || {}) };
@@ -576,7 +588,12 @@ export async function buildLookupStudentTimetableReply(params: {
         text:
           `📅 <b>THỜI KHÓA BIỂU — ${escapeHtml(labelStudent)}</b>\n\n` +
           'ℹ️ Sinh viên này hiện chưa có dữ liệu thời khóa biểu đã đồng bộ trên hệ thống.',
-        buttons: [[{ label: '🏠 Menu chính', callbackData: CHATBOT_CALLBACK.MENU, commandHint: '/menu' }]],
+        buttons: buildStudentLookupQuickNavButtons({
+          targetMaSV: cleanTarget,
+          isAdmin: Boolean(params.callerRoles?.isAdmin),
+          isMonitor: Boolean(params.callerRoles?.isMonitor ?? !params.callerRoles?.isAdmin),
+          activeSection: 'TIMETABLE',
+        }),
       },
     };
   }
@@ -594,6 +611,7 @@ export async function buildLookupStudentTimetableReply(params: {
         activeView: params.view,
         canRefresh: false,
         lookupMaSV: cleanTarget,
+        callerRoles: params.callerRoles,
       }),
     },
   };

@@ -28,8 +28,25 @@ import {
   buildUnlinkedGuidanceReply,
   buildUnsupportedAttachmentReply,
 } from './menuRenderer';
+import {
+  clearPendingLookup,
+  getPendingLookup,
+  setPendingLookup,
+} from './pendingLookupStore';
+import {
+  buildAdminMenuReply,
+  buildMonitorClassMembersReply,
+  buildMonitorMenuReply,
+  buildMonitorSelectedStudentReply,
+  buildPendingLookupPromptReply,
+  buildPendingSearchSuggestionsReply,
+  searchStudentsForPendingLookup,
+} from './roleMenuService';
+import { escapeHtml } from './vietnamDateUtils';
 import type {
+  ChatbotCommandIntent,
   ChatbotConfigValue,
+  ChatbotLookupScope,
   ChatbotPlatform,
   NormalizedChatbotEvent,
   ChatbotReply,
@@ -89,6 +106,10 @@ export interface ChatbotEngineDeps extends AcademicHandlerDeps {
   buildAdminProfile: typeof buildAdminStudentProfileReply;
   buildSelfGrades: typeof buildSelfGradesReply;
   buildAdminGrades: typeof buildAdminStudentGradesReply;
+  buildMonitorClassMembers: typeof buildMonitorClassMembersReply;
+  buildMonitorSelectedStudent: typeof buildMonitorSelectedStudentReply;
+  searchStudentsForLookup: typeof searchStudentsForPendingLookup;
+  nowMs: () => number;
   checkBurstLimit: (platform: ChatbotPlatform, externalUserId: string) => { success: boolean; resetSeconds: number };
 }
 
@@ -102,6 +123,10 @@ const DEFAULT_ENGINE_DEPS: ChatbotEngineDeps = {
   buildAdminProfile: buildAdminStudentProfileReply,
   buildSelfGrades: buildSelfGradesReply,
   buildAdminGrades: buildAdminStudentGradesReply,
+  buildMonitorClassMembers: buildMonitorClassMembersReply,
+  buildMonitorSelectedStudent: buildMonitorSelectedStudentReply,
+  searchStudentsForLookup: searchStudentsForPendingLookup,
+  nowMs: () => Date.now(),
   checkBurstLimit: (platform, externalUserId) =>
     checkRateLimit(
       `chatbot_burst:${platform}:${externalUserId}`,
@@ -268,6 +293,7 @@ export async function handleChatbotEvent(
 
     const okLink = linkRes as Extract<typeof linkRes, { ok: true }>;
     clearLinkFailures(event.platform, event.externalUserId);
+    clearPendingLookup(event.platform, event.externalUserId);
 
     await d.auditLog({
       username: okLink.username,
@@ -300,27 +326,166 @@ export async function handleChatbotEvent(
   const resolved = await d.resolveUser(event.platform, event.externalUserId);
 
   if (resolved.status === 'UNLINKED') {
+    clearPendingLookup(event.platform, event.externalUserId);
     return buildUnlinkedGuidanceReply(event.platform);
   }
 
   if (resolved.status === 'KEY_REVOKED') {
+    clearPendingLookup(event.platform, event.externalUserId);
     return buildUnlinkedGuidanceReply(
       event.platform,
-      '🔐 <b>API key chatbot trước đó đã bị thu hồi hoặc thay mới.</b> Vui lòng liên kết lại bằng API key mới.'
+      '🔐 <b>API key chatbot trước đó đã bị thu hồi hoặc thay mới.</b> Vui lòng liên kết lại bằng API key mới.',
+      { resetTelegramCommands: true }
     );
   }
 
   if (resolved.status === 'USER_INACTIVE') {
+    clearPendingLookup(event.platform, event.externalUserId);
     return {
       text: '🔒 Tài khoản hệ thống của bạn hiện đang bị khóa hoặc tạm ngưng hoạt động nên không thể tra cứu dữ liệu qua chatbot. Vui lòng liên hệ Quản trị viên.',
+      telegramCommandSync: { mode: 'RESET' },
     };
   }
 
   const user = resolved.user;
+  const userRoles = {
+    isAdmin: user.isAdmin,
+    isMonitor: user.isMonitor,
+    maLop: user.maLop,
+  };
+
+  // 5b. Pending lookup session lifecycle (FR-004, FR-007)
+  let effectiveIntent: ChatbotCommandIntent = intent;
+
+  if (effectiveIntent.type === 'UNKNOWN') {
+    const pending = getPendingLookup(event.platform, event.externalUserId, d.nowMs());
+    if (pending) {
+      // Server-side RBAC re-verification before using pending state (FR-007)
+      const requiresAdmin =
+        pending.action === 'PROFILE' ||
+        pending.action === 'GRADES' ||
+        pending.scope === 'ADMIN';
+      const canUsePending = requiresAdmin
+        ? user.isAdmin
+        : user.isAdmin || (user.isMonitor && Boolean(user.maLop?.trim()));
+
+      if (!canUsePending) {
+        clearPendingLookup(event.platform, event.externalUserId);
+        return {
+          text:
+            '🚫 Quyền truy cập của tài khoản hiện tại không còn cho phép thực hiện thao tác tra cứu này.\n' +
+            'Vui lòng sử dụng Menu chính theo vai trò hiện tại của bạn.',
+          buttons: buildMainMenuButtons(userRoles),
+          telegramCommandSync: {
+            mode: 'SYNC',
+            isAdmin: user.isAdmin,
+            isMonitor: user.isMonitor,
+          },
+        };
+      }
+
+      const effectiveScope: ChatbotLookupScope =
+        pending.scope === 'ADMIN' && user.isAdmin ? 'ADMIN' : 'MONITOR';
+
+      const searchRes = await d.searchStudentsForLookup({
+        query: effectiveIntent.rawText,
+        scope: effectiveScope,
+        monitorClass: user.maLop,
+      });
+
+      if (searchRes.kind === 'TOO_SHORT') {
+        return {
+          text:
+            '⚠️ Từ khóa tìm kiếm quá ngắn (cần ít nhất <b>2 ký tự</b>).\n' +
+            'Vui lòng nhập lại <b>Mã sinh viên</b> (ví dụ <code>B25DTCN001</code>) hoặc <b>họ tên sinh viên</b> rõ hơn, hoặc bấm <b>❌ Hủy</b>.',
+          buttons: [
+            [
+              {
+                label: '❌ Hủy',
+                callbackData: CHATBOT_CALLBACK.CANCEL_PENDING,
+                commandHint: '/huy',
+              },
+            ],
+          ],
+        };
+      }
+
+      if (searchRes.kind === 'EMPTY') {
+        const emptyText =
+          effectiveScope === 'ADMIN'
+            ? `❌ Không tìm thấy sinh viên nào khớp với "<b>${escapeHtml(effectiveIntent.rawText)}</b>" trong hệ thống.\n` +
+              'Vui lòng thử lại với Mã SV hoặc họ tên rõ hơn, hoặc bấm <b>❌ Hủy</b>.'
+            : `❌ Không tìm thấy sinh viên nào thuộc lớp quản lý (<b>${escapeHtml(user.maLop || '')}</b>) khớp với "<b>${escapeHtml(effectiveIntent.rawText)}</b>".\n` +
+              'Vui lòng kiểm tra lại Mã SV hoặc họ tên sinh viên trong lớp, hoặc bấm <b>❌ Hủy</b>.';
+        return {
+          text: emptyText,
+          buttons: [
+            [
+              {
+                label: '❌ Hủy',
+                callbackData: CHATBOT_CALLBACK.CANCEL_PENDING,
+                commandHint: '/huy',
+              },
+            ],
+          ],
+        };
+      }
+
+      if (searchRes.kind === 'MULTIPLE') {
+        return buildPendingSearchSuggestionsReply({
+          query: effectiveIntent.rawText,
+          action: pending.action,
+          scope: effectiveScope,
+          matches: searchRes.matches,
+          totalMatches: searchRes.totalMatches,
+        });
+      }
+
+      // EXACT or SINGLE match -> clear pending and execute immediately
+      clearPendingLookup(event.platform, event.externalUserId);
+      const targetMaSV = searchRes.matches[0].maSV.trim().toUpperCase();
+      switch (pending.action) {
+        case 'PROFILE':
+          effectiveIntent = { type: 'ADMIN_STUDENT_PROFILE', targetMaSV };
+          break;
+        case 'GRADES':
+          effectiveIntent = { type: 'ADMIN_STUDENT_GRADES', targetMaSV };
+          break;
+        case 'EXAM':
+          effectiveIntent = {
+            type: 'LOOKUP_STUDENT_EXAM',
+            targetMaSV,
+            view: 'NEAREST',
+            source: 'AUTO',
+          };
+          break;
+        case 'TIMETABLE':
+          effectiveIntent = {
+            type: 'LOOKUP_STUDENT_TIMETABLE',
+            targetMaSV,
+            view: 'DEFAULT',
+          };
+          break;
+        case 'LMS':
+          effectiveIntent = {
+            type: 'LOOKUP_STUDENT_LMS',
+            targetMaSV,
+            filter: 'ALL',
+          };
+          break;
+      }
+    }
+  } else if (
+    effectiveIntent.type !== 'UNSUPPORTED_ATTACHMENT' &&
+    effectiveIntent.type !== 'CANCEL_PENDING'
+  ) {
+    // Any explicit valid command or button tap clears stale pending lookup (FR-004)
+    clearPendingLookup(event.platform, event.externalUserId);
+  }
 
   // 6. Dispatch authenticated academic extension commands (Exam, Timetable, LMS, Lookups)
   const academicReply = await handleAcademicChatbotIntent({
-    intent,
+    intent: effectiveIntent,
     user,
     platform: event.platform,
     config,
@@ -330,8 +495,8 @@ export async function handleChatbotEvent(
     return academicReply;
   }
 
-  // 7. Dispatch core authenticated commands
-  switch (intent.type) {
+  // 7. Dispatch core & role-based menu commands
+  switch (effectiveIntent.type) {
     case 'MENU':
     case 'HELP':
       return buildLinkedMenuReply({
@@ -341,8 +506,161 @@ export async function handleChatbotEvent(
         maLop: user.maLop,
       });
 
+    case 'ROLE_MONITOR_MENU': {
+      if (!user.isMonitor) {
+        return {
+          text:
+            '🚫 Chỉ tài khoản có vai trò <b>Lớp trưởng</b> mới được truy cập Menu Lớp trưởng.\n' +
+            'Dưới đây là Menu chính theo vai trò hiện tại của bạn:',
+          buttons: buildMainMenuButtons(userRoles),
+          telegramCommandSync: {
+            mode: 'SYNC',
+            isAdmin: user.isAdmin,
+            isMonitor: user.isMonitor,
+          },
+        };
+      }
+      return buildMonitorMenuReply(user);
+    }
+
+    case 'ROLE_ADMIN_MENU': {
+      if (!user.isAdmin) {
+        return {
+          text:
+            '🚫 Chỉ tài khoản có vai trò <b>Quản trị viên (Admin)</b> mới được truy cập Menu Quản trị viên.\n' +
+            'Dưới đây là Menu chính theo vai trò hiện tại của bạn:',
+          buttons: buildMainMenuButtons(userRoles),
+          telegramCommandSync: {
+            mode: 'SYNC',
+            isAdmin: user.isAdmin,
+            isMonitor: user.isMonitor,
+          },
+        };
+      }
+      return buildAdminMenuReply(user);
+    }
+
+    case 'MONITOR_CLASS_MEMBERS': {
+      if (!user.isMonitor) {
+        return {
+          text:
+            '🚫 Chỉ tài khoản có vai trò <b>Lớp trưởng</b> mới được xem danh sách sinh viên trong lớp.\n' +
+            'Dưới đây là Menu chính theo vai trò hiện tại của bạn:',
+          buttons: buildMainMenuButtons(userRoles),
+          telegramCommandSync: {
+            mode: 'SYNC',
+            isAdmin: user.isAdmin,
+            isMonitor: user.isMonitor,
+          },
+        };
+      }
+      return d.buildMonitorClassMembers({ user, page: effectiveIntent.page });
+    }
+
+    case 'MONITOR_SELECT_STUDENT': {
+      if (!user.isMonitor) {
+        return {
+          text:
+            '🚫 Chỉ tài khoản có vai trò <b>Lớp trưởng</b> mới được chọn sinh viên trong lớp.\n' +
+            'Dưới đây là Menu chính theo vai trò hiện tại của bạn:',
+          buttons: buildMainMenuButtons(userRoles),
+          telegramCommandSync: {
+            mode: 'SYNC',
+            isAdmin: user.isAdmin,
+            isMonitor: user.isMonitor,
+          },
+        };
+      }
+      return d.buildMonitorSelectedStudent({
+        user,
+        targetMaSV: effectiveIntent.targetMaSV,
+        returnPage: effectiveIntent.returnPage,
+      });
+    }
+
+    case 'PROMPT_LOOKUP': {
+      const isAdminOnlyAction =
+        effectiveIntent.action === 'PROFILE' || effectiveIntent.action === 'GRADES';
+      if (isAdminOnlyAction) {
+        if (!user.isAdmin) {
+          return {
+            text:
+              '🚫 Chỉ <b>Quản trị viên (Admin)</b> mới được phép tra cứu Hồ sơ hoặc Điểm của sinh viên khác.\n' +
+              'Dưới đây là Menu chính theo vai trò hiện tại của bạn:',
+            buttons: buildMainMenuButtons(userRoles),
+            telegramCommandSync: {
+              mode: 'SYNC',
+              isAdmin: user.isAdmin,
+              isMonitor: user.isMonitor,
+            },
+          };
+        }
+        setPendingLookup({
+          platform: event.platform,
+          externalUserId: event.externalUserId,
+          action: effectiveIntent.action,
+          scope: 'ADMIN',
+          nowMs: d.nowMs(),
+        });
+        return buildPendingLookupPromptReply({
+          action: effectiveIntent.action,
+          scope: 'ADMIN',
+        });
+      }
+
+      // Academic lookup (EXAM / TIMETABLE / LMS)
+      let targetScope: ChatbotLookupScope | null = null;
+      if (effectiveIntent.scope === 'ADMIN') {
+        if (user.isAdmin) targetScope = 'ADMIN';
+      } else {
+        if (user.isMonitor) targetScope = 'MONITOR';
+        else if (user.isAdmin) targetScope = 'ADMIN';
+      }
+
+      if (!targetScope) {
+        return {
+          text:
+            '🚫 Chỉ <b>Lớp trưởng</b> hoặc <b>Quản trị viên</b> mới được tra cứu thông tin học tập của sinh viên khác.\n' +
+            'Dưới đây là Menu chính theo vai trò hiện tại của bạn:',
+          buttons: buildMainMenuButtons(userRoles),
+          telegramCommandSync: {
+            mode: 'SYNC',
+            isAdmin: user.isAdmin,
+            isMonitor: user.isMonitor,
+          },
+        };
+      }
+
+      if (targetScope === 'MONITOR' && !user.maLop?.trim()) {
+        return buildMonitorMenuReply(user);
+      }
+
+      setPendingLookup({
+        platform: event.platform,
+        externalUserId: event.externalUserId,
+        action: effectiveIntent.action,
+        scope: targetScope,
+        nowMs: d.nowMs(),
+      });
+      return buildPendingLookupPromptReply({
+        action: effectiveIntent.action,
+        scope: targetScope,
+        maLop: user.maLop,
+      });
+    }
+
+    case 'CANCEL_PENDING': {
+      const hadPending = clearPendingLookup(event.platform, event.externalUserId);
+      return {
+        text: hadPending
+          ? '✅ Đã hủy thao tác chờ nhập tra cứu sinh viên. Bạn có thể chọn chức năng khác bên dưới:'
+          : 'ℹ️ Hiện không có thao tác chờ nhập nào đang mở. Bạn có thể chọn chức năng bên dưới:',
+        buttons: buildMainMenuButtons(userRoles),
+      };
+    }
+
     case 'UNLINK': {
-      if (!intent.confirmed) {
+      if (!effectiveIntent.confirmed) {
         return {
           text:
             `⚠️ Bạn có chắc muốn <b>hủy liên kết ${CHATBOT_PLATFORM_LABELS[event.platform]}</b> cho tài khoản <b>${user.username}</b>?\n` +
@@ -361,6 +679,7 @@ export async function handleChatbotEvent(
         };
       }
 
+      clearPendingLookup(event.platform, event.externalUserId);
       await d.unlinkByChat(event.platform, event.externalUserId);
       await d.auditLog({
         userId: user.id,
@@ -377,6 +696,7 @@ export async function handleChatbotEvent(
         text:
           `🔌 Đã hủy liên kết <b>${CHATBOT_PLATFORM_LABELS[event.platform]}</b> cho tài khoản <b>${user.username}</b>.\n` +
           'Mọi yêu cầu tra cứu trên kênh này đã bị ngắt ngay lập tức. Khi cần dùng lại, bạn chỉ cần gửi <code>/link &lt;API_KEY&gt;</code>.',
+        telegramCommandSync: { mode: 'RESET' },
       };
     }
 
@@ -398,7 +718,7 @@ export async function handleChatbotEvent(
     case 'GRADES_OVERVIEW': {
       const { reply } = await d.buildSelfGrades({
         username: user.username,
-        source: intent.source,
+        source: effectiveIntent.source,
         cooldownMinutes: config.gradeRefreshCooldownMinutes,
       });
       await d.auditLog({
@@ -408,8 +728,8 @@ export async function handleChatbotEvent(
         action: ACTIVITY_LOG_ACTIONS.CHATBOT_QUERY_GRADES,
         targetType: 'CHATBOT',
         targetId: user.username,
-        description: `${user.username} xem tổng quan điểm (${intent.source}) qua ${CHATBOT_PLATFORM_LABELS[event.platform]}`,
-        metadata: { platform: event.platform, source: intent.source, view: 'OVERVIEW' },
+        description: `${user.username} xem tổng quan điểm (${effectiveIntent.source}) qua ${CHATBOT_PLATFORM_LABELS[event.platform]}`,
+        metadata: { platform: event.platform, source: effectiveIntent.source, view: 'OVERVIEW' },
       });
       return reply;
     }
@@ -417,8 +737,8 @@ export async function handleChatbotEvent(
     case 'GRADES_SEMESTER': {
       const { reply } = await d.buildSelfGrades({
         username: user.username,
-        source: intent.source,
-        semesterIndex: intent.semesterIndex,
+        source: effectiveIntent.source,
+        semesterIndex: effectiveIntent.semesterIndex,
         cooldownMinutes: config.gradeRefreshCooldownMinutes,
       });
       await d.auditLog({
@@ -428,12 +748,12 @@ export async function handleChatbotEvent(
         action: ACTIVITY_LOG_ACTIONS.CHATBOT_QUERY_GRADES,
         targetType: 'CHATBOT',
         targetId: user.username,
-        description: `${user.username} xem điểm HK ${intent.semesterIndex} (${intent.source}) qua ${CHATBOT_PLATFORM_LABELS[event.platform]}`,
+        description: `${user.username} xem điểm HK ${effectiveIntent.semesterIndex} (${effectiveIntent.source}) qua ${CHATBOT_PLATFORM_LABELS[event.platform]}`,
         metadata: {
           platform: event.platform,
-          source: intent.source,
+          source: effectiveIntent.source,
           view: 'SEMESTER',
-          semesterIndex: intent.semesterIndex,
+          semesterIndex: effectiveIntent.semesterIndex,
         },
       });
       return reply;
@@ -442,7 +762,7 @@ export async function handleChatbotEvent(
     case 'GRADES_REFRESH': {
       const { refreshed, reply } = await d.buildSelfGrades({
         username: user.username,
-        source: intent.source,
+        source: effectiveIntent.source,
         forceRefresh: true,
         cooldownMinutes: config.gradeRefreshCooldownMinutes,
         onProgress: d.onProgress,
@@ -454,8 +774,8 @@ export async function handleChatbotEvent(
         action: ACTIVITY_LOG_ACTIONS.CHATBOT_REFRESH_GRADES,
         targetType: 'CHATBOT',
         targetId: user.username,
-        description: `${user.username} yêu cầu làm mới điểm (${intent.source}) qua ${CHATBOT_PLATFORM_LABELS[event.platform]} (${refreshed ? 'Thành công' : 'Không làm mới'})`,
-        metadata: { platform: event.platform, source: intent.source, refreshed },
+        description: `${user.username} yêu cầu làm mới điểm (${effectiveIntent.source}) qua ${CHATBOT_PLATFORM_LABELS[event.platform]} (${refreshed ? 'Thành công' : 'Không làm mới'})`,
+        metadata: { platform: event.platform, source: effectiveIntent.source, refreshed },
       });
       return reply;
     }
@@ -466,12 +786,12 @@ export async function handleChatbotEvent(
           text:
             '🚫 Bạn chỉ có quyền tra cứu thông tin cá nhân và điểm của chính tài khoản đã liên kết.\n' +
             'Hãy dùng <code>/info</code> hoặc <code>/diem</code> để xem dữ liệu của bạn.',
-          buttons: buildMainMenuButtons(),
+          buttons: buildMainMenuButtons(userRoles),
         };
       }
       return {
         text:
-          intent.action === 'PROFILE'
+          effectiveIntent.action === 'PROFILE'
             ? '🛡️ Vui lòng nhập kèm Mã sinh viên. Ví dụ: <code>/sv B25DTCN001</code>'
             : '🛡️ Vui lòng nhập kèm Mã sinh viên. Ví dụ: <code>/diemsv B25DTCN001</code> hoặc <code>/diemsv B25DTCN001 1</code>',
       };
@@ -483,19 +803,19 @@ export async function handleChatbotEvent(
           text:
             '🚫 Chỉ Quản trị viên mới được phép tra cứu hồ sơ của sinh viên khác.\n' +
             'Bạn chỉ có thể xem thông tin của chính tài khoản đã liên kết qua <code>/info</code>.',
-          buttons: buildMainMenuButtons(),
+          buttons: buildMainMenuButtons(userRoles),
         };
       }
 
-      const { found, reply } = await d.buildAdminProfile(intent.targetMaSV);
+      const { found, reply } = await d.buildAdminProfile(effectiveIntent.targetMaSV);
       await d.auditLog({
         userId: user.id,
         username: user.username,
         userRole: user.role,
         action: ACTIVITY_LOG_ACTIONS.CHATBOT_ADMIN_LOOKUP_STUDENT,
         targetType: 'STUDENT',
-        targetId: intent.targetMaSV,
-        description: `Admin ${user.username} tra cứu hồ sơ SV ${intent.targetMaSV} qua ${CHATBOT_PLATFORM_LABELS[event.platform]}`,
+        targetId: effectiveIntent.targetMaSV,
+        description: `Admin ${user.username} tra cứu hồ sơ SV ${effectiveIntent.targetMaSV} qua ${CHATBOT_PLATFORM_LABELS[event.platform]}`,
         metadata: { platform: event.platform, lookupType: 'PROFILE', found },
       });
       return reply;
@@ -507,13 +827,13 @@ export async function handleChatbotEvent(
           text:
             '🚫 Chỉ Quản trị viên mới được phép tra cứu điểm của sinh viên khác.\n' +
             'Bạn chỉ có thể xem điểm của chính tài khoản đã liên kết qua <code>/diem</code>.',
-          buttons: buildMainMenuButtons(),
+          buttons: buildMainMenuButtons(userRoles),
         };
       }
 
       const { found, reply } = await d.buildAdminGrades({
-        targetMaSV: intent.targetMaSV,
-        semesterIndex: intent.semesterIndex,
+        targetMaSV: effectiveIntent.targetMaSV,
+        semesterIndex: effectiveIntent.semesterIndex,
       });
       await d.auditLog({
         userId: user.id,
@@ -521,12 +841,12 @@ export async function handleChatbotEvent(
         userRole: user.role,
         action: ACTIVITY_LOG_ACTIONS.CHATBOT_ADMIN_LOOKUP_STUDENT,
         targetType: 'STUDENT',
-        targetId: intent.targetMaSV,
-        description: `Admin ${user.username} tra cứu điểm SV ${intent.targetMaSV} qua ${CHATBOT_PLATFORM_LABELS[event.platform]}`,
+        targetId: effectiveIntent.targetMaSV,
+        description: `Admin ${user.username} tra cứu điểm SV ${effectiveIntent.targetMaSV} qua ${CHATBOT_PLATFORM_LABELS[event.platform]}`,
         metadata: {
           platform: event.platform,
           lookupType: 'GRADES',
-          semesterIndex: intent.semesterIndex ?? null,
+          semesterIndex: effectiveIntent.semesterIndex ?? null,
           found,
         },
       });
@@ -534,10 +854,10 @@ export async function handleChatbotEvent(
     }
 
     case 'UNSUPPORTED_ATTACHMENT':
-      return buildUnsupportedAttachmentReply();
+      return buildUnsupportedAttachmentReply(userRoles);
 
     case 'UNKNOWN':
     default:
-      return buildUnknownCommandReply();
+      return buildUnknownCommandReply(userRoles);
   }
 }

@@ -4,7 +4,9 @@ import { getChatbotConfig } from '@/src/features/chatbot/server/chatbotConfigSer
 import { handleChatbotEvent } from '@/src/features/chatbot/server/chatbotEngine';
 import {
   parseTelegramWebhookUpdate,
+  resetTelegramChatCommands,
   sendTelegramChatbotReply,
+  syncTelegramChatCommands,
   verifyTelegramWebhookSecret,
 } from '@/src/features/chatbot/server/telegramAdapter';
 
@@ -49,6 +51,24 @@ export async function POST(req: NextRequest) {
     });
     if (reply.suppressInGroup || !reply.text.trim()) {
       return NextResponse.json({ ok: true, suppressed: true });
+    }
+
+    if (event.isPrivateChat && reply.telegramCommandSync) {
+      const syncTask =
+        reply.telegramCommandSync.mode === 'SYNC'
+          ? syncTelegramChatCommands({
+              botToken: systemBot.botToken,
+              chatId: event.chatId,
+              isAdmin: reply.telegramCommandSync.isAdmin,
+              isMonitor: reply.telegramCommandSync.isMonitor,
+            })
+          : resetTelegramChatCommands({
+              botToken: systemBot.botToken,
+              chatId: event.chatId,
+            });
+      await syncTask.catch((syncErr) => {
+        console.warn('[Telegram Webhook] Non-fatal per-chat command menu sync warning:', syncErr);
+      });
     }
 
     const sendRes = await sendTelegramChatbotReply({

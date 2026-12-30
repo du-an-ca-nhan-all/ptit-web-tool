@@ -5,6 +5,7 @@ import {
   type LmsDashboardOverview,
 } from '@/src/features/external-portal/server/lmsServerService';
 import { CHATBOT_CALLBACK, CHATBOT_RATE_LIMITS } from './constants';
+import { buildStudentLookupQuickNavButtons } from './roleMenuService';
 import {
   checkPortalRefreshCooldown,
   formatRemainingWaitText,
@@ -185,8 +186,9 @@ function buildLmsButtons(params: {
   activeFilter: ChatbotLmsFilter;
   canRefresh: boolean;
   lookupMaSV?: string;
+  callerRoles?: { isAdmin: boolean; isMonitor: boolean };
 }): ChatbotButton[][] {
-  const { activeFilter, canRefresh, lookupMaSV } = params;
+  const { activeFilter, canRefresh, lookupMaSV, callerRoles } = params;
   const rows: ChatbotButton[][] = [
     [
       activeFilter === 'ALL'
@@ -207,7 +209,16 @@ function buildLmsButtons(params: {
     ],
   ];
 
-  if (canRefresh && !lookupMaSV) {
+  if (lookupMaSV) {
+    rows.push(
+      ...buildStudentLookupQuickNavButtons({
+        targetMaSV: lookupMaSV,
+        isAdmin: Boolean(callerRoles?.isAdmin),
+        isMonitor: Boolean(callerRoles?.isMonitor ?? !callerRoles?.isAdmin),
+        activeSection: 'LMS',
+      })
+    );
+  } else if (canRefresh) {
     rows.push([
       {
         label: '🔄 Cập nhật từ LMS',
@@ -376,6 +387,7 @@ export async function buildLookupStudentLmsReply(params: {
   targetName?: string | null;
   targetClass?: string | null;
   filter: ChatbotLmsFilter;
+  callerRoles?: { isAdmin: boolean; isMonitor: boolean };
   deps?: Partial<LmsFormatterDeps>;
 }): Promise<{ foundData: boolean; reply: ChatbotReply }> {
   const d: LmsFormatterDeps = { ...DEFAULT_LMS_DEPS, ...(params.deps || {}) };
@@ -397,7 +409,12 @@ export async function buildLookupStudentLmsReply(params: {
         text:
           `🎓 <b>TIẾN ĐỘ LMS — ${escapeHtml(labelStudent)}</b>\n\n` +
           'ℹ️ Sinh viên này hiện chưa có dữ liệu tiến độ học tập LMS đã đồng bộ trên hệ thống.',
-        buttons: [[{ label: '🏠 Menu chính', callbackData: CHATBOT_CALLBACK.MENU, commandHint: '/menu' }]],
+        buttons: buildStudentLookupQuickNavButtons({
+          targetMaSV: cleanTarget,
+          isAdmin: Boolean(params.callerRoles?.isAdmin),
+          isMonitor: Boolean(params.callerRoles?.isMonitor ?? !params.callerRoles?.isAdmin),
+          activeSection: 'LMS',
+        }),
       },
     };
   }
@@ -414,6 +431,7 @@ export async function buildLookupStudentLmsReply(params: {
         activeFilter: params.filter,
         canRefresh: false,
         lookupMaSV: cleanTarget,
+        callerRoles: params.callerRoles,
       }),
     },
   };

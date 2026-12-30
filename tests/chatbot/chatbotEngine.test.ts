@@ -5,7 +5,8 @@ import {
   resetAllLinkFailuresForTest,
   type ChatbotEngineDeps,
 } from '../../src/features/chatbot/server/chatbotEngine';
-import { DEFAULT_CHATBOT_CONFIG } from '../../src/features/chatbot/server/constants';
+import { CHATBOT_CALLBACK, DEFAULT_CHATBOT_CONFIG } from '../../src/features/chatbot/server/constants';
+import { resetAllPendingLookupsForTest } from '../../src/features/chatbot/server/pendingLookupStore';
 import {
   buildAdminStudentProfileReply,
   buildSelfProfileReply,
@@ -158,6 +159,45 @@ function makeBaseDeps(overrides?: Partial<ChatbotEngineDeps>): ChatbotEngineDeps
       foundData: true,
       reply: { text: `LOOKUP_LMS:${targetMaSV}:${filter}` },
     }),
+    buildMonitorClassMembers: async ({ user, page }) => ({
+      text: `CLASS_MEMBERS:${user.maLop}:${page}`,
+    }),
+    buildMonitorSelectedStudent: async ({ targetMaSV, returnPage }) => ({
+      text: `SELECTED_SV:${targetMaSV}:${returnPage}`,
+    }),
+    searchStudentsForLookup: async ({ query, scope, monitorClass }) => {
+      const q = query.trim().toUpperCase();
+      if (q.length < 2) return { kind: 'TOO_SHORT', matches: [], totalMatches: 0 };
+      if (q === 'B25SAMECLASS') {
+        return {
+          kind: 'EXACT',
+          matches: [{ maSV: 'B25SAMECLASS', hoTen: 'Nguyễn Văn Cùng Lớp', maLop: 'D25TXCN11-K' }],
+          totalMatches: 1,
+        };
+      }
+      if (q === 'B25TARGET' && scope === 'ADMIN') {
+        return {
+          kind: 'EXACT',
+          matches: [{ maSV: 'B25TARGET', hoTen: 'Trần Văn Mục Tiêu', maLop: 'D25OTHER' }],
+          totalMatches: 1,
+        };
+      }
+      if (q === 'NGUYEN') {
+        const list =
+          scope === 'MONITOR'
+            ? [
+                { maSV: 'B25SAMECLASS', hoTen: 'Nguyễn Văn Cùng Lớp', maLop: monitorClass || 'D25TXCN11-K' },
+                { maSV: 'B25SAME2', hoTen: 'Nguyễn Thị Hai', maLop: monitorClass || 'D25TXCN11-K' },
+              ]
+            : [
+                { maSV: 'B25SAMECLASS', hoTen: 'Nguyễn Văn Cùng Lớp', maLop: 'D25TXCN11-K' },
+                { maSV: 'B25TARGET', hoTen: 'Nguyễn Văn Khác Lớp', maLop: 'D25OTHER' },
+              ];
+        return { kind: 'MULTIPLE', matches: list, totalMatches: list.length };
+      }
+      return { kind: 'EMPTY', matches: [], totalMatches: 0 };
+    },
+    nowMs: () => Date.now(),
     authorizeLookup: async ({ caller, targetMaSV }) => {
       if (caller.isAdmin) {
         return {
@@ -707,4 +747,221 @@ test('Menu separates commands clearly by role (Student, Class Monitor, Admin) an
   assert.ok(allThreeMenu.text.includes('1. Lệnh Sinh viên'));
   assert.ok(allThreeMenu.text.includes('2. Lệnh Lớp trưởng — lớp D25TXCN11-K'));
   assert.ok(allThreeMenu.text.includes('3. Lệnh Quản trị viên / Admin'));
+  const allThreeCbs = (allThreeMenu.buttons || []).flat().map((b) => b.callbackData);
+  assert.ok(allThreeCbs.includes(CHATBOT_CALLBACK.ROLE_MONITOR_MENU));
+  assert.ok(allThreeCbs.includes(CHATBOT_CALLBACK.ROLE_ADMIN_MENU));
+  assert.deepEqual(allThreeMenu.telegramCommandSync, {
+    mode: 'SYNC',
+    isAdmin: true,
+    isMonitor: true,
+  });
+});
+
+test('017 E2E: Admin & Monitor role sub-menus, pending lookup (exact/name/TTL/cancel/override), RBAC re-check, and Telegram command reset', async () => {
+  resetAllPendingLookupsForTest();
+  let fakeNow = 1_700_000_000_000;
+
+  // 1. Admin flow: open Admin sub-menu -> click Grades -> type MaSV directly (no /diemsv)
+  const adminDeps = makeBaseDeps({
+    nowMs: () => fakeNow,
+    resolveUser: async () => ({
+      status: 'LINKED',
+      user: {
+        id: 99,
+        username: 'ADMIN01',
+        role: 'admin',
+        isAdmin: true,
+        isMonitor: false,
+        maLop: null,
+        isActive: true,
+        linkId: 9,
+        apiKeyId: 9,
+      },
+    }),
+  });
+
+  const adminSubMenu = await handleChatbotEvent(
+    makeEvent({ messageType: 'CALLBACK', callbackData: CHATBOT_CALLBACK.ROLE_ADMIN_MENU }),
+    adminDeps
+  );
+  assert.ok(adminSubMenu.text.includes('MENU QUẢN TRỊ VIÊN'));
+
+  const promptGrades = await handleChatbotEvent(
+    makeEvent({ messageType: 'CALLBACK', callbackData: `${CHATBOT_CALLBACK.PROMPT_LOOKUP_PREFIX}adm:grades` }),
+    adminDeps
+  );
+  assert.ok(promptGrades.text.includes('ĐIỂM HỌC TẬP SINH VIÊN'));
+
+  // Edge Case 5: clicking another lookup overwrites pending action to PROFILE
+  await handleChatbotEvent(
+    makeEvent({ messageType: 'CALLBACK', callbackData: `${CHATBOT_CALLBACK.PROMPT_LOOKUP_PREFIX}adm:profile` }),
+    adminDeps
+  );
+  const directProfile = await handleChatbotEvent(makeEvent({ text: 'B25TARGET' }), adminDeps);
+  assert.equal(directProfile.text, 'ADMIN_PROFILE:B25TARGET');
+
+  // Pending state cleared after execution -> next plain text is treated as UNKNOWN
+  const afterClear = await handleChatbotEvent(makeEvent({ text: 'B25TARGET' }), adminDeps);
+  assert.ok(afterClear.text.includes('chưa nhận diện được'));
+
+  // Quick search by name -> returns clickable student buttons
+  await handleChatbotEvent(
+    makeEvent({ messageType: 'CALLBACK', callbackData: `${CHATBOT_CALLBACK.PROMPT_LOOKUP_PREFIX}adm:exam` }),
+    adminDeps
+  );
+  const multiSuggestions = await handleChatbotEvent(makeEvent({ text: 'nguyen' }), adminDeps);
+  assert.ok(multiSuggestions.text.includes('TÌM THẤY 2 SINH VIÊN'));
+  assert.ok(
+    (multiSuggestions.buttons || [])
+      .flat()
+      .some((b) => b.callbackData === `${CHATBOT_CALLBACK.LOOKUP_EXAM_PREFIX}B25TARGET:nearest:auto`)
+  );
+
+  // Explicit command (/info) clears pending state and executes /info immediately
+  const overrideInfo = await handleChatbotEvent(makeEvent({ text: '/info' }), adminDeps);
+  assert.equal(overrideInfo.text, 'PROFILE:ADMIN01');
+
+  // Pending TTL expires after 5 minutes
+  await handleChatbotEvent(
+    makeEvent({ messageType: 'CALLBACK', callbackData: `${CHATBOT_CALLBACK.PROMPT_LOOKUP_PREFIX}adm:grades` }),
+    adminDeps
+  );
+  fakeNow += 5 * 60 * 1000 + 1;
+  const expiredRes = await handleChatbotEvent(makeEvent({ text: 'B25TARGET' }), adminDeps);
+  assert.ok(expiredRes.text.includes('chưa nhận diện được'));
+
+  // Cancel button clears pending lookup cleanly
+  await handleChatbotEvent(
+    makeEvent({ messageType: 'CALLBACK', callbackData: `${CHATBOT_CALLBACK.PROMPT_LOOKUP_PREFIX}adm:lms` }),
+    adminDeps
+  );
+  const cancelledRes = await handleChatbotEvent(
+    makeEvent({ messageType: 'CALLBACK', callbackData: CHATBOT_CALLBACK.CANCEL_PENDING }),
+    adminDeps
+  );
+  assert.ok(cancelledRes.text.includes('Đã hủy thao tác chờ nhập'));
+
+  // 2. Class Monitor flow (Telegram & Zalo parity): class picker + scoped pending lookup
+  const monitorDeps = makeBaseDeps({
+    nowMs: () => fakeNow,
+    resolveUser: async () => ({
+      status: 'LINKED',
+      user: {
+        id: 2,
+        username: 'B25MON01',
+        role: 'lop_truong',
+        isAdmin: false,
+        isMonitor: true,
+        maLop: 'D25TXCN11-K',
+        isActive: true,
+        linkId: 2,
+        apiKeyId: 2,
+      },
+    }),
+  });
+
+  const classList = await handleChatbotEvent(
+    makeEvent({ platform: 'ZALO', externalUserId: 'mon-zalo', text: '/lop_sv 1' }),
+    monitorDeps
+  );
+  assert.equal(classList.text, 'CLASS_MEMBERS:D25TXCN11-K:1');
+
+  await handleChatbotEvent(
+    makeEvent({ platform: 'ZALO', externalUserId: 'mon-zalo', text: '/tim_lms' }),
+    monitorDeps
+  );
+  const monDirectLms = await handleChatbotEvent(
+    makeEvent({ platform: 'ZALO', externalUserId: 'mon-zalo', text: 'B25SAMECLASS' }),
+    monitorDeps
+  );
+  assert.equal(monDirectLms.text, 'LOOKUP_LMS:B25SAMECLASS:ALL');
+
+  // Monitor cannot look up out-of-class student via pending mode (zero leak)
+  await handleChatbotEvent(
+    makeEvent({ platform: 'ZALO', externalUserId: 'mon-zalo', text: '/tim_lms' }),
+    monitorDeps
+  );
+  const monOutClass = await handleChatbotEvent(
+    makeEvent({ platform: 'ZALO', externalUserId: 'mon-zalo', text: 'B25TARGET' }),
+    monitorDeps
+  );
+  assert.ok(monOutClass.text.includes('Không tìm thấy sinh viên nào thuộc lớp quản lý'));
+
+  // 3. RBAC re-check: Regular Student clicking stale Admin/Monitor callbacks is denied + synced to Student commands
+  const studentDeps = makeBaseDeps({ nowMs: () => fakeNow });
+  for (const forbiddenCb of [
+    CHATBOT_CALLBACK.ROLE_ADMIN_MENU,
+    CHATBOT_CALLBACK.ROLE_MONITOR_MENU,
+    `${CHATBOT_CALLBACK.MONITOR_CLASS_PAGE_PREFIX}1`,
+    `${CHATBOT_CALLBACK.PROMPT_LOOKUP_PREFIX}adm:profile`,
+  ]) {
+    const denied = await handleChatbotEvent(
+      makeEvent({ externalUserId: 'stu-1', messageType: 'CALLBACK', callbackData: forbiddenCb }),
+      studentDeps
+    );
+    assert.ok(denied.text.includes('🚫'));
+    assert.deepEqual(denied.telegramCommandSync, {
+      mode: 'SYNC',
+      isAdmin: false,
+      isMonitor: false,
+    });
+  }
+
+  // 4. Role revocation mid-pending immediately denies and clears pending state
+  let roleRevoked = false;
+  const revocableDeps = makeBaseDeps({
+    nowMs: () => fakeNow,
+    resolveUser: async () => ({
+      status: 'LINKED',
+      user: {
+        id: 88,
+        username: 'B25REVOKED',
+        role: roleRevoked ? 'sinh_vien' : 'admin',
+        isAdmin: !roleRevoked,
+        isMonitor: false,
+        maLop: null,
+        isActive: true,
+        linkId: 8,
+        apiKeyId: 8,
+      },
+    }),
+  });
+  await handleChatbotEvent(
+    makeEvent({
+      externalUserId: 'rev-1',
+      messageType: 'CALLBACK',
+      callbackData: `${CHATBOT_CALLBACK.PROMPT_LOOKUP_PREFIX}adm:profile`,
+    }),
+    revocableDeps
+  );
+  roleRevoked = true;
+  const revokedSubmit = await handleChatbotEvent(
+    makeEvent({ externalUserId: 'rev-1', text: 'B25TARGET' }),
+    revocableDeps
+  );
+  assert.ok(revokedSubmit.text.includes('không còn cho phép'));
+  assert.deepEqual(revokedSubmit.telegramCommandSync, {
+    mode: 'SYNC',
+    isAdmin: false,
+    isMonitor: false,
+  });
+
+  // 5. Unlink confirm, KEY_REVOKED, and USER_INACTIVE emit telegramCommandSync RESET
+  const unlinkedRes = await handleChatbotEvent(
+    makeEvent({ externalUserId: 'unlink-1', text: '/unlink confirm' }),
+    adminDeps
+  );
+  assert.deepEqual(unlinkedRes.telegramCommandSync, { mode: 'RESET' });
+
+  const revokedKeyRes = await handleChatbotEvent(
+    makeEvent({ text: '/menu' }),
+    makeBaseDeps({ resolveUser: async () => ({ status: 'KEY_REVOKED', username: 'B25DTCN001' }) })
+  );
+  assert.deepEqual(revokedKeyRes.telegramCommandSync, { mode: 'RESET' });
+
+  const inactiveRes = await handleChatbotEvent(
+    makeEvent({ text: '/menu' }),
+    makeBaseDeps({ resolveUser: async () => ({ status: 'USER_INACTIVE', username: 'B25DTCN001' }) })
+  );
+  assert.deepEqual(inactiveRes.telegramCommandSync, { mode: 'RESET' });
 });

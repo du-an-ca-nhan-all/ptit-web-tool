@@ -269,3 +269,78 @@ test('commandParser: parses Exam Schedule, Timetable, LMS, live refreshes, and A
     }
   );
 });
+
+test('commandParser: parses 017 role sub-menus, class member picker, prompt lookup, and cancel callbacks & text aliases', () => {
+  // Callbacks
+  assert.deepEqual(parseChatbotCallback(CHATBOT_CALLBACK.ROLE_MONITOR_MENU), {
+    type: 'ROLE_MONITOR_MENU',
+  });
+  assert.deepEqual(parseChatbotCallback(CHATBOT_CALLBACK.ROLE_ADMIN_MENU), {
+    type: 'ROLE_ADMIN_MENU',
+  });
+  assert.deepEqual(parseChatbotCallback(`${CHATBOT_CALLBACK.MONITOR_CLASS_PAGE_PREFIX}3`), {
+    type: 'MONITOR_CLASS_MEMBERS',
+    page: 3,
+  });
+  assert.deepEqual(parseChatbotCallback(`${CHATBOT_CALLBACK.MONITOR_PICK_SV_PREFIX}B25DTCN001:2`), {
+    type: 'MONITOR_SELECT_STUDENT',
+    targetMaSV: 'B25DTCN001',
+    returnPage: 2,
+  });
+  assert.deepEqual(parseChatbotCallback(`${CHATBOT_CALLBACK.PROMPT_LOOKUP_PREFIX}adm:profile`), {
+    type: 'PROMPT_LOOKUP',
+    scope: 'ADMIN',
+    action: 'PROFILE',
+  });
+  assert.deepEqual(parseChatbotCallback(`${CHATBOT_CALLBACK.PROMPT_LOOKUP_PREFIX}mon:lms`), {
+    type: 'PROMPT_LOOKUP',
+    scope: 'MONITOR',
+    action: 'LMS',
+  });
+  assert.deepEqual(parseChatbotCallback(CHATBOT_CALLBACK.CANCEL_PENDING), {
+    type: 'CANCEL_PENDING',
+  });
+
+  // Text aliases (Telegram & Zalo parity)
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/menu_loptruong' }), {
+    type: 'ROLE_MONITOR_MENU',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: 'Menu Quản trị viên' }), {
+    type: 'ROLE_ADMIN_MENU',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/lop_sv 2' }), {
+    type: 'MONITOR_CLASS_MEMBERS',
+    page: 2,
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/chon_sv b25dtcn001' }), {
+    type: 'MONITOR_SELECT_STUDENT',
+    targetMaSV: 'B25DTCN001',
+    returnPage: 1,
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/tim_sv' }), {
+    type: 'PROMPT_LOOKUP',
+    scope: 'ADMIN',
+    action: 'PROFILE',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/tim_diem' }), {
+    type: 'PROMPT_LOOKUP',
+    scope: 'ADMIN',
+    action: 'GRADES',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/tim_lichthi admin' }), {
+    type: 'PROMPT_LOOKUP',
+    scope: 'ADMIN',
+    action: 'EXAM',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/tim_lms' }), {
+    type: 'PROMPT_LOOKUP',
+    scope: 'MONITOR',
+    action: 'LMS',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/huy' }), {
+    type: 'CANCEL_PENDING',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: 'Hủy' }), {
+    type: 'CANCEL_PENDING',
+  });
+});

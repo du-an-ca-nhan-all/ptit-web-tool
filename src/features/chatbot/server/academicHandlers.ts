@@ -200,7 +200,11 @@ export async function handleAcademicChatbotIntent(params: {
           text:
             '🚫 Bạn chỉ có quyền tra cứu Lịch thi, Thời khóa biểu và Tiến độ LMS của chính tài khoản đã liên kết.\n' +
             'Hãy dùng <code>/lichthi</code>, <code>/tkb</code> hoặc <code>/lms</code> để xem dữ liệu của bạn.',
-          buttons: buildMainMenuButtons(),
+          buttons: buildMainMenuButtons({
+            isAdmin: user.isAdmin,
+            isMonitor: user.isMonitor,
+            maLop: user.maLop,
+          }),
         };
       }
       const usageMap = {
@@ -224,6 +228,7 @@ export async function handleAcademicChatbotIntent(params: {
         targetClass: allowedAuth.targetStudent.maLop,
         view: intent.view,
         source: intent.source,
+        callerRoles: { isAdmin: user.isAdmin, isMonitor: user.isMonitor },
       });
       await deps.auditLog({
         userId: user.id,
@@ -256,6 +261,7 @@ export async function handleAcademicChatbotIntent(params: {
         targetName: allowedAuth.targetStudent.hoTen,
         targetClass: allowedAuth.targetStudent.maLop,
         view: intent.view,
+        callerRoles: { isAdmin: user.isAdmin, isMonitor: user.isMonitor },
       });
       await deps.auditLog({
         userId: user.id,
@@ -287,6 +293,7 @@ export async function handleAcademicChatbotIntent(params: {
         targetName: allowedAuth.targetStudent.hoTen,
         targetClass: allowedAuth.targetStudent.maLop,
         filter: intent.filter,
+        callerRoles: { isAdmin: user.isAdmin, isMonitor: user.isMonitor },
       });
       await deps.auditLog({
         userId: user.id,

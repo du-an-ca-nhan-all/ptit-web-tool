@@ -2,6 +2,7 @@ import { prisma } from '@/src/lib/prisma';
 import { getUserRoles } from '@/src/lib/auth';
 import { hasValidQldttxLinkForAccounts } from '@/src/features/external-portal/utils/qldttxLinkEligibility';
 import { CHATBOT_CALLBACK } from './constants';
+import { buildStudentLookupQuickNavButtons } from './roleMenuService';
 import type { ChatbotReply } from './types';
 
 function escapeHtml(text: string): string {
@@ -312,7 +313,21 @@ export async function buildAdminStudentProfileReply(
       found: false,
       reply: {
         text: `❌ Không tìm thấy hồ sơ sinh viên với Mã SV <code>${escapeHtml(cleanMaSV)}</code> trong hệ thống.`,
-        buttons: [[{ label: '🏠 Menu chính', callbackData: CHATBOT_CALLBACK.MENU, commandHint: '/menu' }]],
+        buttons: [
+          [
+            {
+              label: '🔍 Tra cứu SV khác',
+              callbackData: `${CHATBOT_CALLBACK.PROMPT_LOOKUP_PREFIX}adm:profile`,
+              commandHint: '/tim_sv',
+            },
+            {
+              label: '🛡️ Menu Admin',
+              callbackData: CHATBOT_CALLBACK.ROLE_ADMIN_MENU,
+              commandHint: '/menu_admin',
+            },
+          ],
+          [{ label: '🏠 Menu chính', callbackData: CHATBOT_CALLBACK.MENU, commandHint: '/menu' }],
+        ],
       },
     };
   }
@@ -325,16 +340,12 @@ export async function buildAdminStudentProfileReply(
         username: cleanMaSV,
         data,
       }),
-      buttons: [
-        [
-          {
-            label: `📊 Xem điểm ${cleanMaSV}`,
-            callbackData: `${CHATBOT_CALLBACK.ADMIN_GRADES_PREFIX}${cleanMaSV}`,
-            commandHint: `/diemsv ${cleanMaSV}`,
-          },
-          { label: '🏠 Menu chính', callbackData: CHATBOT_CALLBACK.MENU, commandHint: '/menu' },
-        ],
-      ],
+      buttons: buildStudentLookupQuickNavButtons({
+        targetMaSV: cleanMaSV,
+        isAdmin: true,
+        isMonitor: false,
+        activeSection: 'PROFILE',
+      }),
     },
   };
 }

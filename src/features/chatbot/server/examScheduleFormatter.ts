@@ -6,6 +6,7 @@ import {
 } from '@/src/features/external-portal/server/studentExamScheduleServerService';
 import { buildResultFromCachedRawData } from '@/src/features/external-portal/server/student-exam-schedule-server-service/examNormalizer';
 import { CHATBOT_CALLBACK, CHATBOT_RATE_LIMITS } from './constants';
+import { buildStudentLookupQuickNavButtons } from './roleMenuService';
 import {
   checkPortalRefreshCooldown,
   formatRemainingWaitText,
@@ -393,8 +394,10 @@ function buildExamButtons(params: {
   hasAlternativeSource: boolean;
   canRefreshQldttx: boolean;
   lookupMaSV?: string;
+  callerRoles?: { isAdmin: boolean; isMonitor: boolean };
 }): ChatbotButton[][] {
-  const { activeSource, activeView, hasAlternativeSource, canRefreshQldttx, lookupMaSV } = params;
+  const { activeSource, activeView, hasAlternativeSource, canRefreshQldttx, lookupMaSV, callerRoles } =
+    params;
   const srcSlug = activeSource === 'QLDTTX' ? 'qldttx' : 'system';
   const altSource: ChatbotExamResolvedSource = activeSource === 'QLDTTX' ? 'SYSTEM' : 'QLDTTX';
   const altSlug = altSource === 'QLDTTX' ? 'qldttx' : 'system';
@@ -439,7 +442,16 @@ function buildExamButtons(params: {
   }
   rows.push(viewToggleRow);
 
-  if (canRefreshQldttx && !lookupMaSV) {
+  if (lookupMaSV) {
+    rows.push(
+      ...buildStudentLookupQuickNavButtons({
+        targetMaSV: lookupMaSV,
+        isAdmin: Boolean(callerRoles?.isAdmin),
+        isMonitor: Boolean(callerRoles?.isMonitor ?? !callerRoles?.isAdmin),
+        activeSection: 'EXAM',
+      })
+    );
+  } else if (canRefreshQldttx) {
     rows.push([
       {
         label: '🔄 Cập nhật từ cổng trường',
@@ -694,6 +706,7 @@ export async function buildLookupStudentExamReply(params: {
   targetClass?: string | null;
   view: ChatbotExamView;
   source: ChatbotExamSource;
+  callerRoles?: { isAdmin: boolean; isMonitor: boolean };
   deps?: Partial<ExamScheduleFormatterDeps>;
 }): Promise<{ foundData: boolean; reply: ChatbotReply }> {
   const d: ExamScheduleFormatterDeps = { ...DEFAULT_EXAM_DEPS, ...(params.deps || {}) };
@@ -730,7 +743,12 @@ export async function buildLookupStudentExamReply(params: {
         text:
           `📝 <b>LỊCH THI — ${escapeHtml(labelStudent)}</b>\n\n` +
           'ℹ️ Sinh viên này hiện chưa có dữ liệu lịch thi đã đồng bộ (cả QLDTTX và đợt thi hiện hành trên hệ thống).',
-        buttons: [[{ label: '🏠 Menu chính', callbackData: CHATBOT_CALLBACK.MENU, commandHint: '/menu' }]],
+        buttons: buildStudentLookupQuickNavButtons({
+          targetMaSV: cleanTarget,
+          isAdmin: Boolean(params.callerRoles?.isAdmin),
+          isMonitor: Boolean(params.callerRoles?.isMonitor ?? !params.callerRoles?.isAdmin),
+          activeSection: 'EXAM',
+        }),
       },
     };
   }
@@ -755,6 +773,7 @@ export async function buildLookupStudentExamReply(params: {
         hasAlternativeSource,
         canRefreshQldttx: false,
         lookupMaSV: cleanTarget,
+        callerRoles: params.callerRoles,
       }),
     },
   };

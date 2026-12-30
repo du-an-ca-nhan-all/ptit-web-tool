@@ -23,6 +23,20 @@ export type ChatbotRefreshResource =
 
 export type ChatbotAcademicLookupKind = 'EXAM' | 'TIMETABLE' | 'LMS';
 
+export type ChatbotPendingLookupAction = 'PROFILE' | 'GRADES' | 'EXAM' | 'TIMETABLE' | 'LMS';
+
+export type ChatbotLookupScope = 'ADMIN' | 'MONITOR';
+
+export interface ChatbotRoleContext {
+  isAdmin: boolean;
+  isMonitor: boolean;
+  maLop?: string | null;
+}
+
+export type ChatbotTelegramCommandSync =
+  | { mode: 'SYNC'; isAdmin: boolean; isMonitor: boolean }
+  | { mode: 'RESET' };
+
 export interface NormalizedChatbotEvent {
   platform: ChatbotPlatform;
   chatId: string;
@@ -49,11 +63,18 @@ export interface ChatbotReply {
   parseMode?: 'HTML' | 'PLAIN';
   suppressInGroup?: boolean;
   callbackNotice?: string;
+  telegramCommandSync?: ChatbotTelegramCommandSync;
 }
 
 export type ChatbotCommandIntent =
   | { type: 'MENU' }
   | { type: 'HELP' }
+  | { type: 'ROLE_MONITOR_MENU' }
+  | { type: 'ROLE_ADMIN_MENU' }
+  | { type: 'MONITOR_CLASS_MEMBERS'; page: number }
+  | { type: 'MONITOR_SELECT_STUDENT'; targetMaSV: string; returnPage: number }
+  | { type: 'PROMPT_LOOKUP'; scope: ChatbotLookupScope; action: ChatbotPendingLookupAction }
+  | { type: 'CANCEL_PENDING' }
   | { type: 'LINK'; apiKey: string }
   | { type: 'LINK_MISSING_KEY' }
   | { type: 'UNLINK'; confirmed: boolean }
