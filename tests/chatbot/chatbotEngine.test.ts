@@ -1,0 +1,477 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  handleChatbotEvent,
+  resetAllLinkFailuresForTest,
+  type ChatbotEngineDeps,
+} from '../../src/features/chatbot/server/chatbotEngine';
+import { DEFAULT_CHATBOT_CONFIG } from '../../src/features/chatbot/server/constants';
+import {
+  buildAdminStudentProfileReply,
+  buildSelfProfileReply,
+  maskSensitiveIdNumber,
+} from '../../src/features/chatbot/server/profileFormatter';
+import {
+  buildAdminStudentGradesReply,
+  buildSelfGradesReply,
+  resetGradeRefreshCooldowns,
+} from '../../src/features/chatbot/server/gradesFormatter';
+import type { StudentGradesResult } from '../../src/features/external-portal/server/studentGradesServerService';
+import type { NormalizedChatbotEvent } from '../../src/features/chatbot/server/types';
+
+function makeEvent(overrides: Partial<NormalizedChatbotEvent>): NormalizedChatbotEvent {
+  return {
+    platform: 'TELEGRAM',
+    chatId: 'chat-100',
+    externalUserId: 'user-100',
+    externalDisplayName: '@student_a',
+    isPrivateChat: true,
+    messageType: 'TEXT',
+    text: '/menu',
+    receivedAt: new Date().toISOString(),
+    ...overrides,
+  };
+}
+
+function makeSampleGrades(overrides?: Partial<StudentGradesResult>): StudentGradesResult {
+  return {
+    success: true,
+    username: 'B25DTCN001',
+    isConfigured: true,
+    hasLinkedAccount: true,
+    isLiveSync: false,
+    isCachedDb: true,
+    lastSyncAt: '2026-12-30T08:00:00.000Z',
+    summary: {
+      gpa10: 8.45,
+      gpa4: 3.52,
+      totalCreditsAccumulated: 45,
+      totalPassedCredits: 45,
+      totalCreditsRegistered: 48,
+      totalInProgressCredits: 3,
+      classification: 'Giỏi',
+      totalPassedSubjects: 15,
+      totalFailedSubjects: 0,
+      totalInProgressSubjects: 1,
+      totalSubjects: 16,
+      passRate: 100,
+      curriculumTargetCredits: 150,
+      graduationProgressRate: 30,
+    },
+    gradeDistribution: { buckets: [], highestGradeCount: 0, averageLetter: 'B+' },
+    gpaProgression: [],
+    semesters: [
+      {
+        semesterId: '20251',
+        semesterName: 'Học kỳ 1 Năm học 2025-2026',
+        gpa10Semester: 8.45,
+        gpa4Semester: 3.52,
+        gpa10Cumulative: 8.45,
+        gpa4Cumulative: 3.52,
+        creditsPassedSemester: 15,
+        creditsCumulative: 45,
+        creditsRegisteredSemester: 15,
+        classificationSemester: 'Giỏi',
+        courses: [
+          {
+            id: '1',
+            subjectCode: 'INT1306',
+            subjectName: 'Cấu trúc dữ liệu và giải thuật',
+            group: '01',
+            credits: 3,
+            examScore: 8.5,
+            midtermScore: 9.0,
+            finalScore10: 8.7,
+            finalScore4: 3.7,
+            letterGrade: 'A',
+            isPassed: true,
+            isCalculatedInGpa: true,
+            components: [
+              { code: 'K1', name: 'Giữa kỳ', weight: 30, score: 9.0 },
+              { code: 'T1', name: 'Điểm thi', weight: 70, score: 8.5 },
+            ],
+            semesterId: '20251',
+            semesterName: 'Học kỳ 1 Năm học 2025-2026',
+          },
+        ],
+      },
+    ],
+    topCourses: [],
+    improvementCourses: [],
+    inProgressCourses: [],
+    targetGoals: [],
+    ...overrides,
+  };
+}
+
+function makeBaseDeps(overrides?: Partial<ChatbotEngineDeps>): ChatbotEngineDeps {
+  const auditEvents: any[] = [];
+  return {
+    getConfig: async () => ({ ...DEFAULT_CHATBOT_CONFIG }),
+    linkChannel: async () => ({ ok: false, reason: 'INVALID_OR_REVOKED_KEY' }),
+    resolveUser: async () => ({
+      status: 'LINKED',
+      user: {
+        id: 1,
+        username: 'B25DTCN001',
+        role: 'sinh_vien',
+        isAdmin: false,
+        isMonitor: false,
+        isActive: true,
+        linkId: 1,
+        apiKeyId: 1,
+      },
+    }),
+    unlinkByChat: async () => 1,
+    buildSelfProfile: async (username) => ({ text: `PROFILE:${username}` }),
+    buildAdminProfile: async (maSV) => ({ found: true, reply: { text: `ADMIN_PROFILE:${maSV}` } }),
+    buildSelfGrades: async ({ username, source }) => ({
+      refreshed: false,
+      reply: { text: `GRADES:${username}:${source}` },
+    }),
+    buildAdminGrades: async ({ targetMaSV }) => ({
+      found: true,
+      reply: { text: `ADMIN_GRADES:${targetMaSV}` },
+    }),
+    checkBurstLimit: () => ({ success: true, resetSeconds: 60 }),
+    auditLog: async (ev) => {
+      auditEvents.push(ev);
+    },
+    ...(overrides || {}),
+  };
+}
+
+test('US1 & Edge Cases: unlinked guidance, leaked API key warning in group chat, and 5-failure anti-brute-force lockout', async () => {
+  resetAllLinkFailuresForTest();
+  const auditLogs: any[] = [];
+  const sampleKey = 'ptit_cb_11112222333344445555666677778888';
+
+  const deps = makeBaseDeps({
+    resolveUser: async () => ({ status: 'UNLINKED' }),
+    auditLog: async (ev) => {
+      auditLogs.push(ev);
+    },
+  });
+
+  // 1. Unlinked user in private chat receives linking guide
+  const unlinkedRes = await handleChatbotEvent(makeEvent({ text: '/info' }), deps);
+  assert.ok(unlinkedRes.text.includes('chưa được liên kết'));
+  assert.ok(unlinkedRes.text.includes('/link'));
+
+  // 2. Group chat with leaked API key triggers urgent revocation warning & never logs raw key
+  const groupLeak = await handleChatbotEvent(
+    makeEvent({ isPrivateChat: false, text: `/link ${sampleKey}` }),
+    deps
+  );
+  assert.ok(groupLeak.text.includes('CẢNH BÁO BẢO MẬT'));
+  assert.ok(groupLeak.text.includes('Thu hồi hoặc Tạo lại API key'));
+  assert.equal(JSON.stringify(auditLogs).includes(sampleKey), false);
+
+  // 3. Group chat with /info is blocked for privacy
+  const groupInfo = await handleChatbotEvent(
+    makeEvent({ isPrivateChat: false, text: '/info' }),
+    deps
+  );
+  assert.ok(groupInfo.text.includes('cuộc trò chuyện riêng (1-1)'));
+
+  // 4. Random group chatter is suppressed
+  const groupChatter = await handleChatbotEvent(
+    makeEvent({ isPrivateChat: false, text: 'hello anh em' }),
+    deps
+  );
+  assert.equal(groupChatter.suppressInGroup, true);
+
+  // 5. 5 failed /link attempts lock out the 6th attempt
+  for (let i = 0; i < 5; i++) {
+    const res = await handleChatbotEvent(
+      makeEvent({ externalUserId: 'brute-user', text: `/link ${sampleKey}` }),
+      deps
+    );
+    assert.ok(res.text.includes('API key không hợp lệ'));
+  }
+  const lockedRes = await handleChatbotEvent(
+    makeEvent({ externalUserId: 'brute-user', text: `/link ${sampleKey}` }),
+    deps
+  );
+  assert.ok(lockedRes.text.includes('quá nhiều lần liên tiếp'));
+});
+
+test('US2: profileFormatter masks soCMND, marks missing fields Chưa cập nhật, and handles Admin without Student record', async () => {
+  assert.equal(maskSensitiveIdNumber('001200012345'), '••••••••2345');
+  assert.equal(maskSensitiveIdNumber(null), 'Chưa cập nhật');
+
+  // Student with full + missing fields
+  const studentReply = await buildSelfProfileReply('B25DTCN001', {
+    loadUserProfile: async () => ({
+      user: {
+        id: 1,
+        username: 'B25DTCN001',
+        role: 'sinh_vien',
+        isActive: true,
+        externalAccounts: [
+          { systemKey: 'QLDTTX_PTTC1', status: 'CONNECTED', extUsername: 'B25DTCN001', extPassword: 'x', token: 't', refreshToken: null },
+        ],
+      },
+      student: {
+        maSV: 'B25DTCN001',
+        hoTen: 'Trần Minh Quân',
+        ngaySinh: '01/02/2003',
+        gioiTinh: 'Nam',
+        maLop: 'D25TXCN11-K',
+        trangThai: 'DANG_HOC',
+        soDienThoai: '0987654321',
+        soCMND: '001203009999',
+        email1: null,
+        email2: null,
+        noiSinh: null,
+        quocTich: 'Việt Nam',
+      },
+    }),
+  });
+
+  assert.ok(studentReply.text.includes('Trần Minh Quân'));
+  assert.ok(studentReply.text.includes('••••••••9999'));
+  assert.equal(studentReply.text.includes('001203009999'), false);
+  assert.ok(studentReply.text.includes('Email: Chưa cập nhật'));
+  assert.ok(studentReply.text.includes('QLDTTX: ✅ Đã liên kết'));
+
+  // Admin without Student profile
+  const adminReply = await buildSelfProfileReply('ADMIN01', {
+    loadUserProfile: async () => ({
+      user: { id: 99, username: 'ADMIN01', role: 'admin', isActive: true, externalAccounts: [] },
+      student: null,
+    }),
+  });
+  assert.ok(adminReply.text.includes('ADMIN01'));
+  assert.ok(adminReply.text.includes('Quản trị viên'));
+  assert.ok(adminReply.text.includes('Chưa gắn hồ sơ sinh viên'));
+});
+
+test('US3: gradesFormatter enforces Job 7 privacy (allowUnlinkedCachedRead=false), concise semester list, S-Link switch, and throttled live refresh with fallback', async () => {
+  resetGradeRefreshCooldowns();
+  let capturedAllowUnlinked: boolean | undefined;
+
+  // 1. Unlinked student MUST NOT receive Job 7 cached grades
+  const unlinkedRes = await buildSelfGradesReply({
+    username: 'B25UNLINKED',
+    source: 'QLDTTX',
+    deps: {
+      getQldttxGrades: async (_u, opts) => {
+        capturedAllowUnlinked = opts?.allowUnlinkedCachedRead;
+        return makeSampleGrades({
+          isConfigured: false,
+          hasLinkedAccount: false,
+          semesters: [],
+          errorType: 'NOT_CONFIGURED',
+        });
+      },
+      getSlinkGrades: async () =>
+        makeSampleGrades({ isConfigured: false, semesters: [], errorType: 'NOT_CONFIGURED' }),
+    },
+  });
+  assert.equal(capturedAllowUnlinked, false);
+  assert.ok(unlinkedRes.reply.text.includes('chưa liên kết tài khoản cổng'));
+
+  // 2. Linked student sees overview + S-Link switch button when S-Link exists + concise semester detail (NO component scores)
+  const overviewRes = await buildSelfGradesReply({
+    username: 'B25DTCN001',
+    source: 'QLDTTX',
+    deps: {
+      getQldttxGrades: async () => makeSampleGrades(),
+      getSlinkGrades: async () => makeSampleGrades({ isConfigured: true }),
+    },
+  });
+  assert.ok(overviewRes.reply.text.includes('3.52'));
+  assert.ok(overviewRes.reply.text.includes('8.45'));
+  assert.ok(JSON.stringify(overviewRes.reply.buttons).includes('Xem điểm S-Link'));
+
+  const semRes = await buildSelfGradesReply({
+    username: 'B25DTCN001',
+    source: 'QLDTTX',
+    semesterIndex: 1,
+    deps: {
+      getQldttxGrades: async () => makeSampleGrades(),
+      getSlinkGrades: async () => makeSampleGrades({ isConfigured: false, errorType: 'NOT_CONFIGURED' }),
+    },
+  });
+  assert.ok(semRes.reply.text.includes('INT1306 - Cấu trúc dữ liệu và giải thuật'));
+  assert.ok(semRes.reply.text.includes('8.7'));
+  assert.equal(semRes.reply.text.includes('Giữa kỳ'), false, 'Component scores must be excluded in v1');
+
+  // 3. Live refresh emits progress notice first, succeeds, then immediate second refresh hits cooldown without progress notice
+  const progressMessages: string[] = [];
+  const refresh1 = await buildSelfGradesReply({
+    username: 'B25DTCN001',
+    source: 'QLDTTX',
+    forceRefresh: true,
+    cooldownMinutes: 5,
+    onProgress: async (msg) => {
+      progressMessages.push(msg);
+    },
+    deps: {
+      getQldttxGrades: async (_u, opts) =>
+        makeSampleGrades({ isLiveSync: Boolean(opts?.forceRefresh) }),
+      getSlinkGrades: async () => makeSampleGrades({ isConfigured: false, errorType: 'NOT_CONFIGURED' }),
+    },
+  });
+  assert.equal(refresh1.refreshed, true);
+  assert.equal(progressMessages.length, 1);
+  assert.ok(progressMessages[0].includes('Đang cập nhật điểm mới nhất'));
+  assert.ok(refresh1.reply.text.includes('Đã cập nhật điểm mới nhất'));
+
+  const refreshCooldown = await buildSelfGradesReply({
+    username: 'B25DTCN001',
+    source: 'QLDTTX',
+    forceRefresh: true,
+    cooldownMinutes: 5,
+    onProgress: async (msg) => {
+      progressMessages.push(msg);
+    },
+    deps: {
+      getQldttxGrades: async () => makeSampleGrades(),
+      getSlinkGrades: async () => makeSampleGrades({ isConfigured: false, errorType: 'NOT_CONFIGURED' }),
+    },
+  });
+  assert.equal(refreshCooldown.refreshed, false);
+  assert.equal(progressMessages.length, 1, 'Progress notice must NOT fire during cooldown');
+  assert.ok(refreshCooldown.reply.text.includes('Vui lòng chờ thêm'));
+
+  // 4. Live refresh failure preserves cached grades
+  resetGradeRefreshCooldowns();
+  const refreshFallback = await buildSelfGradesReply({
+    username: 'B25DTCN002',
+    source: 'QLDTTX',
+    forceRefresh: true,
+    cooldownMinutes: 5,
+    deps: {
+      getQldttxGrades: async (_u, opts) =>
+        opts?.forceRefresh
+          ? makeSampleGrades({
+              isLiveSync: false,
+              errorType: 'SERVER_ERROR',
+              semesters: [],
+            })
+          : makeSampleGrades({ username: 'B25DTCN002' }),
+      getSlinkGrades: async () => makeSampleGrades({ isConfigured: false, errorType: 'NOT_CONFIGURED' }),
+    },
+  });
+  assert.equal(refreshFallback.refreshed, false);
+  assert.ok(refreshFallback.reply.text.includes('vẫn được giữ nguyên'));
+  assert.ok(refreshFallback.reply.text.includes('3.52'));
+});
+
+test('US5: Admin can look up any student profile & Job 7 unlinked grades in 1-1 chat; Monitor & Student are blocked', async () => {
+  // Monitor tries /sv and /diemsv -> BLOCKED
+  const monitorDeps = makeBaseDeps({
+    resolveUser: async () => ({
+      status: 'LINKED',
+      user: {
+        id: 2,
+        username: 'B25MON01',
+        role: 'lop_truong',
+        isAdmin: false,
+        isMonitor: true,
+        isActive: true,
+        linkId: 2,
+        apiKeyId: 2,
+      },
+    }),
+  });
+
+  const monitorProfileTry = await handleChatbotEvent(
+    makeEvent({ text: '/sv B25TARGET' }),
+    monitorDeps
+  );
+  assert.ok(monitorProfileTry.text.includes('Chỉ Quản trị viên'));
+
+  const monitorGradeTry = await handleChatbotEvent(
+    makeEvent({ text: '/diemsv B25TARGET' }),
+    monitorDeps
+  );
+  assert.ok(monitorGradeTry.text.includes('Chỉ Quản trị viên'));
+
+  // Admin tries /sv and /diemsv in group chat -> BLOCKED
+  const adminDeps = makeBaseDeps({
+    resolveUser: async () => ({
+      status: 'LINKED',
+      user: {
+        id: 99,
+        username: 'ADMIN01',
+        role: 'admin',
+        isAdmin: true,
+        isMonitor: false,
+        isActive: true,
+        linkId: 9,
+        apiKeyId: 9,
+      },
+    }),
+  });
+  const adminGroupTry = await handleChatbotEvent(
+    makeEvent({ isPrivateChat: false, text: '/sv B25TARGET' }),
+    adminDeps
+  );
+  assert.ok(adminGroupTry.text.includes('cuộc trò chuyện riêng (1-1)'));
+
+  // Admin in 1-1 chat can view unlinked Job 7 student grades (allowUnlinkedCachedRead=true)
+  let adminAllowUnlinked: boolean | undefined;
+  const adminGradesRes = await buildAdminStudentGradesReply({
+    targetMaSV: 'B25JOB7',
+    deps: {
+      studentExists: async () => ({ maSV: 'B25JOB7', hoTen: 'Lê Văn C' }),
+      getQldttxGrades: async (_u, opts) => {
+        adminAllowUnlinked = opts?.allowUnlinkedCachedRead;
+        return makeSampleGrades({
+          username: 'B25JOB7',
+          isConfigured: false,
+          hasLinkedAccount: false,
+        });
+      },
+      getSlinkGrades: async () => makeSampleGrades(),
+    },
+  });
+  assert.equal(adminAllowUnlinked, true);
+  assert.equal(adminGradesRes.found, true);
+  assert.ok(adminGradesRes.reply.text.includes('Lê Văn C'));
+  assert.ok(adminGradesRes.reply.text.includes('chỉ hiển thị cho Quản trị viên'));
+
+  // Admin lookup non-existent Mã SV -> clear not found message
+  const missingStudent = await buildAdminStudentProfileReply('B99NOTFOUND', {
+    loadStudentByMaSV: async () => ({ user: null, student: null }),
+  });
+  assert.equal(missingStudent.found, false);
+  assert.ok(missingStudent.reply.text.includes('Không tìm thấy hồ sơ sinh viên'));
+});
+
+test('US6: maintenance mode, disabled channel isolation, and cross-platform parity between Telegram and Zalo', async () => {
+  // Maintenance mode blocks replies politely
+  const maintReply = await handleChatbotEvent(
+    makeEvent({ platform: 'ZALO', text: '/info' }),
+    makeBaseDeps({
+      getConfig: async () => ({
+        ...DEFAULT_CHATBOT_CONFIG,
+        maintenanceMode: true,
+        maintenanceMessage: 'Đang bảo trì hệ thống chatbot.',
+      }),
+    })
+  );
+  assert.equal(maintReply.text, 'Đang bảo trì hệ thống chatbot.');
+
+  // Disabling Zalo does not affect Telegram
+  const zaloDisabledConfig = { ...DEFAULT_CHATBOT_CONFIG, zaloEnabled: false, telegramEnabled: true };
+  const zaloReply = await handleChatbotEvent(
+    makeEvent({ platform: 'ZALO', text: '/info' }),
+    makeBaseDeps({ getConfig: async () => zaloDisabledConfig })
+  );
+  const tgReply = await handleChatbotEvent(
+    makeEvent({ platform: 'TELEGRAM', text: '/info' }),
+    makeBaseDeps({ getConfig: async () => zaloDisabledConfig })
+  );
+  assert.ok(zaloReply.text.includes('tạm tắt'));
+  assert.equal(tgReply.text, 'PROFILE:B25DTCN001');
+
+  // Same account produces 100% identical data across Telegram & Zalo
+  const sharedDeps = makeBaseDeps();
+  const tgData = await handleChatbotEvent(makeEvent({ platform: 'TELEGRAM', text: '/diem' }), sharedDeps);
+  const zaloData = await handleChatbotEvent(makeEvent({ platform: 'ZALO', text: '/diem' }), sharedDeps);
+  assert.equal(tgData.text, zaloData.text);
+});
