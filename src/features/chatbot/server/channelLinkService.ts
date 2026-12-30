@@ -35,7 +35,13 @@ export interface ChannelLinkDeps {
   ) => Promise<
     (ChannelLinkRecord & {
       apiKey?: { status: string };
-      user?: { id: number; username: string; role: string; isActive: boolean };
+      user?: {
+        id: number;
+        username: string;
+        role: string;
+        isActive: boolean;
+        student?: { maLop: string | null } | null;
+      };
     }) | null
   >;
   findActiveLinkByUserPlatform: (
@@ -87,7 +93,15 @@ const DEFAULT_CHANNEL_LINK_DEPS: ChannelLinkDeps = {
       where: { platform, externalUserId, isActive: true },
       include: {
         apiKey: { select: { status: true } },
-        user: { select: { id: true, username: true, role: true, isActive: true } },
+        user: {
+          select: {
+            id: true,
+            username: true,
+            role: true,
+            isActive: true,
+            student: { select: { maLop: true } },
+          },
+        },
       },
     }),
   findActiveLinkByUserPlatform: async (username, platform) =>
@@ -334,6 +348,7 @@ export async function resolveLinkedChatbotUser(
       role: link.user.role,
       isAdmin: checkIsAdmin(link.user.role),
       isMonitor: checkIsMonitor(link.user.role),
+      maLop: link.user.student?.maLop || null,
       isActive: link.user.isActive,
       linkId: link.id,
       apiKeyId: link.apiKeyId,

@@ -143,3 +143,129 @@ test('messageChunker: splits long text under Telegram (3800) and Zalo (1800) cap
     assert.ok(chunk.length <= 3800);
   }
 });
+
+test('commandParser: parses Exam Schedule, Timetable, LMS, live refreshes, and Admin/Monitor academic lookups', () => {
+  // Exam Schedule triggers & callbacks
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/lichthi' }), {
+    type: 'EXAM_SCHEDULE',
+    view: 'NEAREST',
+    source: 'AUTO',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '3' }), {
+    type: 'EXAM_SCHEDULE',
+    view: 'NEAREST',
+    source: 'AUTO',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: 'Lịch thi sắp tới gần nhất' }), {
+    type: 'EXAM_SCHEDULE',
+    view: 'NEAREST',
+    source: 'AUTO',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/lichthihientai' }), {
+    type: 'EXAM_SCHEDULE',
+    view: 'ALL',
+    source: 'AUTO',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/lichthi all hethong' }), {
+    type: 'EXAM_SCHEDULE',
+    view: 'ALL',
+    source: 'SYSTEM',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/capnhat_lichthi' }), {
+    type: 'EXAM_REFRESH',
+  });
+  assert.deepEqual(parseChatbotCallback(`${CHATBOT_CALLBACK.EXAM_PREFIX}all:qldttx`), {
+    type: 'EXAM_SCHEDULE',
+    view: 'ALL',
+    source: 'QLDTTX',
+  });
+
+  // Timetable triggers & callbacks
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/tkb' }), {
+    type: 'TIMETABLE',
+    view: 'DEFAULT',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '4' }), {
+    type: 'TIMETABLE',
+    view: 'DEFAULT',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: 'Lịch học hôm nay' }), {
+    type: 'TIMETABLE',
+    view: 'TODAY',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/tkb tuannay' }), {
+    type: 'TIMETABLE',
+    view: 'WEEK',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/tkb tuansau' }), {
+    type: 'TIMETABLE',
+    view: 'NEXT_WEEK',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/tkb mon' }), {
+    type: 'TIMETABLE',
+    view: 'SUBJECTS',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/capnhat_tkb' }), {
+    type: 'TIMETABLE_REFRESH',
+  });
+  assert.deepEqual(parseChatbotCallback(CHATBOT_CALLBACK.TKB_WEEK), {
+    type: 'TIMETABLE',
+    view: 'WEEK',
+  });
+
+  // LMS Progress triggers & callbacks
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/lms' }), {
+    type: 'LMS_PROGRESS',
+    filter: 'ALL',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '5' }), {
+    type: 'LMS_PROGRESS',
+    filter: 'ALL',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/lms chuaxong' }), {
+    type: 'LMS_PROGRESS',
+    filter: 'INCOMPLETE',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: 'Môn chưa hoàn thành' }), {
+    type: 'LMS_PROGRESS',
+    filter: 'INCOMPLETE',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/refresh lms' }), {
+    type: 'LMS_REFRESH',
+  });
+  assert.deepEqual(parseChatbotCallback(CHATBOT_CALLBACK.LMS_INCOMPLETE), {
+    type: 'LMS_PROGRESS',
+    filter: 'INCOMPLETE',
+  });
+
+  // Admin & Class Monitor academic lookup triggers & callbacks
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/lichthisv b25dtcn002 all hethong' }), {
+    type: 'LOOKUP_STUDENT_EXAM',
+    targetMaSV: 'B25DTCN002',
+    view: 'ALL',
+    source: 'SYSTEM',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/tkbsv b25dtcn002 tuannay' }), {
+    type: 'LOOKUP_STUDENT_TIMETABLE',
+    targetMaSV: 'B25DTCN002',
+    view: 'WEEK',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/lmssv b25dtcn002 chuaxong' }), {
+    type: 'LOOKUP_STUDENT_LMS',
+    targetMaSV: 'B25DTCN002',
+    filter: 'INCOMPLETE',
+  });
+  assert.deepEqual(parseChatbotInput({ messageType: 'TEXT', text: '/lmssv' }), {
+    type: 'LOOKUP_MISSING_MASV',
+    action: 'LMS',
+  });
+  assert.deepEqual(
+    parseChatbotCallback(`${CHATBOT_CALLBACK.LOOKUP_EXAM_PREFIX}B25DTCN002:all:qldttx`),
+    {
+      type: 'LOOKUP_STUDENT_EXAM',
+      targetMaSV: 'B25DTCN002',
+      view: 'ALL',
+      source: 'QLDTTX',
+    }
+  );
+});

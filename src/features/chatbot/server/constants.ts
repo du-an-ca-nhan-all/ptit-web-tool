@@ -56,8 +56,25 @@ export const CHATBOT_CALLBACK = {
   REFRESH_QLDTTX: 'cb:refresh:qldttx',
   REFRESH_SLINK: 'cb:refresh:slink',
   SEM_PREFIX: 'cb:sem:', // cb:sem:<qldttx|slink>:<index>
+  EXAM_PREFIX: 'cb:exam:', // cb:exam:<nearest|all>:<auto|qldttx|system>
+  EXAM_NEAREST_AUTO: 'cb:exam:nearest:auto',
+  EXAM_ALL_AUTO: 'cb:exam:all:auto',
+  REFRESH_EXAM: 'cb:refresh:exam',
+  TKB_PREFIX: 'cb:tkb:', // cb:tkb:<default|today|week|next_week|subjects>
+  TKB_DEFAULT: 'cb:tkb:default',
+  TKB_TODAY: 'cb:tkb:today',
+  TKB_WEEK: 'cb:tkb:week',
+  TKB_NEXT_WEEK: 'cb:tkb:next_week',
+  TKB_SUBJECTS: 'cb:tkb:subjects',
+  REFRESH_TKB: 'cb:refresh:tkb',
+  LMS_ALL: 'cb:lms:all',
+  LMS_INCOMPLETE: 'cb:lms:incomplete',
+  REFRESH_LMS: 'cb:refresh:lms',
   ADMIN_SV_PREFIX: 'cb:admin_sv:', // cb:admin_sv:<maSV>
   ADMIN_GRADES_PREFIX: 'cb:admin_grades:', // cb:admin_grades:<maSV>:<index?>
+  LOOKUP_EXAM_PREFIX: 'cb:lookup_exam:', // cb:lookup_exam:<maSV>:<nearest|all>:<auto|qldttx|system>
+  LOOKUP_TKB_PREFIX: 'cb:lookup_tkb:', // cb:lookup_tkb:<maSV>:<default|today|week|next_week|subjects>
+  LOOKUP_LMS_PREFIX: 'cb:lookup_lms:', // cb:lookup_lms:<maSV>:<all|incomplete>
 } as const;
 
 export const CHATBOT_PLATFORM_LABELS: Record<ChatbotPlatform, string> = {

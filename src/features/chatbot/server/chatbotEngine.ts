@@ -1,4 +1,5 @@
 import { checkRateLimit } from '@/src/lib/rate-limiter';
+import { checkIsMonitor } from '@/src/lib/auth';
 import { logActivity } from '@/src/features/activity-logs/server/activityLogServerService';
 import { ACTIVITY_LOG_ACTIONS } from '@/src/features/activity-logs/types/activityLogActions';
 import {
@@ -15,8 +16,19 @@ import {
 } from './channelLinkService';
 import { buildAdminStudentProfileReply, buildSelfProfileReply } from './profileFormatter';
 import { buildAdminStudentGradesReply, buildSelfGradesReply } from './gradesFormatter';
+import {
+  DEFAULT_ACADEMIC_HANDLER_DEPS,
+  handleAcademicChatbotIntent,
+  type AcademicHandlerDeps,
+} from './academicHandlers';
+import {
+  buildLinkedMenuReply,
+  buildMainMenuButtons,
+  buildUnknownCommandReply,
+  buildUnlinkedGuidanceReply,
+  buildUnsupportedAttachmentReply,
+} from './menuRenderer';
 import type {
-  ChatbotButton,
   ChatbotConfigValue,
   ChatbotPlatform,
   NormalizedChatbotEvent,
@@ -68,7 +80,7 @@ export function resetAllLinkFailuresForTest(): void {
   linkFailureTimestamps.clear();
 }
 
-export interface ChatbotEngineDeps {
+export interface ChatbotEngineDeps extends AcademicHandlerDeps {
   getConfig: () => Promise<ChatbotConfigValue>;
   linkChannel: typeof linkChatbotChannel;
   resolveUser: typeof resolveLinkedChatbotUser;
@@ -78,20 +90,10 @@ export interface ChatbotEngineDeps {
   buildSelfGrades: typeof buildSelfGradesReply;
   buildAdminGrades: typeof buildAdminStudentGradesReply;
   checkBurstLimit: (platform: ChatbotPlatform, externalUserId: string) => { success: boolean; resetSeconds: number };
-  onProgress?: (text: string) => Promise<void>;
-  auditLog: (params: {
-    userId?: number | null;
-    username?: string | null;
-    userRole?: string | null;
-    action: string;
-    targetType?: string | null;
-    targetId?: string | null;
-    description: string;
-    metadata?: Record<string, unknown>;
-  }) => Promise<void>;
 }
 
 const DEFAULT_ENGINE_DEPS: ChatbotEngineDeps = {
+  ...DEFAULT_ACADEMIC_HANDLER_DEPS,
   getConfig: getChatbotConfig,
   linkChannel: linkChatbotChannel,
   resolveUser: resolveLinkedChatbotUser,
@@ -110,80 +112,6 @@ const DEFAULT_ENGINE_DEPS: ChatbotEngineDeps = {
     await logActivity(params);
   },
 };
-
-function buildMainMenuButtons(): ChatbotButton[][] {
-  return [
-    [
-      { label: '👤 Thông tin cá nhân', callbackData: CHATBOT_CALLBACK.PROFILE, commandHint: '/info' },
-      { label: '📊 Xem điểm', callbackData: CHATBOT_CALLBACK.GRADES_QLDTTX, commandHint: '/diem' },
-    ],
-    [
-      { label: '❓ Trợ giúp', callbackData: CHATBOT_CALLBACK.HELP, commandHint: '/help' },
-      { label: '🔌 Hủy liên kết', callbackData: CHATBOT_CALLBACK.UNLINK, commandHint: '/unlink' },
-    ],
-  ];
-}
-
-function buildUnlinkedGuidanceReply(platform: ChatbotPlatform, extraNotice?: string): ChatbotReply {
-  const platformLabel = CHATBOT_PLATFORM_LABELS[platform];
-  const lines = [];
-  if (extraNotice) {
-    lines.push(extraNotice, '');
-  }
-  lines.push(
-    `👋 <b>Chào mừng đến với Chatbot PTIT EduSync (${platformLabel})!</b>`,
-    '',
-    '🔒 Tài khoản nhắn tin này <b>chưa được liên kết</b> với tài khoản hệ thống.',
-    '',
-    '📌 <b>Cách liên kết nhanh bằng API key chatbot:</b>',
-    '1. Đăng nhập trang web PTIT EduSync → vào <b>Hồ sơ cá nhân → Chatbot</b>.',
-    '2. Bấm <b>Tạo API Key Chatbot</b> và sao chép mã khóa (<code>ptit_cb_...</code>).',
-    '3. Gửi lệnh vào khung chat riêng (1-1) này:',
-    '   <code>/link &lt;API_KEY_CỦA_BẠN&gt;</code>',
-    '',
-    '✨ <b>Tính năng hiện hỗ trợ:</b>',
-    '• Kiểm tra thông tin cá nhân hiện tại (<code>/info</code>)',
-    '• Kiểm tra điểm học tập & danh sách điểm theo học kỳ (<code>/diem</code>)',
-    '• Cập nhật điểm mới từ cổng trường (<code>/refresh</code>)',
-    '',
-    '⚠️ <i>Tuyệt đối không gửi API key vào nhóm chat chung.</i>'
-  );
-  return { text: lines.join('\n') };
-}
-
-function buildLinkedMenuReply(username: string, isAdmin: boolean, greetingPrefix?: string): ChatbotReply {
-  const lines: string[] = [];
-  if (greetingPrefix) {
-    lines.push(greetingPrefix, '');
-  }
-  lines.push(
-    `🤖 <b>MENU CHÍNH — CHATBOT PTIT EDUSYNC</b>`,
-    `👤 Tài khoản đang liên kết: <b>${username}</b>`,
-    '',
-    'Chọn nút bên dưới hoặc gửi lệnh nhanh:',
-    '• <code>/info</code> (hoặc <code>1</code>) — Xem thông tin cá nhân hiện tại',
-    '• <code>/diem</code> (hoặc <code>2</code>) — Xem tổng quan điểm & danh sách học kỳ',
-    '• <code>/diem 1</code> — Xem điểm chi tiết học kỳ số 1',
-    '• <code>/diem_slink</code> — Xem điểm từ cổng PTIT S-Link (nếu đã liên kết)',
-    '• <code>/refresh</code> — Cập nhật điểm mới nhất từ cổng trường',
-    '• <code>/unlink</code> — Hủy liên kết kênh chatbot này',
-    '• <code>/help</code> — Xem hướng dẫn sử dụng'
-  );
-
-  if (isAdmin) {
-    lines.push(
-      '',
-      '🛡️ <b>Lệnh Quản trị viên (chỉ chat riêng 1-1):</b>',
-      '• <code>/sv &lt;MãSV&gt;</code> — Tra cứu hồ sơ sinh viên theo Mã SV',
-      '• <code>/diemsv &lt;MãSV&gt; [số_HK]</code> — Tra cứu điểm đã đồng bộ theo Mã SV'
-    );
-  }
-
-  return {
-    text: lines.join('\n'),
-    buttons: buildMainMenuButtons(),
-  };
-}
 
 /**
  * Core platform-agnostic chatbot engine handling Telegram Bot & Zalo Bot events identically.
@@ -243,7 +171,7 @@ export async function handleChatbotEvent(
 
     return {
       text:
-        '🔒 Để bảo vệ quyền riêng tư, chatbot chỉ hỗ trợ liên kết tài khoản và tra cứu thông tin cá nhân/điểm trong <b>cuộc trò chuyện riêng (1-1)</b>.\n' +
+        '🔒 Để bảo vệ quyền riêng tư, chatbot chỉ hỗ trợ liên kết tài khoản và tra cứu thông tin cá nhân, điểm, lịch thi, lịch học và tiến độ LMS trong <b>cuộc trò chuyện riêng (1-1)</b>.\n' +
         'Vui lòng mở tin nhắn riêng trực tiếp với bot để sử dụng.',
     };
   }
@@ -359,7 +287,12 @@ export async function handleChatbotEvent(
       ? `✅ Kênh <b>${CHATBOT_PLATFORM_LABELS[event.platform]}</b> của bạn đã được liên kết sẵn với <b>${okLink.fullName}</b> (<code>${okLink.username}</code>).`
       : `🎉 <b>Liên kết thành công!</b>\nKênh <b>${CHATBOT_PLATFORM_LABELS[event.platform]}</b> đã kết nối với tài khoản <b>${okLink.fullName}</b> (<code>${okLink.username}</code>).`;
 
-    return buildLinkedMenuReply(okLink.username, okLink.isAdmin, prefix);
+    return buildLinkedMenuReply({
+      username: okLink.username,
+      isAdmin: okLink.isAdmin,
+      isMonitor: checkIsMonitor(okLink.role),
+      greetingPrefix: prefix,
+    });
   }
 
   // 5. Resolve linked account for all remaining commands
@@ -384,11 +317,28 @@ export async function handleChatbotEvent(
 
   const user = resolved.user;
 
-  // 6. Dispatch authenticated commands
+  // 6. Dispatch authenticated academic extension commands (Exam, Timetable, LMS, Lookups)
+  const academicReply = await handleAcademicChatbotIntent({
+    intent,
+    user,
+    platform: event.platform,
+    config,
+    deps: d,
+  });
+  if (academicReply) {
+    return academicReply;
+  }
+
+  // 7. Dispatch core authenticated commands
   switch (intent.type) {
     case 'MENU':
     case 'HELP':
-      return buildLinkedMenuReply(user.username, user.isAdmin);
+      return buildLinkedMenuReply({
+        username: user.username,
+        isAdmin: user.isAdmin,
+        isMonitor: user.isMonitor,
+        maLop: user.maLop,
+      });
 
     case 'UNLINK': {
       if (!intent.confirmed) {
@@ -583,20 +533,10 @@ export async function handleChatbotEvent(
     }
 
     case 'UNSUPPORTED_ATTACHMENT':
-      return {
-        text:
-          'ℹ️ Chatbot hiện chỉ hỗ trợ tin nhắn văn bản, nút bấm nhanh và các lệnh cố định (chưa xử lý hình ảnh, nhãn dán hay tệp đính kèm).\n' +
-          'Hiện tại chatbot hỗ trợ kiểm tra <b>thông tin cá nhân</b> (<code>/info</code>) và <b>điểm học tập</b> (<code>/diem</code>).',
-        buttons: buildMainMenuButtons(),
-      };
+      return buildUnsupportedAttachmentReply();
 
     case 'UNKNOWN':
     default:
-      return {
-        text:
-          'ℹ️ Xin lỗi, chatbot hiện tại chỉ hỗ trợ tra cứu <b>thông tin cá nhân hiện tại</b> và <b>điểm học tập</b> thông qua menu nút bấm và các lệnh cố định.\n' +
-          'Vui lòng chọn chức năng bên dưới hoặc gửi <code>/help</code> để xem danh sách lệnh.',
-        buttons: buildMainMenuButtons(),
-      };
+      return buildUnknownCommandReply();
   }
 }

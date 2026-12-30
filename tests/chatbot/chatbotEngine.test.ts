@@ -133,6 +133,52 @@ function makeBaseDeps(overrides?: Partial<ChatbotEngineDeps>): ChatbotEngineDeps
       found: true,
       reply: { text: `ADMIN_GRADES:${targetMaSV}` },
     }),
+    buildSelfExamSchedule: async ({ username, view, source, forceRefresh }) => ({
+      refreshed: Boolean(forceRefresh),
+      resolvedSource: source === 'SYSTEM' ? 'SYSTEM' : 'QLDTTX',
+      reply: { text: `EXAM:${username}:${view}:${source}:${Boolean(forceRefresh)}` },
+    }),
+    buildLookupExam: async ({ targetMaSV, view, source }) => ({
+      foundData: true,
+      reply: { text: `LOOKUP_EXAM:${targetMaSV}:${view}:${source}` },
+    }),
+    buildSelfTimetable: async ({ username, view, forceRefresh }) => ({
+      refreshed: Boolean(forceRefresh),
+      reply: { text: `TKB:${username}:${view}:${Boolean(forceRefresh)}` },
+    }),
+    buildLookupTimetable: async ({ targetMaSV, view }) => ({
+      foundData: true,
+      reply: { text: `LOOKUP_TKB:${targetMaSV}:${view}` },
+    }),
+    buildSelfLms: async ({ username, filter, forceRefresh }) => ({
+      refreshed: Boolean(forceRefresh),
+      reply: { text: `LMS:${username}:${filter}:${Boolean(forceRefresh)}` },
+    }),
+    buildLookupLms: async ({ targetMaSV, filter }) => ({
+      foundData: true,
+      reply: { text: `LOOKUP_LMS:${targetMaSV}:${filter}` },
+    }),
+    authorizeLookup: async ({ caller, targetMaSV }) => {
+      if (caller.isAdmin) {
+        return {
+          allowed: true,
+          callerRole: 'ADMIN',
+          targetStudent: { maSV: targetMaSV, hoTen: 'Student Target', maLop: 'D25TXCN11-K' },
+        };
+      }
+      if (caller.isMonitor && caller.maLop === 'D25TXCN11-K' && targetMaSV === 'B25SAMECLASS') {
+        return {
+          allowed: true,
+          callerRole: 'MONITOR',
+          targetStudent: { maSV: targetMaSV, hoTen: 'Same Class SV', maLop: 'D25TXCN11-K' },
+        };
+      }
+      return {
+        allowed: false,
+        reason: caller.isMonitor ? 'FORBIDDEN_OUT_OF_CLASS' : 'FORBIDDEN_STUDENT',
+        reply: { text: '🚫 Không có quyền tra cứu sinh viên này.' },
+      };
+    },
     checkBurstLimit: () => ({ success: true, resetSeconds: 60 }),
     auditLog: async (ev) => {
       auditEvents.push(ev);
@@ -474,4 +520,110 @@ test('US6: maintenance mode, disabled channel isolation, and cross-platform pari
   const tgData = await handleChatbotEvent(makeEvent({ platform: 'TELEGRAM', text: '/diem' }), sharedDeps);
   const zaloData = await handleChatbotEvent(makeEvent({ platform: 'ZALO', text: '/diem' }), sharedDeps);
   assert.equal(tgData.text, zaloData.text);
+});
+
+test('015 US1-US5 E2E: Exam, Timetable, LMS self queries, 5-button Menu, Monitor same-class & Admin lookups, and group privacy', async () => {
+  const auditLogs: any[] = [];
+  const studentDeps = makeBaseDeps({
+    auditLog: async (ev) => {
+      auditLogs.push(ev);
+    },
+  });
+
+  // 1. Main Menu displays all 5 core capabilities
+  const menu = await handleChatbotEvent(makeEvent({ text: '/menu' }), studentDeps);
+  assert.ok(menu.text.includes('/lichthi'));
+  assert.ok(menu.text.includes('/tkb'));
+  assert.ok(menu.text.includes('/lms'));
+  assert.equal((menu.buttons || []).flat().filter((b) => ['/info', '/diem', '/lichthi', '/tkb', '/lms'].includes(b.commandHint)).length, 5);
+
+  // 2. Self queries & live refreshes dispatch and log audit events on both Telegram & Zalo
+  const examTg = await handleChatbotEvent(makeEvent({ platform: 'TELEGRAM', text: '/lichthi' }), studentDeps);
+  const examZalo = await handleChatbotEvent(makeEvent({ platform: 'ZALO', text: '3' }), studentDeps);
+  assert.equal(examTg.text, 'EXAM:B25DTCN001:NEAREST:AUTO:false');
+  assert.equal(examTg.text, examZalo.text);
+
+  const tkbRes = await handleChatbotEvent(makeEvent({ text: '/tkb tuannay' }), studentDeps);
+  assert.equal(tkbRes.text, 'TKB:B25DTCN001:WEEK:false');
+
+  const lmsRes = await handleChatbotEvent(makeEvent({ text: '/lms chuaxong' }), studentDeps);
+  assert.equal(lmsRes.text, 'LMS:B25DTCN001:INCOMPLETE:false');
+
+  const refreshLms = await handleChatbotEvent(makeEvent({ text: '/capnhat_lms' }), studentDeps);
+  assert.equal(refreshLms.text, 'LMS:B25DTCN001:ALL:true');
+
+  assert.ok(auditLogs.some((l) => l.action === 'CHATBOT_QUERY_EXAM_SCHEDULE'));
+  assert.ok(auditLogs.some((l) => l.action === 'CHATBOT_QUERY_TIMETABLE'));
+  assert.ok(auditLogs.some((l) => l.action === 'CHATBOT_QUERY_LMS_PROGRESS'));
+  assert.ok(auditLogs.some((l) => l.action === 'CHATBOT_REFRESH_LMS_PROGRESS'));
+
+  // 3. Regular Student blocked from /lichthisv, /tkbsv, /lmssv
+  const studentLookupBlocked = await handleChatbotEvent(
+    makeEvent({ text: '/lmssv B25SAMECLASS' }),
+    studentDeps
+  );
+  assert.ok(studentLookupBlocked.text.includes('Không có quyền'));
+
+  // 4. Class Monitor allowed for same-class Exam, Timetable, AND LMS; blocked for out-of-class
+  const monitorAudit: any[] = [];
+  const monitorDeps = makeBaseDeps({
+    resolveUser: async () => ({
+      status: 'LINKED',
+      user: {
+        id: 2,
+        username: 'B25MON01',
+        role: 'lop_truong',
+        isAdmin: false,
+        isMonitor: true,
+        maLop: 'D25TXCN11-K',
+        isActive: true,
+        linkId: 2,
+        apiKeyId: 2,
+      },
+    }),
+    auditLog: async (ev) => {
+      monitorAudit.push(ev);
+    },
+  });
+
+  const monitorMenu = await handleChatbotEvent(makeEvent({ text: '/help' }), monitorDeps);
+  assert.ok(monitorMenu.text.includes('Lệnh Lớp trưởng'));
+  assert.ok(monitorMenu.text.includes('/lmssv'));
+
+  const monExam = await handleChatbotEvent(makeEvent({ text: '/lichthisv B25SAMECLASS all' }), monitorDeps);
+  assert.equal(monExam.text, 'LOOKUP_EXAM:B25SAMECLASS:ALL:AUTO');
+  const monTkb = await handleChatbotEvent(makeEvent({ text: '/tkbsv B25SAMECLASS homnay' }), monitorDeps);
+  assert.equal(monTkb.text, 'LOOKUP_TKB:B25SAMECLASS:TODAY');
+  const monLms = await handleChatbotEvent(makeEvent({ text: '/lmssv B25SAMECLASS chuaxong' }), monitorDeps);
+  assert.equal(monLms.text, 'LOOKUP_LMS:B25SAMECLASS:INCOMPLETE');
+  assert.equal(monitorAudit.filter((a) => a.action === 'CHATBOT_LOOKUP_STUDENT_ACADEMIC').length, 3);
+
+  const monOutOfClass = await handleChatbotEvent(makeEvent({ text: '/lmssv B25OTHERCLASS' }), monitorDeps);
+  assert.ok(monOutOfClass.text.includes('Không có quyền'));
+
+  // 5. Admin allowed for any student in private 1-1 chat; blocked in group chat
+  const adminDeps = makeBaseDeps({
+    resolveUser: async () => ({
+      status: 'LINKED',
+      user: {
+        id: 99,
+        username: 'ADMIN01',
+        role: 'admin',
+        isAdmin: true,
+        isMonitor: false,
+        maLop: null,
+        isActive: true,
+        linkId: 9,
+        apiKeyId: 9,
+      },
+    }),
+  });
+  const adminLms = await handleChatbotEvent(makeEvent({ text: '/lmssv B25ANYCLASS' }), adminDeps);
+  assert.equal(adminLms.text, 'LOOKUP_LMS:B25ANYCLASS:ALL');
+
+  const groupExamBlocked = await handleChatbotEvent(
+    makeEvent({ isPrivateChat: false, text: '/lichthi' }),
+    adminDeps
+  );
+  assert.ok(groupExamBlocked.text.includes('cuộc trò chuyện riêng (1-1)'));
 });

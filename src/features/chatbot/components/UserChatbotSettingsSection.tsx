@@ -27,6 +27,7 @@ interface UserChatbotSettingsSectionProps {
   currentUser: {
     username: string;
     isAdmin?: boolean;
+    isMonitor?: boolean;
   };
 }
 
@@ -60,6 +61,7 @@ export default function UserChatbotSettingsSection({
   const [channels, setChannels] = useState<ChatbotChannelLinkSummary[]>([]);
   const [bots, setBots] = useState<ChatbotPublicBotsInfo | null>(null);
   const [isAdmin, setIsAdmin] = useState(Boolean(currentUser.isAdmin));
+  const [isMonitor, setIsMonitor] = useState(Boolean(currentUser.isMonitor));
 
   const [oneTimeRawKey, setOneTimeRawKey] = useState<string | null>(null);
   const [copiedType, setCopiedType] = useState<'key' | 'cmd' | null>(null);
@@ -80,6 +82,7 @@ export default function UserChatbotSettingsSection({
       setChannels(Array.isArray(data.channels) ? data.channels : []);
       setBots(data.bots || null);
       if (typeof data.isAdmin === 'boolean') setIsAdmin(data.isAdmin);
+      if (typeof data.isMonitor === 'boolean') setIsMonitor(data.isMonitor);
     } catch (err: any) {
       setErrorMsg(err?.message || 'Lỗi tải dữ liệu chatbot cá nhân');
     } finally {
@@ -535,7 +538,16 @@ export default function UserChatbotSettingsSection({
             <code className="font-mono font-bold text-indigo-700">/diem 1</code> / <code className="font-mono font-bold text-indigo-700">/diem_slink</code> — Xem chi tiết từng kỳ / nguồn S-Link
           </div>
           <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
-            <code className="font-mono font-bold text-indigo-700">/refresh</code> — Cập nhật điểm mới từ cổng trường
+            <code className="font-mono font-bold text-indigo-700">/lichthi</code> (hoặc <b>3</b>) / <code className="font-mono font-bold text-indigo-700">/lichthihientai</code> — Lịch thi sắp tới gần nhất & toàn bộ kỳ thi
+          </div>
+          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+            <code className="font-mono font-bold text-indigo-700">/tkb</code> (hoặc <b>4</b>) — Thời khóa biểu hôm nay, sắp tới, tuần này/tuần sau & nhắc hẹn
+          </div>
+          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+            <code className="font-mono font-bold text-indigo-700">/lms</code> (hoặc <b>5</b>) / <code className="font-mono font-bold text-indigo-700">/lms chuaxong</code> — Tiến độ học tập LMS & lọc môn chưa xong
+          </div>
+          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+            <code className="font-mono font-bold text-indigo-700">/refresh</code> / <code className="font-mono font-bold text-indigo-700">/capnhat_lichthi</code> / <code className="font-mono font-bold text-indigo-700">/capnhat_tkb</code> / <code className="font-mono font-bold text-indigo-700">/capnhat_lms</code> — Làm mới từ cổng trường/LMS
           </div>
           <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
             <code className="font-mono font-bold text-indigo-700">/unlink</code> / <code className="font-mono font-bold text-indigo-700">/help</code> — Hủy liên kết hoặc xem trợ giúp
@@ -543,12 +555,19 @@ export default function UserChatbotSettingsSection({
           {isAdmin && (
             <>
               <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200">
-                <code className="font-mono font-bold text-amber-800">/sv &lt;MãSV&gt;</code> — (Admin) Tra cứu hồ sơ sinh viên theo Mã SV
+                <code className="font-mono font-bold text-amber-800">/sv &lt;MãSV&gt;</code> / <code className="font-mono font-bold text-amber-800">/diemsv &lt;MãSV&gt; [HK]</code> — (Admin) Tra cứu hồ sơ & điểm SV
               </div>
               <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200">
-                <code className="font-mono font-bold text-amber-800">/diemsv &lt;MãSV&gt; [HK]</code> — (Admin) Tra cứu điểm đã đồng bộ theo Mã SV
+                <code className="font-mono font-bold text-amber-800">/lichthisv</code> / <code className="font-mono font-bold text-amber-800">/tkbsv</code> / <code className="font-mono font-bold text-amber-800">/lmssv &lt;MãSV&gt;</code> — (Admin) Tra cứu lịch thi, TKB, LMS SV
               </div>
             </>
+          )}
+          {!isAdmin && isMonitor && (
+            <div className="p-3 rounded-2xl bg-sky-50 border border-sky-200 sm:col-span-2">
+              <code className="font-mono font-bold text-sky-800">/lichthisv &lt;MãSV&gt;</code> /{' '}
+              <code className="font-mono font-bold text-sky-800">/tkbsv &lt;MãSV&gt;</code> /{' '}
+              <code className="font-mono font-bold text-sky-800">/lmssv &lt;MãSV&gt;</code> — (Lớp trưởng) Tra cứu lịch thi, thời khóa biểu và tiến độ LMS của sinh viên trong lớp quản lý
+            </div>
           )}
         </div>
       </div>

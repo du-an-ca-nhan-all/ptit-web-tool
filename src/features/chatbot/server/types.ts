@@ -4,6 +4,25 @@ export type ChatbotPlatform = 'TELEGRAM' | 'ZALO';
 
 export type ChatbotGradeSource = 'QLDTTX' | 'SLINK';
 
+export type ChatbotExamSource = 'AUTO' | 'QLDTTX' | 'SYSTEM';
+
+export type ChatbotExamResolvedSource = 'QLDTTX' | 'SYSTEM';
+
+export type ChatbotExamView = 'NEAREST' | 'ALL';
+
+export type ChatbotTimetableView = 'DEFAULT' | 'TODAY' | 'WEEK' | 'NEXT_WEEK' | 'SUBJECTS';
+
+export type ChatbotLmsFilter = 'ALL' | 'INCOMPLETE';
+
+export type ChatbotRefreshResource =
+  | 'GRADES_QLDTTX'
+  | 'GRADES_SLINK'
+  | 'EXAM_QLDTTX'
+  | 'TIMETABLE_QLDTTX'
+  | 'LMS';
+
+export type ChatbotAcademicLookupKind = 'EXAM' | 'TIMETABLE' | 'LMS';
+
 export interface NormalizedChatbotEvent {
   platform: ChatbotPlatform;
   chatId: string;
@@ -42,9 +61,32 @@ export type ChatbotCommandIntent =
   | { type: 'GRADES_OVERVIEW'; source: ChatbotGradeSource }
   | { type: 'GRADES_SEMESTER'; source: ChatbotGradeSource; semesterIndex: number }
   | { type: 'GRADES_REFRESH'; source: ChatbotGradeSource }
+  | { type: 'EXAM_SCHEDULE'; view: ChatbotExamView; source: ChatbotExamSource }
+  | { type: 'EXAM_REFRESH' }
+  | { type: 'TIMETABLE'; view: ChatbotTimetableView }
+  | { type: 'TIMETABLE_REFRESH' }
+  | { type: 'LMS_PROGRESS'; filter: ChatbotLmsFilter }
+  | { type: 'LMS_REFRESH' }
   | { type: 'ADMIN_STUDENT_PROFILE'; targetMaSV: string }
   | { type: 'ADMIN_STUDENT_GRADES'; targetMaSV: string; semesterIndex?: number }
   | { type: 'ADMIN_MISSING_MASV'; action: 'PROFILE' | 'GRADES' }
+  | {
+      type: 'LOOKUP_STUDENT_EXAM';
+      targetMaSV: string;
+      view: ChatbotExamView;
+      source: ChatbotExamSource;
+    }
+  | {
+      type: 'LOOKUP_STUDENT_TIMETABLE';
+      targetMaSV: string;
+      view: ChatbotTimetableView;
+    }
+  | {
+      type: 'LOOKUP_STUDENT_LMS';
+      targetMaSV: string;
+      filter: ChatbotLmsFilter;
+    }
+  | { type: 'LOOKUP_MISSING_MASV'; action: ChatbotAcademicLookupKind }
   | { type: 'UNSUPPORTED_ATTACHMENT' }
   | { type: 'UNKNOWN'; rawText: string };
 
@@ -88,6 +130,7 @@ export interface ResolvedChatbotUser {
   role: string;
   isAdmin: boolean;
   isMonitor: boolean;
+  maLop?: string | null;
   isActive: boolean;
   linkId: number;
   apiKeyId: number;

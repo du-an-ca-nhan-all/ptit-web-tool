@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
         await sendTelegramChatbotReply({
           botToken: systemBot.botToken,
           chatId: event.chatId,
-          reply: { text: progressText, callbackNotice: 'Đang cập nhật điểm...' },
+          reply: { text: progressText, callbackNotice: 'Đang cập nhật dữ liệu...' },
           callbackQueryId: currentCallbackId,
         });
       },

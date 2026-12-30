@@ -137,3 +137,21 @@ test('zaloAdapter: constant-time secret verification, payload normalization (PRI
   assert.ok(formatted.includes('• Thông tin cá nhân: /info'));
   assert.ok(formatted.includes('• Xem điểm: /diem'));
 });
+
+test('platformAdapters: Telegram inline keyboard and Zalo quick-command hints expose all 5 primary menu features', async () => {
+  const { buildMainMenuButtons } = await import('../../src/features/chatbot/server/menuRenderer');
+  const menuButtons = buildMainMenuButtons();
+  const keyboard = buildTelegramInlineKeyboard(menuButtons);
+  assert.ok(keyboard);
+  const cbValues = keyboard.inline_keyboard.flat().map((b) => b.callback_data);
+  assert.ok(cbValues.includes(CHATBOT_CALLBACK.PROFILE));
+  assert.ok(cbValues.includes(CHATBOT_CALLBACK.GRADES_QLDTTX));
+  assert.ok(cbValues.includes(CHATBOT_CALLBACK.EXAM_NEAREST_AUTO));
+  assert.ok(cbValues.includes(CHATBOT_CALLBACK.TKB_DEFAULT));
+  assert.ok(cbValues.includes(CHATBOT_CALLBACK.LMS_ALL));
+
+  const zaloText = formatZaloReplyText({ text: '<b>Menu</b>', buttons: menuButtons });
+  assert.ok(zaloText.includes('/lichthi'));
+  assert.ok(zaloText.includes('/tkb'));
+  assert.ok(zaloText.includes('/lms'));
+});

@@ -52,6 +52,7 @@ export async function GET(req: NextRequest) {
       channels: status.channels,
       bots,
       isAdmin: authUser.isAdmin,
+      isMonitor: authUser.isMonitor,
     });
   } catch (err: any) {
     console.error('[GET /api/chatbot/my-config] Error:', err);

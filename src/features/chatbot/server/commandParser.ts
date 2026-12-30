@@ -1,5 +1,12 @@
 import { CHATBOT_API_KEY_PREFIX, CHATBOT_CALLBACK } from './constants';
-import type { ChatbotCommandIntent, ChatbotGradeSource } from './types';
+import type {
+  ChatbotCommandIntent,
+  ChatbotExamSource,
+  ChatbotExamView,
+  ChatbotGradeSource,
+  ChatbotLmsFilter,
+  ChatbotTimetableView,
+} from './types';
 
 const LEAKED_KEY_REGEX = new RegExp(`${CHATBOT_API_KEY_PREFIX}[a-f0-9]{16,}`, 'i');
 const MASV_SANITIZE_REGEX = /^[A-Z0-9._-]{3,32}$/i;
@@ -17,6 +24,50 @@ function normalizeVietnameseKeyword(input: string): string {
 function stripBotMention(commandToken: string): string {
   const atIndex = commandToken.indexOf('@');
   return atIndex > 0 ? commandToken.slice(0, atIndex) : commandToken;
+}
+
+function parseExamSourceToken(raw?: string | null): ChatbotExamSource {
+  const clean = normalizeVietnameseKeyword(raw || '');
+  if (clean === 'qldttx' || clean === 'qldt' || clean === 'canhan') return 'QLDTTX';
+  if (clean === 'system' || clean === 'hethong' || clean === 'dotthi' || clean === 'batch') {
+    return 'SYSTEM';
+  }
+  return 'AUTO';
+}
+
+function parseExamViewToken(raw?: string | null): ChatbotExamView {
+  const clean = normalizeVietnameseKeyword(raw || '');
+  if (clean === 'all' || clean === 'tatca' || clean === 'hientai' || clean === 'full') {
+    return 'ALL';
+  }
+  return 'NEAREST';
+}
+
+function parseTimetableViewToken(raw?: string | null): ChatbotTimetableView {
+  const clean = normalizeVietnameseKeyword(raw || '');
+  if (clean === 'today' || clean === 'homnay' || clean === 'hn') return 'TODAY';
+  if (clean === 'week' || clean === 'tuannay' || clean === 'tuan') return 'WEEK';
+  if (clean === 'next_week' || clean === 'nextweek' || clean === 'tuansau' || clean === 'tuanketiep') {
+    return 'NEXT_WEEK';
+  }
+  if (clean === 'subjects' || clean === 'mon' || clean === 'monhoc' || clean === 'danhsach') {
+    return 'SUBJECTS';
+  }
+  return 'DEFAULT';
+}
+
+function parseLmsFilterToken(raw?: string | null): ChatbotLmsFilter {
+  const clean = normalizeVietnameseKeyword(raw || '');
+  if (
+    clean === 'incomplete' ||
+    clean === 'chuaxong' ||
+    clean === 'chuahoanthanh' ||
+    clean === 'thieu' ||
+    clean === 'conlai'
+  ) {
+    return 'INCOMPLETE';
+  }
+  return 'ALL';
 }
 
 /**
@@ -44,6 +95,29 @@ export function parseChatbotCallback(callbackData: string): ChatbotCommandIntent
   if (raw === CHATBOT_CALLBACK.GRADES_SLINK) return { type: 'GRADES_OVERVIEW', source: 'SLINK' };
   if (raw === CHATBOT_CALLBACK.REFRESH_QLDTTX) return { type: 'GRADES_REFRESH', source: 'QLDTTX' };
   if (raw === CHATBOT_CALLBACK.REFRESH_SLINK) return { type: 'GRADES_REFRESH', source: 'SLINK' };
+  if (raw === CHATBOT_CALLBACK.REFRESH_EXAM) return { type: 'EXAM_REFRESH' };
+  if (raw === CHATBOT_CALLBACK.REFRESH_TKB) return { type: 'TIMETABLE_REFRESH' };
+  if (raw === CHATBOT_CALLBACK.LMS_ALL) return { type: 'LMS_PROGRESS', filter: 'ALL' };
+  if (raw === CHATBOT_CALLBACK.LMS_INCOMPLETE) return { type: 'LMS_PROGRESS', filter: 'INCOMPLETE' };
+  if (raw === CHATBOT_CALLBACK.REFRESH_LMS) return { type: 'LMS_REFRESH' };
+
+  if (raw.startsWith(CHATBOT_CALLBACK.EXAM_PREFIX)) {
+    const rest = raw.slice(CHATBOT_CALLBACK.EXAM_PREFIX.length);
+    const [viewRaw, srcRaw] = rest.split(':');
+    return {
+      type: 'EXAM_SCHEDULE',
+      view: parseExamViewToken(viewRaw),
+      source: parseExamSourceToken(srcRaw),
+    };
+  }
+
+  if (raw.startsWith(CHATBOT_CALLBACK.TKB_PREFIX)) {
+    const viewRaw = raw.slice(CHATBOT_CALLBACK.TKB_PREFIX.length);
+    return {
+      type: 'TIMETABLE',
+      view: parseTimetableViewToken(viewRaw),
+    };
+  }
 
   if (raw.startsWith(CHATBOT_CALLBACK.SEM_PREFIX)) {
     const rest = raw.slice(CHATBOT_CALLBACK.SEM_PREFIX.length);
@@ -76,6 +150,49 @@ export function parseChatbotCallback(callbackData: string): ChatbotCommandIntent
       type: 'ADMIN_STUDENT_GRADES',
       targetMaSV,
       semesterIndex: idx && Number.isInteger(idx) && idx >= 1 ? idx : undefined,
+    };
+  }
+
+  if (raw.startsWith(CHATBOT_CALLBACK.LOOKUP_EXAM_PREFIX)) {
+    const rest = raw.slice(CHATBOT_CALLBACK.LOOKUP_EXAM_PREFIX.length);
+    const [maSVRaw, viewRaw, srcRaw] = rest.split(':');
+    const targetMaSV = (maSVRaw || '').trim().toUpperCase();
+    if (!targetMaSV || !MASV_SANITIZE_REGEX.test(targetMaSV)) {
+      return { type: 'LOOKUP_MISSING_MASV', action: 'EXAM' };
+    }
+    return {
+      type: 'LOOKUP_STUDENT_EXAM',
+      targetMaSV,
+      view: parseExamViewToken(viewRaw),
+      source: parseExamSourceToken(srcRaw),
+    };
+  }
+
+  if (raw.startsWith(CHATBOT_CALLBACK.LOOKUP_TKB_PREFIX)) {
+    const rest = raw.slice(CHATBOT_CALLBACK.LOOKUP_TKB_PREFIX.length);
+    const [maSVRaw, viewRaw] = rest.split(':');
+    const targetMaSV = (maSVRaw || '').trim().toUpperCase();
+    if (!targetMaSV || !MASV_SANITIZE_REGEX.test(targetMaSV)) {
+      return { type: 'LOOKUP_MISSING_MASV', action: 'TIMETABLE' };
+    }
+    return {
+      type: 'LOOKUP_STUDENT_TIMETABLE',
+      targetMaSV,
+      view: parseTimetableViewToken(viewRaw),
+    };
+  }
+
+  if (raw.startsWith(CHATBOT_CALLBACK.LOOKUP_LMS_PREFIX)) {
+    const rest = raw.slice(CHATBOT_CALLBACK.LOOKUP_LMS_PREFIX.length);
+    const [maSVRaw, filterRaw] = rest.split(':');
+    const targetMaSV = (maSVRaw || '').trim().toUpperCase();
+    if (!targetMaSV || !MASV_SANITIZE_REGEX.test(targetMaSV)) {
+      return { type: 'LOOKUP_MISSING_MASV', action: 'LMS' };
+    }
+    return {
+      type: 'LOOKUP_STUDENT_LMS',
+      targetMaSV,
+      filter: parseLmsFilterToken(filterRaw),
     };
   }
 
@@ -122,7 +239,6 @@ export function parseChatbotInput(params: {
     normalizedFull === 'bat dau' ||
     normalizedFull === '0'
   ) {
-    // Support Telegram deep link: /start <apiKey>
     if (firstToken === '/start' && parts[1] && parts[1].startsWith(CHATBOT_API_KEY_PREFIX)) {
       return { type: 'LINK', apiKey: parts[1].trim() };
     }
@@ -172,7 +288,37 @@ export function parseChatbotInput(params: {
     return { type: 'PROFILE' };
   }
 
-  // 6. Live Refresh Grades
+  // 6. Live Refresh shortcuts (Grades / Exam / Timetable / LMS)
+  if (
+    firstToken === '/capnhat_lichthi' ||
+    firstToken === '/refresh_lichthi' ||
+    normalizedFull === 'cap nhat lich thi' ||
+    normalizedFull === 'lam moi lich thi'
+  ) {
+    return { type: 'EXAM_REFRESH' };
+  }
+
+  if (
+    firstToken === '/capnhat_tkb' ||
+    firstToken === '/refresh_tkb' ||
+    normalizedFull === 'cap nhat tkb' ||
+    normalizedFull === 'cap nhat lich hoc' ||
+    normalizedFull === 'lam moi tkb' ||
+    normalizedFull === 'lam moi lich hoc'
+  ) {
+    return { type: 'TIMETABLE_REFRESH' };
+  }
+
+  if (
+    firstToken === '/capnhat_lms' ||
+    firstToken === '/refresh_lms' ||
+    normalizedFull === 'cap nhat lms' ||
+    normalizedFull === 'cap nhat tien do lms' ||
+    normalizedFull === 'lam moi lms'
+  ) {
+    return { type: 'LMS_REFRESH' };
+  }
+
   if (
     firstToken === '/refresh' ||
     firstToken === '/capnhat' ||
@@ -180,8 +326,11 @@ export function parseChatbotInput(params: {
     normalizedFull === 'cap nhat tu cong truong' ||
     normalizedFull === 'lam moi diem'
   ) {
-    const srcArg = (parts[1] || '').toLowerCase();
-    const source: ChatbotGradeSource = srcArg === 'slink' ? 'SLINK' : 'QLDTTX';
+    const arg = normalizeVietnameseKeyword(parts[1] || '');
+    if (arg === 'lichthi' || arg === 'exam' || arg === 'thi') return { type: 'EXAM_REFRESH' };
+    if (arg === 'tkb' || arg === 'lichhoc' || arg === 'timetable') return { type: 'TIMETABLE_REFRESH' };
+    if (arg === 'lms' || arg === 'tiendo') return { type: 'LMS_REFRESH' };
+    const source: ChatbotGradeSource = arg === 'slink' ? 'SLINK' : 'QLDTTX';
     return { type: 'GRADES_REFRESH', source };
   }
 
@@ -240,7 +389,129 @@ export function parseChatbotInput(params: {
     }
   }
 
-  // 9. Admin Lookup Student Profile: /sv <maSV>
+  // 9. Exam Schedule (Nearest & Current Full)
+  if (
+    firstToken === '/lichthihientai' ||
+    normalizedFull === 'lich thi hien tai' ||
+    normalizedFull === 'toan bo lich thi' ||
+    normalizedFull === 'xem toan bo lich thi'
+  ) {
+    const source = firstToken.startsWith('/') ? parseExamSourceToken(parts[1]) : 'AUTO';
+    return { type: 'EXAM_SCHEDULE', view: 'ALL', source };
+  }
+
+  if (firstToken === '/lichthi_qldttx') {
+    const view = parseExamViewToken(parts[1]);
+    return { type: 'EXAM_SCHEDULE', view, source: 'QLDTTX' };
+  }
+
+  if (firstToken === '/lichthi_hethong') {
+    const view = parseExamViewToken(parts[1]);
+    return { type: 'EXAM_SCHEDULE', view, source: 'SYSTEM' };
+  }
+
+  if (
+    firstToken === '/lichthi' ||
+    firstToken === '/lichthigan' ||
+    firstToken === '/exam' ||
+    firstToken === '/thi' ||
+    normalizedFull === '3' ||
+    normalizedFull === 'lich thi' ||
+    normalizedFull === 'xem lich thi' ||
+    normalizedFull === 'lich thi sap toi' ||
+    normalizedFull === 'lich thi gan nhat' ||
+    normalizedFull === 'lich thi sap toi gan nhat'
+  ) {
+    let view: ChatbotExamView = 'NEAREST';
+    let source: ChatbotExamSource = 'AUTO';
+    if (firstToken.startsWith('/')) {
+      for (const arg of parts.slice(1)) {
+        const norm = normalizeVietnameseKeyword(arg);
+        if (norm === 'all' || norm === 'tatca' || norm === 'hientai' || norm === 'full') {
+          view = 'ALL';
+        } else if (norm === 'qldttx' || norm === 'qldt' || norm === 'canhan') {
+          source = 'QLDTTX';
+        } else if (norm === 'system' || norm === 'hethong' || norm === 'dotthi' || norm === 'batch') {
+          source = 'SYSTEM';
+        }
+      }
+    }
+    return { type: 'EXAM_SCHEDULE', view, source };
+  }
+
+  // 10. Timetable & Class Schedule
+  if (
+    normalizedFull === 'lich hoc hom nay' ||
+    normalizedFull === 'tkb hom nay' ||
+    normalizedFull === 'thoi khoa bieu hom nay'
+  ) {
+    return { type: 'TIMETABLE', view: 'TODAY' };
+  }
+
+  if (
+    normalizedFull === 'lich hoc tuan nay' ||
+    normalizedFull === 'tkb tuan nay' ||
+    normalizedFull === 'thoi khoa bieu tuan nay'
+  ) {
+    return { type: 'TIMETABLE', view: 'WEEK' };
+  }
+
+  if (
+    normalizedFull === 'lich hoc tuan sau' ||
+    normalizedFull === 'tkb tuan sau' ||
+    normalizedFull === 'thoi khoa bieu tuan sau'
+  ) {
+    return { type: 'TIMETABLE', view: 'NEXT_WEEK' };
+  }
+
+  if (
+    normalizedFull === 'danh sach mon' ||
+    normalizedFull === 'danh sach mon hoc' ||
+    normalizedFull === 'danh sach mon hoc ky'
+  ) {
+    return { type: 'TIMETABLE', view: 'SUBJECTS' };
+  }
+
+  if (
+    firstToken === '/tkb' ||
+    firstToken === '/lichhoc' ||
+    firstToken === '/timetable' ||
+    normalizedFull === '4' ||
+    normalizedFull === 'tkb' ||
+    normalizedFull === 'thoi khoa bieu' ||
+    normalizedFull === 'lich hoc' ||
+    normalizedFull === 'xem tkb' ||
+    normalizedFull === 'xem lich hoc'
+  ) {
+    const viewArg = firstToken.startsWith('/') ? parts.slice(1).join('') : '';
+    return { type: 'TIMETABLE', view: parseTimetableViewToken(viewArg) };
+  }
+
+  // 11. LMS Learning Progress
+  if (
+    normalizedFull === 'lms chua xong' ||
+    normalizedFull === 'lms chua hoan thanh' ||
+    normalizedFull === 'mon chua hoan thanh' ||
+    normalizedFull === 'tien do lms chua xong'
+  ) {
+    return { type: 'LMS_PROGRESS', filter: 'INCOMPLETE' };
+  }
+
+  if (
+    firstToken === '/lms' ||
+    firstToken === '/tiendo' ||
+    normalizedFull === '5' ||
+    normalizedFull === 'lms' ||
+    normalizedFull === 'tien do lms' ||
+    normalizedFull === 'tien do hoc tap' ||
+    normalizedFull === 'tien do hoc tap lms' ||
+    normalizedFull === 'xem lms'
+  ) {
+    const filterArg = firstToken.startsWith('/') ? parts.slice(1).join('') : '';
+    return { type: 'LMS_PROGRESS', filter: parseLmsFilterToken(filterArg) };
+  }
+
+  // 12. Admin Lookup Student Profile: /sv <maSV>
   if (firstToken === '/sv' || firstToken === '/infosv' || firstToken === '/profilesv') {
     const target = (parts[1] || '').trim().toUpperCase();
     if (!target || !MASV_SANITIZE_REGEX.test(target)) {
@@ -249,20 +520,68 @@ export function parseChatbotInput(params: {
     return { type: 'ADMIN_STUDENT_PROFILE', targetMaSV: target };
   }
 
-  // 10. Admin Lookup Student Grades: /diemsv <maSV> [semesterIndex]
+  // 13. Admin Lookup Student Grades: /diemsv <maSV> [semesterIndex]
   if (firstToken === '/diemsv' || firstToken === '/gradessv') {
     const target = (parts[1] || '').trim().toUpperCase();
     if (!target || !MASV_SANITIZE_REGEX.test(target)) {
       return { type: 'ADMIN_MISSING_MASV', action: 'GRADES' };
     }
     const semArg = (parts[2] || '').trim();
-    const semIdx = semArg && /^(?:hk?)?\d+$/i.test(semArg)
-      ? Number.parseInt(semArg.replace(/^hk?/i, ''), 10)
-      : undefined;
+    const semIdx =
+      semArg && /^(?:hk?)?\d+$/i.test(semArg)
+        ? Number.parseInt(semArg.replace(/^hk?/i, ''), 10)
+        : undefined;
     return {
       type: 'ADMIN_STUDENT_GRADES',
       targetMaSV: target,
       semesterIndex: semIdx && semIdx >= 1 ? semIdx : undefined,
+    };
+  }
+
+  // 14. Admin & Class Monitor Academic Lookup: /lichthisv, /tkbsv, /lmssv
+  if (firstToken === '/lichthisv' || firstToken === '/examsv') {
+    const target = (parts[1] || '').trim().toUpperCase();
+    if (!target || !MASV_SANITIZE_REGEX.test(target)) {
+      return { type: 'LOOKUP_MISSING_MASV', action: 'EXAM' };
+    }
+    let view: ChatbotExamView = 'NEAREST';
+    let source: ChatbotExamSource = 'AUTO';
+    for (const arg of parts.slice(2)) {
+      const norm = normalizeVietnameseKeyword(arg);
+      if (norm === 'all' || norm === 'tatca' || norm === 'hientai' || norm === 'full') {
+        view = 'ALL';
+      } else if (norm === 'qldttx' || norm === 'qldt' || norm === 'canhan') {
+        source = 'QLDTTX';
+      } else if (norm === 'system' || norm === 'hethong' || norm === 'dotthi' || norm === 'batch') {
+        source = 'SYSTEM';
+      }
+    }
+    return { type: 'LOOKUP_STUDENT_EXAM', targetMaSV: target, view, source };
+  }
+
+  if (firstToken === '/tkbsv' || firstToken === '/lichhocsv') {
+    const target = (parts[1] || '').trim().toUpperCase();
+    if (!target || !MASV_SANITIZE_REGEX.test(target)) {
+      return { type: 'LOOKUP_MISSING_MASV', action: 'TIMETABLE' };
+    }
+    const viewArg = parts.slice(2).join('');
+    return {
+      type: 'LOOKUP_STUDENT_TIMETABLE',
+      targetMaSV: target,
+      view: parseTimetableViewToken(viewArg),
+    };
+  }
+
+  if (firstToken === '/lmssv' || firstToken === '/tiendosv') {
+    const target = (parts[1] || '').trim().toUpperCase();
+    if (!target || !MASV_SANITIZE_REGEX.test(target)) {
+      return { type: 'LOOKUP_MISSING_MASV', action: 'LMS' };
+    }
+    const filterArg = parts.slice(2).join('');
+    return {
+      type: 'LOOKUP_STUDENT_LMS',
+      targetMaSV: target,
+      filter: parseLmsFilterToken(filterArg),
     };
   }
 
