@@ -10,6 +10,11 @@ import {
   type ExistingStudentContactSnapshot,
   type NormalizedClassmateContact,
 } from '../qldttx-server-service/classmateContactsSanitizer';
+import { persistLecturersBatch } from '@/src/features/lecturers/server/lecturerRepository';
+import type {
+  LecturerPersistBatchResult,
+  NormalizedLecturerCandidate,
+} from '@/src/features/lecturers/types/lecturer.types';
 
 export interface CourseGroupCandidate {
   idToHoc: string;
@@ -42,6 +47,9 @@ export interface ClassmateContactsItemResultData {
   updatedStudentsCount: number;
   phonesFilledCount: number;
   emailsFilledCount: number;
+  lecturersSeenCount?: number;
+  createdLecturersCount?: number;
+  updatedLecturersCount?: number;
   groupErrors: Array<{ idToHoc: string; maMon?: string; error: string }>;
   gradeSyncStatus?: Job7GradeSyncStatus;
   gradeSyncGpa10?: number | null;
@@ -69,6 +77,9 @@ export interface ClassmateContactsSyncDeps {
     maSV: string,
     data: ReturnType<typeof computeFillOnlyStudentUpdate>['data']
   ) => Promise<void>;
+  persistLecturers?: (
+    lecturers: NormalizedLecturerCandidate[]
+  ) => Promise<LecturerPersistBatchResult>;
   persistRefreshedToken: (params: {
     extAccountId: number | null;
     username: string;
@@ -138,6 +149,7 @@ export const DEFAULT_CLASSMATE_CONTACTS_DEPS: ClassmateContactsSyncDeps = {
   updateStudent: async (maSV, data) => {
     await prisma.student.update({ where: { maSV }, data });
   },
+  persistLecturers: async (lecturers) => persistLecturersBatch(lecturers),
   persistRefreshedToken: async ({ extAccountId, username, newToken }) => {
     const tokenUpdateData = {
       token: newToken,

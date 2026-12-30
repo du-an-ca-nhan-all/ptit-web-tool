@@ -83,6 +83,9 @@ export const getNavigationPath = (
     case 'all_students':
       basePath = '/students';
       break;
+    case 'lecturers':
+      basePath = '/lecturers';
+      break;
     case 'members':
       basePath = '/monitor/members';
       break;

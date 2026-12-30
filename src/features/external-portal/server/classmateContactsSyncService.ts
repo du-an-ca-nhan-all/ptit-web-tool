@@ -1,6 +1,12 @@
 import { QldttxAuthExpiredError } from './qldttxServerService';
 import { isUsableQldttxToken } from './qldttx-server-service/profileSanitizer';
 import {
+  dedupeLecturerCandidates,
+  extractLecturersFromScheduleItems,
+  formatSubjectLabel,
+} from '@/src/features/lecturers/server/lecturerSanitizer';
+import type { NormalizedLecturerCandidate } from '@/src/features/lecturers/types/lecturer.types';
+import {
   DEFAULT_CLASSMATE_CONTACTS_DEPS,
   persistClassmatesBatch,
   type ClassmateContactsItemResultData,
@@ -80,6 +86,7 @@ export async function syncClassmateContactsForStudentAccount(params: {
 
     const semesters = semData.semesters || [];
     const candidateMap = new Map<string, CourseGroupCandidate>();
+    const collectedLecturers: NormalizedLecturerCandidate[] = [];
 
     // 2. Fetch semester courses across ALL available semesters (FR-004)
     for (const sem of semesters) {
@@ -90,6 +97,14 @@ export async function syncClassmateContactsForStudentAccount(params: {
           sem.ten_hoc_ky
         );
         trackToken(semRes.newToken);
+
+        // Extract lecturers immediately from already-fetched semester schedule payload (zero extra API calls)
+        if (Array.isArray(semRes.rawNhomTo) && semRes.rawNhomTo.length > 0) {
+          collectedLecturers.push(...extractLecturersFromScheduleItems(semRes.rawNhomTo));
+        }
+        if (Array.isArray(semRes.courses) && semRes.courses.length > 0) {
+          collectedLecturers.push(...extractLecturersFromScheduleItems(semRes.courses));
+        }
 
         for (const course of semRes.courses || []) {
           const idToHoc = String(course?.id_to_hoc || '').trim();
@@ -139,6 +154,9 @@ export async function syncClassmateContactsForStudentAccount(params: {
       updatedStudentsCount: 0,
       phonesFilledCount: 0,
       emailsFilledCount: 0,
+      lecturersSeenCount: 0,
+      createdLecturersCount: 0,
+      updatedLecturersCount: 0,
       groupErrors: [],
     };
 
@@ -159,6 +177,21 @@ export async function syncClassmateContactsForStudentAccount(params: {
           idToHoc
         );
         trackToken(fetched.newToken);
+
+        if (Array.isArray(fetched.lecturers) && fetched.lecturers.length > 0) {
+          const subjectLabel = formatSubjectLabel(candidate.maMon, candidate.tenMon);
+          for (const lec of fetched.lecturers) {
+            collectedLecturers.push({
+              ...lec,
+              subjects:
+                lec.subjects.length > 0
+                  ? lec.subjects
+                  : subjectLabel
+                    ? [subjectLabel]
+                    : [],
+            });
+          }
+        }
 
         // Empty roster (FR-006): keep intra-batch claim, DO NOT persist ScannedCourseGroup
         if (fetched.students.length === 0) {
@@ -195,6 +228,22 @@ export async function syncClassmateContactsForStudentAccount(params: {
 
       if (requestDelayMs > 0) {
         await deps.delayMs(requestDelayMs);
+      }
+    }
+
+    // 4. Fault-isolated lecturer persistence (must NEVER fail student/grade sync — SC-005)
+    const uniqueLecturers = dedupeLecturerCandidates(collectedLecturers);
+    summary.lecturersSeenCount = uniqueLecturers.length;
+    if (uniqueLecturers.length > 0 && deps.persistLecturers) {
+      try {
+        const lecRes = await deps.persistLecturers(uniqueLecturers);
+        summary.createdLecturersCount = lecRes.createdCount;
+        summary.updatedLecturersCount = lecRes.updatedCount;
+      } catch (lecErr) {
+        console.warn(
+          `[syncClassmateContactsForStudentAccount] Non-fatal lecturer persist warning for ${normalizedUsername}:`,
+          lecErr
+        );
       }
     }
 

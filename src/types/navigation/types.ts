@@ -23,6 +23,7 @@ export type NavigationTab =
   | 'announcements_admin'
   | 'admin_students'
   | 'all_students'
+  | 'lecturers'
   | 'course_compare'
   | 'course_registration'
   | 'monitor_flow'

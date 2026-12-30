@@ -57,6 +57,8 @@ export function getHeaderTitle(activeTab: NavigationTab): string {
       return 'Hồ Sơ Cá Nhân';
     case 'all_students':
       return 'Toàn Bộ Sinh Viên';
+    case 'lecturers':
+      return 'Danh Sách Giảng Viên';
     default:
       return 'WIP';
   }

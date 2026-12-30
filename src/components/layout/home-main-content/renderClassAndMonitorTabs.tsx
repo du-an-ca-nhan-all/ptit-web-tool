@@ -17,6 +17,7 @@ import {
   SettlementManager,
   WaterSupportersSummary,
 } from '../../../features/envelope-settlement';
+import { LecturersDirectoryScreen } from '../../../features/lecturers';
 import type { NavigationTab, ProfileSubTab } from '../../../types/navigation';
 import type { HomeMainContentProps } from './types';
 
@@ -90,6 +91,28 @@ export function renderClassAndMonitorTabs(
           handleTabChange('members', undefined, { monitorClass: classCode });
           setIsClassGroupOpen(true);
         }}
+      />
+    );
+  }
+
+  if (activeTab === 'lecturers') {
+    if (!effectiveUser) {
+      return (
+        <div className="bg-white rounded-3xl p-10 border border-slate-200 text-center space-y-2">
+          <div className="text-sm font-black text-slate-800">
+            Vui lòng đăng nhập để xem Danh Sách Giảng Viên
+          </div>
+          <p className="text-xs text-slate-500">
+            Thông tin liên hệ giảng viên chỉ hiển thị cho người dùng đã đăng nhập hệ thống.
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <LecturersDirectoryScreen
+        isAdmin={isAdmin}
+        onOpenGlobalJobs={isAdmin ? () => handleTabChange('global_jobs') : undefined}
       />
     );
   }

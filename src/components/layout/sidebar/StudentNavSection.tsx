@@ -10,6 +10,7 @@ import {
   GraduationCap,
   LayoutDashboard,
   User,
+  UserCheck,
   Zap,
 } from 'lucide-react';
 import { LoginUser } from '../../../types';
@@ -142,6 +143,17 @@ export function StudentNavSection({
       >
         <Crown className="w-4 h-4 text-amber-400" /> Danh Sách Lớp Trưởng
       </SidebarNavButton>
+
+      {/* Danh sách giảng viên (Mọi người dùng đã đăng nhập) */}
+      {currentUser && (
+        <SidebarNavButton
+          isActive={activeTab === 'lecturers'}
+          activeClassName="bg-cyan-600/20 text-cyan-300 border border-cyan-500/30 font-bold"
+          onClick={() => onTabChange('lecturers')}
+        >
+          <UserCheck className="w-4 h-4 text-cyan-400" /> Danh Sách Giảng Viên
+        </SidebarNavButton>
+      )}
 
       {/* Toàn bộ sinh viên */}
       <SidebarNavButton

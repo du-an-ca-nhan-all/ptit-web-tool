@@ -21,6 +21,8 @@ export interface ClassmateContactsBatchSummary {
   updatedStudentsCount: number;
   phonesFilledCount: number;
   emailsFilledCount: number;
+  createdLecturersCount: number;
+  updatedLecturersCount: number;
   linkedAccountsProcessed: number;
   defaultPwdAccountsProcessed: number;
   passwordChangedDetectedCount: number;
@@ -104,6 +106,8 @@ export function aggregateClassmateContactsSummaryFromRows(
     updatedStudentsCount: 0,
     phonesFilledCount: 0,
     emailsFilledCount: 0,
+    createdLecturersCount: 0,
+    updatedLecturersCount: 0,
     linkedAccountsProcessed: 0,
     defaultPwdAccountsProcessed: 0,
     passwordChangedDetectedCount: 0,
@@ -123,6 +127,8 @@ export function aggregateClassmateContactsSummaryFromRows(
       totals.updatedStudentsCount += Number(parsed?.updatedStudentsCount) || 0;
       totals.phonesFilledCount += Number(parsed?.phonesFilledCount) || 0;
       totals.emailsFilledCount += Number(parsed?.emailsFilledCount) || 0;
+      totals.createdLecturersCount += Number(parsed?.createdLecturersCount) || 0;
+      totals.updatedLecturersCount += Number(parsed?.updatedLecturersCount) || 0;
       if (parsed?.authSource === 'DEFAULT_PASSWORD') {
         totals.defaultPwdAccountsProcessed += 1;
       } else {

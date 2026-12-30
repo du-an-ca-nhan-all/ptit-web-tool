@@ -10,6 +10,8 @@ import {
   normalizeClassmateRecord,
   type NormalizedClassmateContact,
 } from './classmateContactsSanitizer';
+import { extractLecturersFromCourseGroupPayload } from '@/src/features/lecturers/server/lecturerSanitizer';
+import type { NormalizedLecturerCandidate } from '@/src/features/lecturers/types/lecturer.types';
 import type { QldttxAccountInput } from './types';
 
 export class QldttxAuthExpiredError extends Error {
@@ -21,6 +23,7 @@ export class QldttxAuthExpiredError extends Error {
 
 export interface FetchCourseGroupStudentsResult {
   students: NormalizedClassmateContact[];
+  lecturers?: NormalizedLecturerCandidate[];
   rawCount: number;
   newToken?: string;
 }
@@ -110,8 +113,13 @@ export async function fetchCourseGroupStudentsFromQLDTTX(
     }
   }
 
+  const lecturers = extractLecturersFromCourseGroupPayload(
+    dataObj && typeof dataObj === 'object' ? (dataObj as Record<string, any>) : null
+  );
+
   return {
     students: Array.from(deduped.values()),
+    lecturers,
     rawCount: rawList.length,
     newToken,
   };

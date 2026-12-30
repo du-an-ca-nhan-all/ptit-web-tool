@@ -942,3 +942,25 @@ model ChatbotChannelLink {
   @@index([platform, externalUserId, isActive])
   @@index([username, platform, isActive])
 }
+
+// 39. Bảng Lecturer: Danh bạ giảng viên thu thập từ Job 7 (SĐT & Email TKB) và dữ liệu TKB đã lưu
+model Lecturer {
+  id               Int       @id @default(autoincrement())
+  dedupeKey        String    @unique // "CODE:<MA_GV>" | "NAME_PHONE:<norm>|<phone>" | "NAME:<norm>"
+  maGV             String?   @unique // Mã giảng viên chuẩn hóa viết hoa (null nếu cổng trường chưa trả về mã)
+  hoTen            String    // Họ và tên giảng viên
+  hoTenNormalized  String    // Họ và tên không dấu viết thường phục vụ tìm kiếm tiếng Việt
+  soDienThoai      String?   // Số điện thoại đã chuẩn hóa (+84 -> 0, 8..15 chữ số)
+  subjectsJson     String    @default("[]") // JSON mảng tên/mã môn học phụ trách không trùng lặp
+  ghiChu           String?   // Ghi chú do Quản trị viên chỉnh sửa thủ công
+  isManuallyEdited Boolean   @default(false) // Bảo vệ họ tên/SĐT do Admin sửa tay khỏi bị Job 7 ghi đè ngược
+  lastEditedBy     String?   // Username Admin chỉnh sửa gần nhất
+  lastSyncedAt     DateTime? @default(now()) // Thời điểm ghi nhận/đồng bộ gần nhất
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([maGV])
+  @@index([hoTenNormalized])
+  @@index([soDienThoai])
+  @@index([updatedAt])
+}
