@@ -517,59 +517,89 @@ export default function UserChatbotSettingsSection({
       </div>
 
       {/* Command Reference & Privacy Card */}
-      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-xs">
-        <div className="flex items-center gap-2 mb-3">
+      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-xs space-y-4">
+        <div className="flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-emerald-600" />
           <h3 className="text-sm font-black text-slate-900">
-            Danh Sách Lệnh Hỗ Trợ & Nguyên Tắc Bảo Mật
+            Danh Sách Lệnh Hỗ Trợ Theo Vai Trò & Nguyên Tắc Bảo Mật
           </h3>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-slate-700">
-          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
-            <code className="font-mono font-bold text-indigo-700">/link &lt;API_KEY&gt;</code> — Liên kết tài khoản (chỉ chat riêng 1-1)
+
+        {/* 1. Student Commands */}
+        <div className="space-y-2">
+          <div className="text-xs font-extrabold text-indigo-800">
+            👨‍🎓 Lệnh Sinh viên (dữ liệu cá nhân)
           </div>
-          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
-            <code className="font-mono font-bold text-indigo-700">/info</code> (hoặc <b>1</b>) — Kiểm tra thông tin cá nhân hiện tại
-          </div>
-          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
-            <code className="font-mono font-bold text-indigo-700">/diem</code> (hoặc <b>2</b>) — Tổng quan điểm & danh sách học kỳ
-          </div>
-          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
-            <code className="font-mono font-bold text-indigo-700">/diem 1</code> / <code className="font-mono font-bold text-indigo-700">/diem_slink</code> — Xem chi tiết từng kỳ / nguồn S-Link
-          </div>
-          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
-            <code className="font-mono font-bold text-indigo-700">/lichthi</code> (hoặc <b>3</b>) / <code className="font-mono font-bold text-indigo-700">/lichthihientai</code> — Lịch thi sắp tới gần nhất & toàn bộ kỳ thi
-          </div>
-          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
-            <code className="font-mono font-bold text-indigo-700">/tkb</code> (hoặc <b>4</b>) — Thời khóa biểu hôm nay, sắp tới, tuần này/tuần sau & nhắc hẹn
-          </div>
-          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
-            <code className="font-mono font-bold text-indigo-700">/lms</code> (hoặc <b>5</b>) / <code className="font-mono font-bold text-indigo-700">/lms chuaxong</code> — Tiến độ học tập LMS & lọc môn chưa xong
-          </div>
-          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
-            <code className="font-mono font-bold text-indigo-700">/refresh</code> / <code className="font-mono font-bold text-indigo-700">/capnhat_lichthi</code> / <code className="font-mono font-bold text-indigo-700">/capnhat_tkb</code> / <code className="font-mono font-bold text-indigo-700">/capnhat_lms</code> — Làm mới từ cổng trường/LMS
-          </div>
-          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
-            <code className="font-mono font-bold text-indigo-700">/unlink</code> / <code className="font-mono font-bold text-indigo-700">/help</code> — Hủy liên kết hoặc xem trợ giúp
-          </div>
-          {isAdmin && (
-            <>
-              <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200">
-                <code className="font-mono font-bold text-amber-800">/sv &lt;MãSV&gt;</code> / <code className="font-mono font-bold text-amber-800">/diemsv &lt;MãSV&gt; [HK]</code> — (Admin) Tra cứu hồ sơ & điểm SV
-              </div>
-              <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200">
-                <code className="font-mono font-bold text-amber-800">/lichthisv</code> / <code className="font-mono font-bold text-amber-800">/tkbsv</code> / <code className="font-mono font-bold text-amber-800">/lmssv &lt;MãSV&gt;</code> — (Admin) Tra cứu lịch thi, TKB, LMS SV
-              </div>
-            </>
-          )}
-          {!isAdmin && isMonitor && (
-            <div className="p-3 rounded-2xl bg-sky-50 border border-sky-200 sm:col-span-2">
-              <code className="font-mono font-bold text-sky-800">/lichthisv &lt;MãSV&gt;</code> /{' '}
-              <code className="font-mono font-bold text-sky-800">/tkbsv &lt;MãSV&gt;</code> /{' '}
-              <code className="font-mono font-bold text-sky-800">/lmssv &lt;MãSV&gt;</code> — (Lớp trưởng) Tra cứu lịch thi, thời khóa biểu và tiến độ LMS của sinh viên trong lớp quản lý
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-slate-700">
+            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+              <code className="font-mono font-bold text-indigo-700">/link &lt;API_KEY&gt;</code> — Liên kết tài khoản (chỉ chat riêng 1-1)
             </div>
-          )}
+            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+              <code className="font-mono font-bold text-indigo-700">/info</code> (hoặc <b>1</b>) — Kiểm tra thông tin cá nhân hiện tại
+            </div>
+            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+              <code className="font-mono font-bold text-indigo-700">/diem</code> (hoặc <b>2</b>) / <code className="font-mono font-bold text-indigo-700">/diem 1</code> / <code className="font-mono font-bold text-indigo-700">/diem_slink</code> — Xem bảng điểm & học kỳ
+            </div>
+            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+              <code className="font-mono font-bold text-indigo-700">/lichthi</code> (hoặc <b>3</b>) / <code className="font-mono font-bold text-indigo-700">/lichthihientai</code> — Lịch thi sắp tới gần nhất & toàn bộ kỳ thi
+            </div>
+            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+              <code className="font-mono font-bold text-indigo-700">/tkb</code> (hoặc <b>4</b>) — Thời khóa biểu hôm nay, sắp tới, tuần này/tuần sau & nhắc hẹn
+            </div>
+            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+              <code className="font-mono font-bold text-indigo-700">/lms</code> (hoặc <b>5</b>) / <code className="font-mono font-bold text-indigo-700">/lms chuaxong</code> — Tiến độ học tập LMS & lọc môn chưa xong
+            </div>
+            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+              <code className="font-mono font-bold text-indigo-700">/refresh</code> • <code className="font-mono font-bold text-indigo-700">/capnhat_lichthi</code> • <code className="font-mono font-bold text-indigo-700">/capnhat_tkb</code> • <code className="font-mono font-bold text-indigo-700">/capnhat_lms</code> — Làm mới từ cổng trường/LMS
+            </div>
+            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/70">
+              <code className="font-mono font-bold text-indigo-700">/unlink</code> / <code className="font-mono font-bold text-indigo-700">/help</code> — Hủy liên kết hoặc xem trợ giúp
+            </div>
+          </div>
         </div>
+
+        {/* 2. Class Monitor Commands (shown whenever isMonitor, even if also Admin) */}
+        {isMonitor && (
+          <div className="space-y-2 pt-2 border-t border-slate-100">
+            <div className="text-xs font-extrabold text-sky-800">
+              📋 Lệnh Lớp trưởng (tra cứu sinh viên trong lớp quản lý, chỉ chat 1-1)
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs text-slate-700">
+              <div className="p-3 rounded-2xl bg-sky-50 border border-sky-200">
+                <code className="font-mono font-bold text-sky-800">/lichthisv &lt;MãSV&gt; [all]</code> — Tra cứu lịch thi SV trong lớp
+              </div>
+              <div className="p-3 rounded-2xl bg-sky-50 border border-sky-200">
+                <code className="font-mono font-bold text-sky-800">/tkbsv &lt;MãSV&gt; [tuannay]</code> — Tra cứu TKB SV trong lớp
+              </div>
+              <div className="p-3 rounded-2xl bg-sky-50 border border-sky-200">
+                <code className="font-mono font-bold text-sky-800">/lmssv &lt;MãSV&gt; [chuaxong]</code> — Tra cứu tiến độ LMS SV trong lớp
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 3. Admin Commands (shown whenever isAdmin, even if also Monitor) */}
+        {isAdmin && (
+          <div className="space-y-2 pt-2 border-t border-slate-100">
+            <div className="text-xs font-extrabold text-amber-800">
+              🛡️ Lệnh Quản trị viên / Admin (tra cứu toàn hệ thống, chỉ chat 1-1)
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-slate-700">
+              <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200">
+                <code className="font-mono font-bold text-amber-800">/sv &lt;MãSV&gt;</code> — Tra cứu hồ sơ bất kỳ sinh viên nào
+              </div>
+              <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200">
+                <code className="font-mono font-bold text-amber-800">/diemsv &lt;MãSV&gt; [HK]</code> — Tra cứu điểm đã đồng bộ theo Mã SV
+              </div>
+              <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200">
+                <code className="font-mono font-bold text-amber-800">/lichthisv &lt;MãSV&gt; [all]</code> — Tra cứu lịch thi bất kỳ sinh viên nào
+              </div>
+              <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200">
+                <code className="font-mono font-bold text-amber-800">/tkbsv</code> / <code className="font-mono font-bold text-amber-800">/lmssv &lt;MãSV&gt;</code> — Tra cứu TKB & tiến độ LMS bất kỳ sinh viên nào
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

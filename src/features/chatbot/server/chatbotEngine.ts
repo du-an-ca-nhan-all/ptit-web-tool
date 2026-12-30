@@ -291,6 +291,7 @@ export async function handleChatbotEvent(
       username: okLink.username,
       isAdmin: okLink.isAdmin,
       isMonitor: checkIsMonitor(okLink.role),
+      maLop: okLink.maLop ?? null,
       greetingPrefix: prefix,
     });
   }

@@ -12,7 +12,7 @@ export interface ActiveApiKeyLookupRecord {
     username: string;
     role: string;
     isActive: boolean;
-    student?: { hoTen: string | null } | null;
+    student?: { hoTen: string | null; maLop?: string | null } | null;
   };
 }
 
@@ -83,7 +83,7 @@ const DEFAULT_CHANNEL_LINK_DEPS: ChannelLinkDeps = {
             username: true,
             role: true,
             isActive: true,
-            student: { select: { hoTen: true } },
+            student: { select: { hoTen: true, maLop: true } },
           },
         },
       },
@@ -185,6 +185,7 @@ export type LinkChannelResult =
       fullName: string;
       role: string;
       isAdmin: boolean;
+      maLop?: string | null;
       linkId: number;
       apiKeyId: number;
     }
@@ -251,6 +252,7 @@ export async function linkChatbotChannel(
         fullName: keyRecord.user.student?.hoTen || keyRecord.username,
         role: keyRecord.user.role,
         isAdmin: checkIsAdmin(keyRecord.user.role),
+        maLop: keyRecord.user.student?.maLop || null,
         linkId: existingForChat.id,
         apiKeyId: keyRecord.id,
       };
@@ -293,6 +295,7 @@ export async function linkChatbotChannel(
       fullName: keyRecord.user.student?.hoTen || keyRecord.username,
       role: keyRecord.user.role,
       isAdmin: checkIsAdmin(keyRecord.user.role),
+      maLop: keyRecord.user.student?.maLop || null,
       linkId: created.id,
       apiKeyId: keyRecord.id,
     };

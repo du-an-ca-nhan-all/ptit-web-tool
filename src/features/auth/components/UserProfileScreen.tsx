@@ -231,7 +231,11 @@ export default function UserProfileScreen({
       {/* SUB-TAB: CHATBOT (TELEGRAM & ZALO BOT) */}
       {activeSubTab === 'CHATBOT' && (
         <UserChatbotSettingsSection
-          currentUser={{ username: currentUser.username, isAdmin }}
+          currentUser={{
+            username: currentUser.username,
+            isAdmin: Boolean(currentUser.isAdmin),
+            isMonitor: Boolean(currentUser.isMonitor),
+          }}
         />
       )}
 

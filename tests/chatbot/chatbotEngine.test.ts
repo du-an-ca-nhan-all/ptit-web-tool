@@ -627,3 +627,84 @@ test('015 US1-US5 E2E: Exam, Timetable, LMS self queries, 5-button Menu, Monitor
   );
   assert.ok(groupExamBlocked.text.includes('cuộc trò chuyện riêng (1-1)'));
 });
+
+test('Menu separates commands clearly by role (Student, Class Monitor, Admin) and shows all 3 sections for combined role', async () => {
+  // 1. Student only -> Section 1 (Student) only
+  const studentMenu = await handleChatbotEvent(makeEvent({ text: '/menu' }), makeBaseDeps());
+  assert.ok(studentMenu.text.includes('1. Lệnh Sinh viên'));
+  assert.equal(studentMenu.text.includes('Lệnh Lớp trưởng'), false);
+  assert.equal(studentMenu.text.includes('Lệnh Quản trị viên / Admin'), false);
+
+  // 2. Student + Class Monitor -> Section 1 (Student) + Section 2 (Monitor)
+  const monitorMenu = await handleChatbotEvent(
+    makeEvent({ text: '/menu' }),
+    makeBaseDeps({
+      resolveUser: async () => ({
+        status: 'LINKED',
+        user: {
+          id: 2,
+          username: 'B25MON01',
+          role: 'lop_truong',
+          isAdmin: false,
+          isMonitor: true,
+          maLop: 'D25TXCN11-K',
+          isActive: true,
+          linkId: 2,
+          apiKeyId: 2,
+        },
+      }),
+    })
+  );
+  assert.ok(monitorMenu.text.includes('1. Lệnh Sinh viên'));
+  assert.ok(monitorMenu.text.includes('2. Lệnh Lớp trưởng — lớp D25TXCN11-K'));
+  assert.equal(monitorMenu.text.includes('Lệnh Quản trị viên / Admin'), false);
+
+  // 3. Student + Admin -> Section 1 (Student) + Section 2 (Admin)
+  const adminOnlyMenu = await handleChatbotEvent(
+    makeEvent({ text: '/menu' }),
+    makeBaseDeps({
+      resolveUser: async () => ({
+        status: 'LINKED',
+        user: {
+          id: 3,
+          username: 'ADMIN01',
+          role: 'admin',
+          isAdmin: true,
+          isMonitor: false,
+          maLop: null,
+          isActive: true,
+          linkId: 3,
+          apiKeyId: 3,
+        },
+      }),
+    })
+  );
+  assert.ok(adminOnlyMenu.text.includes('1. Lệnh Sinh viên'));
+  assert.equal(adminOnlyMenu.text.includes('Lệnh Lớp trưởng'), false);
+  assert.ok(adminOnlyMenu.text.includes('2. Lệnh Quản trị viên / Admin'));
+
+  // 4. All 3 roles (admin,lop_truong + sinh_vien) -> Shows ALL 3 sections clearly separated!
+  const allThreeMenu = await handleChatbotEvent(
+    makeEvent({ text: '/menu' }),
+    makeBaseDeps({
+      resolveUser: async () => ({
+        status: 'LINKED',
+        user: {
+          id: 4,
+          username: 'B25SUPER01',
+          role: 'admin,lop_truong',
+          isAdmin: true,
+          isMonitor: true,
+          maLop: 'D25TXCN11-K',
+          isActive: true,
+          linkId: 4,
+          apiKeyId: 4,
+        },
+      }),
+    })
+  );
+  assert.ok(allThreeMenu.text.includes('Sinh viên • Lớp trưởng (D25TXCN11-K) • Quản trị viên (Admin)'));
+  assert.ok(allThreeMenu.text.includes('1. Lệnh Sinh viên'));
+  assert.ok(allThreeMenu.text.includes('2. Lệnh Lớp trưởng — lớp D25TXCN11-K'));
+  assert.ok(allThreeMenu.text.includes('3. Lệnh Quản trị viên / Admin'));
+});

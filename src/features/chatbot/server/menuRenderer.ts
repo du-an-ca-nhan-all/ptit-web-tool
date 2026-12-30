@@ -70,39 +70,53 @@ export function buildLinkedMenuReply(params: {
     lines.push(greetingPrefix, '');
   }
 
+  const roleLabels: string[] = ['Sinh viên'];
+  if (isMonitor) {
+    roleLabels.push(maLop ? `Lớp trưởng (${maLop})` : 'Lớp trưởng');
+  }
+  if (isAdmin) {
+    roleLabels.push('Quản trị viên (Admin)');
+  }
+
+  let sectionNo = 1;
+
   lines.push(
     '🤖 <b>MENU CHÍNH — CHATBOT PTIT EDUSYNC</b>',
     `👤 Tài khoản đang liên kết: <b>${username}</b>`,
+    `🎭 Vai trò: <b>${roleLabels.join(' • ')}</b>`,
     '',
-    'Chọn nút bên dưới hoặc gửi lệnh nhanh:',
+    `👨‍🎓 <b>${sectionNo}. Lệnh Sinh viên (dữ liệu cá nhân):</b>`,
     '• <code>/info</code> (hoặc <code>1</code>) — Xem thông tin cá nhân hiện tại',
-    '• <code>/diem</code> (hoặc <code>2</code>) — Xem tổng quan điểm & danh sách học kỳ',
+    '• <code>/diem</code> (hoặc <code>2</code>) — Xem tổng quan điểm & danh sách học kỳ (<code>/diem 1</code>, <code>/diem_slink</code>)',
     '• <code>/lichthi</code> (hoặc <code>3</code>) — Xem lịch thi sắp tới gần nhất (<code>/lichthihientai</code> xem toàn bộ)',
-    '• <code>/tkb</code> (hoặc <code>4</code>) — Xem lịch học hôm nay, sắp tới & nhắc hẹn (<code>/tkb tuannay</code>, <code>/tkb mon</code>)',
+    '• <code>/tkb</code> (hoặc <code>4</code>) — Xem lịch học hôm nay, sắp tới & nhắc hẹn (<code>/tkb tuannay</code>, <code>/tkb tuansau</code>, <code>/tkb mon</code>)',
     '• <code>/lms</code> (hoặc <code>5</code>) — Xem tiến độ học tập LMS (<code>/lms chuaxong</code> lọc môn chưa xong)',
-    '• <code>/refresh</code> / <code>/capnhat_lichthi</code> / <code>/capnhat_tkb</code> / <code>/capnhat_lms</code> — Làm mới từ cổng trường/LMS',
-    '• <code>/unlink</code> — Hủy liên kết kênh chatbot này',
-    '• <code>/help</code> — Xem hướng dẫn sử dụng'
+    '• <code>/refresh</code> • <code>/capnhat_lichthi</code> • <code>/capnhat_tkb</code> • <code>/capnhat_lms</code> — Làm mới từ cổng trường/LMS',
+    '• <code>/unlink</code> — Hủy liên kết kênh chatbot này • <code>/help</code> — Xem trợ giúp'
   );
 
-  if (isAdmin) {
+  if (isMonitor) {
+    sectionNo++;
+    const classSuffix = maLop ? ` — lớp ${maLop}` : '';
     lines.push(
       '',
-      '🛡️ <b>Lệnh Quản trị viên (chỉ chat riêng 1-1):</b>',
-      '• <code>/sv &lt;MãSV&gt;</code> — Tra cứu hồ sơ sinh viên theo Mã SV',
-      '• <code>/diemsv &lt;MãSV&gt; [số_HK]</code> — Tra cứu điểm đã đồng bộ theo Mã SV',
-      '• <code>/lichthisv &lt;MãSV&gt; [all]</code> — Tra cứu lịch thi đã đồng bộ theo Mã SV',
-      '• <code>/tkbsv &lt;MãSV&gt; [homnay|tuannay|tuansau|mon]</code> — Tra cứu thời khóa biểu theo Mã SV',
-      '• <code>/lmssv &lt;MãSV&gt; [chuaxong]</code> — Tra cứu tiến độ LMS theo Mã SV'
-    );
-  } else if (isMonitor) {
-    const classSuffix = maLop ? ` (lớp ${maLop})` : '';
-    lines.push(
-      '',
-      `📋 <b>Lệnh Lớp trưởng${classSuffix} (chỉ chat riêng 1-1):</b>`,
+      `📋 <b>${sectionNo}. Lệnh Lớp trưởng${classSuffix} (tra cứu SV cùng lớp, chỉ chat 1-1):</b>`,
       '• <code>/lichthisv &lt;MãSV&gt; [all]</code> — Tra cứu lịch thi của sinh viên trong lớp',
       '• <code>/tkbsv &lt;MãSV&gt; [homnay|tuannay|tuansau|mon]</code> — Tra cứu thời khóa biểu của sinh viên trong lớp',
       '• <code>/lmssv &lt;MãSV&gt; [chuaxong]</code> — Tra cứu tiến độ LMS của sinh viên trong lớp'
+    );
+  }
+
+  if (isAdmin) {
+    sectionNo++;
+    lines.push(
+      '',
+      `🛡️ <b>${sectionNo}. Lệnh Quản trị viên / Admin (tra cứu toàn hệ thống, chỉ chat 1-1):</b>`,
+      '• <code>/sv &lt;MãSV&gt;</code> — Tra cứu hồ sơ bất kỳ sinh viên nào theo Mã SV',
+      '• <code>/diemsv &lt;MãSV&gt; [số_HK]</code> — Tra cứu điểm đã đồng bộ theo Mã SV',
+      '• <code>/lichthisv &lt;MãSV&gt; [all]</code> — Tra cứu lịch thi bất kỳ sinh viên nào',
+      '• <code>/tkbsv &lt;MãSV&gt; [homnay|tuannay|tuansau|mon]</code> — Tra cứu thời khóa biểu bất kỳ sinh viên nào',
+      '• <code>/lmssv &lt;MãSV&gt; [chuaxong]</code> — Tra cứu tiến độ LMS bất kỳ sinh viên nào'
     );
   }
 
