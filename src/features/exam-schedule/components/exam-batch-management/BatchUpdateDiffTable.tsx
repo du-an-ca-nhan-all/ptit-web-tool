@@ -17,6 +17,7 @@ interface BatchUpdateDiffTableProps {
   activeTab: PreviewDiffTab;
   searchQuery: string;
   includeInserts: boolean;
+  migrateOperationalRooms: boolean;
 }
 
 const PAGE_SIZE = 50;
@@ -77,6 +78,7 @@ export function BatchUpdateDiffTable({
   activeTab,
   searchQuery,
   includeInserts,
+  migrateOperationalRooms,
 }: BatchUpdateDiffTableProps) {
   const [page, setPage] = useState(1);
   const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -410,5 +412,11 @@ export function BatchUpdateDiffTable({
     );
   }
 
-  return <BatchUpdateWarningsPanel preview={preview} legacyMergeItems={legacyMergeItems} />;
+  return (
+    <BatchUpdateWarningsPanel
+      preview={preview}
+      legacyMergeItems={legacyMergeItems}
+      migrateOperationalRooms={migrateOperationalRooms}
+    />
+  );
 }

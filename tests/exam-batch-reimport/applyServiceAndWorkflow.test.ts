@@ -52,7 +52,13 @@ function createMockRepo(existingRecords: ExistingExamRecordEntity[]) {
         (acc, u) => acc + u.duplicateRecordIdsToMerge.length,
         0
       );
-      return { resetReminderLogCount, mergedLegacyDuplicateCount };
+      return {
+        resetReminderLogCount,
+        mergedLegacyDuplicateCount,
+        migratedEnvelopeCount: payload.roomsToMigrate.filter((r) => r.newEnvelopeSessionId).length,
+        migratedExamRoomCount: payload.roomsToMigrate.filter((r) => r.newExamRoomKey).length,
+        resetWaterReminderLogCount: payload.roomsToMigrate.filter((r) => r.dateOrTimeChanged).length,
+      };
     },
   };
 
@@ -179,4 +185,89 @@ test('preview and apply reject CSV with zero valid MaSV rows cleanly', async () 
       }),
     /Không tìm thấy bản ghi thi hợp lệ/
   );
+});
+
+test('applyExamBatchReimport passes 1-1 auto-migratable rooms when migrateOperationalRooms=true and skips them when false', async () => {
+  const existing = [
+    makeRecord({ id: 1, maSV: 'B22DCCN001', ngayThi: '18/07/2026', gioThi: '07:30', mapThi: '101-A2' }),
+  ];
+  const capturedPayloads: ApplyTransactionPayload[] = [];
+  const deps: ExamBatchReimportRepoDeps = {
+    async loadBatchContext() {
+      return {
+        existingRecords: existing,
+        existingStudentMaSVs: new Set(['B22DCCN001']),
+        existingExamRooms: [
+          {
+            roomKey: '101-A2|18/07/2026|07:30|Cấu trúc dữ liệu',
+            mapThi: '101-A2',
+            maMH: 'INT1306',
+            tenMH: 'Cấu trúc dữ liệu',
+            ngayThi: '18/07/2026',
+            gioThi: '07:30',
+            batchCode: '20252_TX',
+            customPrice: 200000,
+          },
+        ],
+        existingEnvelopeConfirmations: [
+          {
+            sessionId: '101-A2|18/07/2026|07:30|Cấu trúc dữ liệu',
+            batchCode: '20252_TX',
+            room: '101-A2',
+            date: '18/07/2026',
+            time: '07:30',
+            subjectCode: 'INT1306',
+            subject: 'Cấu trúc dữ liệu',
+            assignedClass: 'D22CQCN01-B',
+            assistantStudentName: 'Hoàng Văn Hiệp',
+            customPrice: null,
+          },
+        ],
+      };
+    },
+    async executeApplyTransaction(payload) {
+      capturedPayloads.push(payload);
+      return {
+        resetReminderLogCount: 1,
+        mergedLegacyDuplicateCount: 0,
+        migratedEnvelopeCount: payload.roomsToMigrate.filter((r) => r.newEnvelopeSessionId).length,
+        migratedExamRoomCount: payload.roomsToMigrate.filter((r) => r.newExamRoomKey).length,
+        resetWaterReminderLogCount: payload.roomsToMigrate.filter((r) => r.dateOrTimeChanged).length,
+      };
+    },
+  };
+
+  const csv = [
+    'MaSV,NhomThi,MAPTHI,MaMH,TenMH,MaHTThi,NhomHoc,To thi,MaLop,NgayThi,GioThi,SoPhutThi',
+    'B22DCCN001,01,205-A2,INT1306,Cấu trúc dữ liệu,TN,01,01,D22CQCN01-B,20/07/2026,09:30,60',
+  ].join('\n');
+
+  const resAuto = await applyExamBatchReimport(deps, {
+    batchCode: '20252_TX',
+    batchName: 'ĐHTX HK2 2025-2026',
+    fileName: 'move.csv',
+    csvText: csv,
+    includeInserts: true,
+    migrateOperationalRooms: true,
+  });
+  assert.equal(resAuto.summary.migratedEnvelopeCount, 1);
+  assert.equal(resAuto.summary.migratedExamRoomCount, 1);
+  assert.equal(resAuto.summary.resetWaterReminderLogCount, 1);
+  assert.equal(capturedPayloads[0].roomsToMigrate.length, 1);
+  assert.equal(
+    capturedPayloads[0].roomsToMigrate[0].newEnvelopeSessionId,
+    '205-A2|20/07/2026|09:30|Cấu trúc dữ liệu'
+  );
+
+  const resManual = await applyExamBatchReimport(deps, {
+    batchCode: '20252_TX',
+    batchName: 'ĐHTX HK2 2025-2026',
+    fileName: 'move.csv',
+    csvText: csv,
+    includeInserts: true,
+    migrateOperationalRooms: false,
+  });
+  assert.equal(resManual.summary.migratedEnvelopeCount, 0);
+  assert.equal(resManual.summary.migratedExamRoomCount, 0);
+  assert.equal(capturedPayloads[1].roomsToMigrate.length, 0);
 });

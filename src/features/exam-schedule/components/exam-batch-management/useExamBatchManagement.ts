@@ -48,6 +48,7 @@ export function useExamBatchManagement({ initialBatches, onBatchChanged }: UseEx
   const [importProgressText, setImportProgressText] = useState('');
   const [updatePreview, setUpdatePreview] = useState<ExamBatchReimportPreview | null>(null);
   const [includeInserts, setIncludeInserts] = useState(true);
+  const [migrateOperationalRooms, setMigrateOperationalRooms] = useState(true);
   const [isApplyingUpdate, setIsApplyingUpdate] = useState(false);
   const [applyUpdateError, setApplyUpdateError] = useState<string | null>(null);
 
@@ -237,6 +238,7 @@ export function useExamBatchManagement({ initialBatches, onBatchChanged }: UseEx
         if (previewRes.ok && previewRes.success && previewRes.preview) {
           setUpdatePreview(previewRes.preview);
           setIncludeInserts(true);
+          setMigrateOperationalRooms(true);
         } else {
           showToast(previewRes.error || 'Không thể phân tích tệp CSV xem trước', 'error');
         }
@@ -279,11 +281,20 @@ export function useExamBatchManagement({ initialBatches, onBatchChanged }: UseEx
     setApplyUpdateError(null);
 
     try {
-      const res = await applyExamBatchUpdateApi(selectedFile, importingBatch.code, includeInserts);
+      const res = await applyExamBatchUpdateApi(
+        selectedFile,
+        importingBatch.code,
+        includeInserts,
+        migrateOperationalRooms
+      );
       if (res.ok && res.success) {
         const s = res.summary;
+        const manualRemain =
+          (res.affectedRooms || []).filter((r) => r.migrationStatus === 'MANUAL_REVIEW').length;
         const detailSuffix =
-          s && s.affectedRoomWarningCount > 0
+          manualRemain > 0
+            ? ` (Lưu ý: ${manualRemain} phòng cần rà soát thủ công)`
+            : !migrateOperationalRooms && s && s.affectedRoomWarningCount > 0
             ? ` (Lưu ý: ${s.affectedRoomWarningCount} phòng có dữ liệu vận hành bị ảnh hưởng)`
             : '';
         showToast(`${res.message || 'Đã cập nhật lịch thi thành công'}${detailSuffix}`);
@@ -358,6 +369,8 @@ export function useExamBatchManagement({ initialBatches, onBatchChanged }: UseEx
     updatePreview,
     includeInserts,
     setIncludeInserts,
+    migrateOperationalRooms,
+    setMigrateOperationalRooms,
     isApplyingUpdate,
     applyUpdateError,
     deletingBatch,

@@ -42,6 +42,8 @@ export default function ExamBatchManagement({
     updatePreview,
     includeInserts,
     setIncludeInserts,
+    migrateOperationalRooms,
+    setMigrateOperationalRooms,
     isApplyingUpdate,
     applyUpdateError,
     deletingBatch,
@@ -172,9 +174,11 @@ export default function ExamBatchManagement({
       <BatchUpdatePreviewModal
         preview={updatePreview}
         includeInserts={includeInserts}
+        migrateOperationalRooms={migrateOperationalRooms}
         isApplying={isApplyingUpdate}
         error={applyUpdateError}
         onToggleIncludeInserts={setIncludeInserts}
+        onToggleMigrateOperationalRooms={setMigrateOperationalRooms}
         onBack={handleBackFromPreview}
         onCancel={handleCancelUpdatePreview}
         onConfirmApply={handleConfirmApplyUpdate}

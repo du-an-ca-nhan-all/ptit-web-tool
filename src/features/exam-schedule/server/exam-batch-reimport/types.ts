@@ -126,6 +126,7 @@ export interface ExistingEnvelopeConfirmationEntity {
   subjectCode: string | null;
   subject: string | null;
   assignedClass: string;
+  assistantStudentName?: string | null;
   customPrice: number | null;
 }
 
@@ -161,6 +162,8 @@ export interface ExamDiffUnchangedItem extends ExamDiffIdentity {
   current: ExamScheduleSnapshot;
 }
 
+export type OperationalRoomMigrationStatus = 'AUTO_MIGRATABLE' | 'MANUAL_REVIEW';
+
 export interface ExamOperationalRoomWarning {
   mapThi: string;
   ngayThi: string | null;
@@ -171,7 +174,19 @@ export interface ExamOperationalRoomWarning {
   customPrice: number | null;
   hasEnvelopeConfirmation: boolean;
   assignedClass: string | null;
+  assistantStudentName: string | null;
   affectedStudentCount: number;
+  totalStudentsInOldRoom: number;
+  migrationStatus: OperationalRoomMigrationStatus;
+  migrationBlockedReason: string | null;
+  targetMapThi: string | null;
+  targetNgayThi: string | null;
+  targetGioThi: string | null;
+  oldEnvelopeSessionId: string | null;
+  newEnvelopeSessionId: string | null;
+  oldExamRoomKey: string | null;
+  newExamRoomKey: string | null;
+  dateOrTimeChanged: boolean;
 }
 
 export interface ExamBatchReimportPreviewSummary {
@@ -183,6 +198,8 @@ export interface ExamBatchReimportPreviewSummary {
   csvDuplicateCount: number;
   legacyMergeCount: number;
   affectedRoomWarningCount: number;
+  autoMigratableRoomCount: number;
+  manualReviewRoomCount: number;
 }
 
 export interface ExamBatchReimportPreview {
@@ -207,6 +224,9 @@ export interface ExamBatchReimportApplySummary {
   csvDuplicateCount: number;
   mergedLegacyDuplicateCount: number;
   resetReminderLogCount: number;
+  migratedEnvelopeCount: number;
+  migratedExamRoomCount: number;
+  resetWaterReminderLogCount: number;
   affectedStudentCount: number;
   affectedRoomWarningCount: number;
 }
@@ -215,6 +235,7 @@ export interface ExamBatchReimportApplyResult {
   batchCode: string;
   batchName: string;
   includeInserts: boolean;
+  migrateOperationalRooms: boolean;
   summary: ExamBatchReimportApplySummary;
   affectedUsernames: string[];
   affectedRooms: ExamOperationalRoomWarning[];

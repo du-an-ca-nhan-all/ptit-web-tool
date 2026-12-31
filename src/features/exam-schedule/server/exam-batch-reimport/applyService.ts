@@ -6,6 +6,7 @@ import type {
   ExamBatchReimportPreview,
   ExamDiffInsertItem,
   ExamDiffUpdateItem,
+  ExamOperationalRoomWarning,
   ExistingEnvelopeConfirmationEntity,
   ExistingExamRecordEntity,
   ExistingExamRoomEntity,
@@ -18,11 +19,15 @@ export interface ApplyTransactionPayload {
   studentsToUpsert: ParsedStudentRow[];
   updates: ExamDiffUpdateItem[];
   inserts: ExamDiffInsertItem[];
+  roomsToMigrate: ExamOperationalRoomWarning[];
 }
 
 export interface ApplyTransactionResult {
   resetReminderLogCount: number;
   mergedLegacyDuplicateCount: number;
+  migratedEnvelopeCount: number;
+  migratedExamRoomCount: number;
+  resetWaterReminderLogCount: number;
 }
 
 export interface ExamBatchReimportRepoDeps {
@@ -44,6 +49,7 @@ export interface PreviewReimportInput {
 
 export interface ApplyReimportInput extends PreviewReimportInput {
   includeInserts: boolean;
+  migrateOperationalRooms?: boolean;
 }
 
 export function createPrismaExamBatchReimportRepoDeps(): ExamBatchReimportRepoDeps {
@@ -93,6 +99,7 @@ export function createPrismaExamBatchReimportRepoDeps(): ExamBatchReimportRepoDe
               subjectCode: true,
               subject: true,
               assignedClass: true,
+              assistantStudentName: true,
               customPrice: true,
             },
           }),
@@ -106,7 +113,7 @@ export function createPrismaExamBatchReimportRepoDeps(): ExamBatchReimportRepoDe
       };
     },
 
-    async executeApplyTransaction({ batchCode, batchName, studentsToUpsert, updates, inserts }) {
+    async executeApplyTransaction({ batchCode, batchName, studentsToUpsert, updates, inserts, roomsToMigrate }) {
       return prisma.$transaction(
         async (tx) => {
           // 1. Upsert only students belonging to actually updated/inserted rows
@@ -218,9 +225,87 @@ export function createPrismaExamBatchReimportRepoDeps(): ExamBatchReimportRepoDe
             }
           }
 
+          // 6. Auto-migrate 1-1 operational rooms (RoomEnvelopeConfirmation, ExamRoom, WaterSupportReminderLog)
+          let migratedEnvelopeCount = 0;
+          let migratedExamRoomCount = 0;
+          let resetWaterReminderLogCount = 0;
+
+          for (const roomMig of roomsToMigrate) {
+            if (roomMig.migrationStatus !== 'AUTO_MIGRATABLE' || !roomMig.targetMapThi) continue;
+
+            if (
+              roomMig.oldEnvelopeSessionId &&
+              roomMig.newEnvelopeSessionId &&
+              roomMig.oldEnvelopeSessionId !== roomMig.newEnvelopeSessionId
+            ) {
+              const targetExists = await tx.roomEnvelopeConfirmation.findUnique({
+                where: { sessionId: roomMig.newEnvelopeSessionId },
+                select: { id: true },
+              });
+              const oldExists = await tx.roomEnvelopeConfirmation.findUnique({
+                where: { sessionId: roomMig.oldEnvelopeSessionId },
+                select: { id: true },
+              });
+              if (oldExists && !targetExists) {
+                await tx.roomEnvelopeConfirmation.update({
+                  where: { id: oldExists.id },
+                  data: {
+                    sessionId: roomMig.newEnvelopeSessionId,
+                    room: roomMig.targetMapThi,
+                    date: roomMig.targetNgayThi,
+                    time: roomMig.targetGioThi,
+                  },
+                });
+                migratedEnvelopeCount += 1;
+
+                if (roomMig.dateOrTimeChanged) {
+                  const deletedWaterLogs = await tx.waterSupportReminderLog.deleteMany({
+                    where: { sessionId: roomMig.oldEnvelopeSessionId },
+                  });
+                  resetWaterReminderLogCount += deletedWaterLogs.count;
+                } else {
+                  await tx.waterSupportReminderLog.updateMany({
+                    where: { sessionId: roomMig.oldEnvelopeSessionId },
+                    data: { sessionId: roomMig.newEnvelopeSessionId },
+                  });
+                }
+              }
+            }
+
+            if (
+              roomMig.oldExamRoomKey &&
+              roomMig.newExamRoomKey &&
+              roomMig.oldExamRoomKey !== roomMig.newExamRoomKey
+            ) {
+              const targetRoomExists = await tx.examRoom.findUnique({
+                where: { roomKey: roomMig.newExamRoomKey },
+                select: { id: true },
+              });
+              const oldRoomExists = await tx.examRoom.findUnique({
+                where: { roomKey: roomMig.oldExamRoomKey },
+                select: { id: true },
+              });
+              if (oldRoomExists && !targetRoomExists) {
+                await tx.examRoom.update({
+                  where: { id: oldRoomExists.id },
+                  data: {
+                    roomKey: roomMig.newExamRoomKey,
+                    mapThi: roomMig.targetMapThi,
+                    ngayThi: roomMig.targetNgayThi,
+                    gioThi: roomMig.targetGioThi,
+                  },
+                });
+                migratedExamRoomCount += 1;
+              }
+            }
+          }
+
           return {
             resetReminderLogCount,
             mergedLegacyDuplicateCount: duplicateIdsToDelete.length,
+            migratedEnvelopeCount,
+            migratedExamRoomCount,
+            resetWaterReminderLogCount,
           };
         },
         {
@@ -279,8 +364,12 @@ export async function applyExamBatchReimport(
     existingEnvelopeConfirmations: context.existingEnvelopeConfirmations,
   });
 
+  const migrateOperationalRooms = input.migrateOperationalRooms !== false;
   const effectiveInserts = input.includeInserts ? preview.inserts : [];
   const skippedUnmatchedCount = input.includeInserts ? 0 : preview.inserts.length;
+  const roomsToMigrate = migrateOperationalRooms
+    ? preview.affectedRooms.filter((r) => r.migrationStatus === 'AUTO_MIGRATABLE')
+    : [];
 
   // No-op when nothing will be updated or inserted: zero DB writes & zero notifications
   if (preview.updates.length === 0 && effectiveInserts.length === 0) {
@@ -288,6 +377,7 @@ export async function applyExamBatchReimport(
       batchCode: cleanBatchCode,
       batchName: input.batchName,
       includeInserts: input.includeInserts,
+      migrateOperationalRooms,
       summary: {
         totalValidRows: preview.summary.totalValidRows,
         uniqueRowsAfterDedup: preview.summary.uniqueRowsAfterDedup,
@@ -298,6 +388,9 @@ export async function applyExamBatchReimport(
         csvDuplicateCount: preview.summary.csvDuplicateCount,
         mergedLegacyDuplicateCount: 0,
         resetReminderLogCount: 0,
+        migratedEnvelopeCount: 0,
+        migratedExamRoomCount: 0,
+        resetWaterReminderLogCount: 0,
         affectedStudentCount: 0,
         affectedRoomWarningCount: 0,
       },
@@ -322,6 +415,7 @@ export async function applyExamBatchReimport(
     studentsToUpsert,
     updates: preview.updates,
     inserts: effectiveInserts,
+    roomsToMigrate,
   });
 
   const affectedUsernames = Array.from(affectedMaSVSet);
@@ -330,6 +424,7 @@ export async function applyExamBatchReimport(
     batchCode: cleanBatchCode,
     batchName: input.batchName,
     includeInserts: input.includeInserts,
+    migrateOperationalRooms,
     summary: {
       totalValidRows: preview.summary.totalValidRows,
       uniqueRowsAfterDedup: preview.summary.uniqueRowsAfterDedup,
@@ -340,6 +435,9 @@ export async function applyExamBatchReimport(
       csvDuplicateCount: preview.summary.csvDuplicateCount,
       mergedLegacyDuplicateCount: txResult.mergedLegacyDuplicateCount,
       resetReminderLogCount: txResult.resetReminderLogCount,
+      migratedEnvelopeCount: txResult.migratedEnvelopeCount,
+      migratedExamRoomCount: txResult.migratedExamRoomCount,
+      resetWaterReminderLogCount: txResult.resetWaterReminderLogCount,
       affectedStudentCount: affectedUsernames.length,
       affectedRoomWarningCount: preview.affectedRooms.length,
     },

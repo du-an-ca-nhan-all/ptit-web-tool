@@ -29,6 +29,8 @@ function buildUpdateSummaryMessage(
     unchangedCount: number;
     skippedUnmatchedCount: number;
     csvDuplicateCount: number;
+    migratedEnvelopeCount: number;
+    migratedExamRoomCount: number;
   }
 ): string {
   if (summary.updatedCount === 0 && summary.insertedCount === 0) {
@@ -45,6 +47,12 @@ function buildUpdateSummaryMessage(
   }
   if (summary.csvDuplicateCount > 0) {
     parts.push(`gộp ${summary.csvDuplicateCount} dòng trùng trong file`);
+  }
+  if (summary.migratedEnvelopeCount > 0) {
+    parts.push(`tự động chuyển ${summary.migratedEnvelopeCount} phòng phong bì`);
+  }
+  if (summary.migratedExamRoomCount > 0) {
+    parts.push(`chuyển ${summary.migratedExamRoomCount} giá phòng`);
   }
   return `Đã xử lý ${summary.totalValidRows} dòng CSV cho đợt "${batchName}": ${parts.join(', ')}`;
 }
@@ -122,6 +130,8 @@ export async function POST(req: NextRequest) {
       }
 
       const includeInserts = String(formData.get('includeInserts') ?? 'true').toLowerCase() !== 'false';
+      const migrateOperationalRooms =
+        String(formData.get('migrateOperationalRooms') ?? 'true').toLowerCase() !== 'false';
       let applyResult;
       try {
         applyResult = await applyExamBatchReimport(repoDeps, {
@@ -130,6 +140,7 @@ export async function POST(req: NextRequest) {
           fileName: file.name,
           csvText,
           includeInserts,
+          migrateOperationalRooms,
         });
       } catch (parseErr: unknown) {
         const msg = parseErr instanceof Error ? parseErr.message : 'Không thể áp dụng cập nhật từ tệp CSV';
@@ -153,6 +164,7 @@ export async function POST(req: NextRequest) {
           batchCode: cleanBatchCode,
           mode: 'update',
           includeInserts,
+          migrateOperationalRooms,
           ...summary,
           affectedRooms,
         },

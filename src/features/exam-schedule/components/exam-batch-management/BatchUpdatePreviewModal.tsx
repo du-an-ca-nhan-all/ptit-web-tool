@@ -18,9 +18,11 @@ import { BatchUpdateDiffTable } from './BatchUpdateDiffTable';
 interface BatchUpdatePreviewModalProps {
   preview: ExamBatchReimportPreview | null;
   includeInserts: boolean;
+  migrateOperationalRooms: boolean;
   isApplying: boolean;
   error: string | null;
   onToggleIncludeInserts: (checked: boolean) => void;
+  onToggleMigrateOperationalRooms: (checked: boolean) => void;
   onBack: () => void;
   onCancel: () => void;
   onConfirmApply: () => void;
@@ -29,9 +31,11 @@ interface BatchUpdatePreviewModalProps {
 export function BatchUpdatePreviewModal({
   preview,
   includeInserts,
+  migrateOperationalRooms,
   isApplying,
   error,
   onToggleIncludeInserts,
+  onToggleMigrateOperationalRooms,
   onBack,
   onCancel,
   onConfirmApply,
@@ -180,10 +184,26 @@ export function BatchUpdatePreviewModal({
           {summary.affectedRoomWarningCount > 0 && (
             <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5">
               <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div>
-                <b>Lưu ý phòng thi có dữ liệu vận hành:</b> Có <b>{summary.affectedRoomWarningCount}</b> phòng thi cũ đã
-                cấu hình giá phòng tùy chỉnh hoặc xác nhận đi phong bì bị thay đổi ngày/giờ/phòng. Dữ liệu cũ được giữ
-                nguyên không xóa — xem chi tiết ở tab <b>Cảnh báo &amp; Trùng lặp</b>.
+              <div className="space-y-1">
+                <div>
+                  <b>Phòng thi có xác nhận phong bì / giá phòng tùy chỉnh bị đổi lịch ({summary.affectedRoomWarningCount} phòng):</b>
+                </div>
+                <div className="flex flex-wrap gap-x-4 gap-y-0.5">
+                  {summary.autoMigratableRoomCount > 0 && (
+                    <span className="text-emerald-800 font-semibold">
+                      • <b>{summary.autoMigratableRoomCount}</b> phòng đổi nguyên phòng 1-1 —{' '}
+                      {migrateOperationalRooms
+                        ? 'sẽ tự động chuyển xác nhận phong bì & giá phòng sang lịch mới'
+                        : 'đang tắt tự động chuyển'}
+                    </span>
+                  )}
+                  {summary.manualReviewRoomCount > 0 && (
+                    <span className="text-rose-800 font-semibold">
+                      • <b>{summary.manualReviewRoomCount}</b> phòng cần rà soát thủ công (chuyển 1 phần / tách phòng /
+                      trùng phòng đích)
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           )}
@@ -199,23 +219,43 @@ export function BatchUpdatePreviewModal({
             </div>
           )}
 
-          {/* Controls: Include Inserts Toggle + Quick Search */}
+          {/* Controls: Include Inserts + Auto-Migrate Rooms Toggles + Quick Search */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-2xl p-3.5">
-            <label className="inline-flex items-center gap-2.5 text-xs font-bold text-slate-800 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={includeInserts}
-                disabled={isApplying}
-                onChange={(e) => onToggleIncludeInserts(e.target.checked)}
-                className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-              />
-              <span>
-                Thêm mới các dòng chưa có trong đợt thi
-                <span className="ml-1.5 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[11px]">
-                  +{summary.insertCount} bản ghi
+            <div className="flex flex-col gap-2">
+              <label className="inline-flex items-center gap-2.5 text-xs font-bold text-slate-800 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={includeInserts}
+                  disabled={isApplying}
+                  onChange={(e) => onToggleIncludeInserts(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                />
+                <span>
+                  Thêm mới các dòng chưa có trong đợt thi
+                  <span className="ml-1.5 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[11px]">
+                    +{summary.insertCount} bản ghi
+                  </span>
                 </span>
-              </span>
-            </label>
+              </label>
+
+              {summary.autoMigratableRoomCount > 0 && (
+                <label className="inline-flex items-center gap-2.5 text-xs font-bold text-slate-800 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={migrateOperationalRooms}
+                    disabled={isApplying}
+                    onChange={(e) => onToggleMigrateOperationalRooms(e.target.checked)}
+                    className="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                  />
+                  <span>
+                    Tự động chuyển xác nhận phong bì &amp; giá phòng (đổi 1-1)
+                    <span className="ml-1.5 px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 text-[11px]">
+                      {summary.autoMigratableRoomCount} phòng
+                    </span>
+                  </span>
+                </label>
+              )}
+            </div>
 
             <div className="relative w-full md:w-80">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -256,6 +296,7 @@ export function BatchUpdatePreviewModal({
               activeTab={activeTab}
               searchQuery={searchQuery}
               includeInserts={includeInserts}
+              migrateOperationalRooms={migrateOperationalRooms}
             />
           </div>
         </div>

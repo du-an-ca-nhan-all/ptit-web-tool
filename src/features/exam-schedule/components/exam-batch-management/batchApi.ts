@@ -95,7 +95,8 @@ export async function previewExamBatchUpdateApi(
 export async function applyExamBatchUpdateApi(
   file: File,
   batchCode: string,
-  includeInserts: boolean
+  includeInserts: boolean,
+  migrateOperationalRooms = true
 ): Promise<{
   ok: boolean;
   success?: boolean;
@@ -110,6 +111,7 @@ export async function applyExamBatchUpdateApi(
   formDataUpload.append('mode', 'update');
   formDataUpload.append('action', 'apply');
   formDataUpload.append('includeInserts', String(includeInserts));
+  formDataUpload.append('migrateOperationalRooms', String(migrateOperationalRooms));
 
   const res = await fetch('/api/exam-batches/import', {
     method: 'POST',

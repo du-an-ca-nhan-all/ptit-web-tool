@@ -265,3 +265,104 @@ test('explicit isPostponed column in CSV overrides existing postponement state a
   assert.equal(preview.updates.find((u) => u.maSV === 'B22DCCN001')!.after.isPostponed, false);
   assert.equal(preview.updates.find((u) => u.maSV === 'B22DCCN002')!.after.isPostponed, true);
 });
+
+test('roomMigrationPlanner classifies 1-1 room move as AUTO_MIGRATABLE and blocks partial move, 1->N split, target conflict, and N->1 merge', () => {
+  const existingRecords: ExistingExamRecordEntity[] = [
+    // Room 501 (2 students) -> BOTH move to 601 (1-1 safe!)
+    makeExistingRecord({ id: 1, maSV: 'SV01', mapThi: '501-NT', ngayThi: '09/01/2027', gioThi: '08g00' }),
+    makeExistingRecord({ id: 2, maSV: 'SV02', mapThi: '501-NT', ngayThi: '09/01/2027', gioThi: '08g00' }),
+    // Room 502 (2 students) -> ONLY 1 moves (partial -> MANUAL_REVIEW)
+    makeExistingRecord({ id: 3, maSV: 'SV03', mapThi: '502-NT', ngayThi: '09/01/2027', gioThi: '08g00' }),
+    makeExistingRecord({ id: 4, maSV: 'SV04', mapThi: '502-NT', ngayThi: '09/01/2027', gioThi: '08g00' }),
+    // Room 503 (2 students) -> split to 603A and 603B (1->N -> MANUAL_REVIEW)
+    makeExistingRecord({ id: 5, maSV: 'SV05', mapThi: '503-NT', ngayThi: '09/01/2027', gioThi: '08g00' }),
+    makeExistingRecord({ id: 6, maSV: 'SV06', mapThi: '503-NT', ngayThi: '09/01/2027', gioThi: '08g00' }),
+    // Room 504 (1 student) -> moves to 604 which ALREADY has an envelope confirmation (target conflict -> MANUAL_REVIEW)
+    makeExistingRecord({ id: 7, maSV: 'SV07', mapThi: '504-NT', ngayThi: '09/01/2027', gioThi: '08g00' }),
+    // Room 505 & Room 506 -> BOTH move 100% into 605 (N->1 collision -> BOTH MANUAL_REVIEW)
+    makeExistingRecord({ id: 8, maSV: 'SV08', mapThi: '505-NT', ngayThi: '09/01/2027', gioThi: '08g00' }),
+    makeExistingRecord({ id: 9, maSV: 'SV09', mapThi: '506-NT', ngayThi: '09/01/2027', gioThi: '08g00' }),
+  ];
+
+  const subj = 'Cấu trúc dữ liệu và giải thuật';
+  const makeEnv = (room: string, assignedClass: string): ExistingEnvelopeConfirmationEntity => ({
+    sessionId: `${room}|09/01/2027|08g00|${subj}`,
+    batchCode: '20252_TX',
+    room,
+    date: '09/01/2027',
+    time: '08g00',
+    subjectCode: 'INT1306',
+    subject: subj,
+    assignedClass,
+    assistantStudentName: 'SV Hỗ trợ',
+    customPrice: null,
+  });
+
+  const existingEnvelopeConfirmations: ExistingEnvelopeConfirmationEntity[] = [
+    makeEnv('501-NT', 'D25TXCN11-K'),
+    makeEnv('502-NT', 'D25TXCN11-K'),
+    makeEnv('503-NT', 'D25TXCN11-K'),
+    makeEnv('504-NT', 'D25TXCN11-K'),
+    makeEnv('604-NT', 'D25TXCN99-K'), // Already claimed target!
+    makeEnv('505-NT', 'D25TXCN11-K'),
+    makeEnv('506-NT', 'D25TXCN12-K'),
+  ];
+
+  const csv = [
+    'MaSV,NhomThi,MAPTHI,MaMH,TenMH,MaHTThi,NhomHoc,To thi,MaLop,NgayThi,GioThi,SoPhutThi',
+    // 501 -> 601 (same date/time, only room changed)
+    `SV01,01,601-NT,INT1306,${subj},TN,01,01,D22CQCN01-B,09/01/2027,08g00,60`,
+    `SV02,01,601-NT,INT1306,${subj},TN,01,01,D22CQCN01-B,09/01/2027,08g00,60`,
+    // 502 -> partial (SV03 moves, SV04 stays)
+    `SV03,01,602-NT,INT1306,${subj},TN,01,01,D22CQCN01-B,09/01/2027,08g00,60`,
+    `SV04,01,502-NT,INT1306,${subj},TN,01,01,D22CQCN01-B,09/01/2027,08g00,60`,
+    // 503 -> split 603A & 603B
+    `SV05,01,603A-NT,INT1306,${subj},TN,01,01,D22CQCN01-B,09/01/2027,08g00,60`,
+    `SV06,01,603B-NT,INT1306,${subj},TN,01,01,D22CQCN01-B,09/01/2027,08g00,60`,
+    // 504 -> 604 (occupied by D25TXCN99-K)
+    `SV07,01,604-NT,INT1306,${subj},TN,01,01,D22CQCN01-B,09/01/2027,08g00,60`,
+    // 505 & 506 -> both into 605 (N->1 collision)
+    `SV08,01,605-NT,INT1306,${subj},TN,01,01,D22CQCN01-B,09/01/2027,08g00,60`,
+    `SV09,01,605-NT,INT1306,${subj},TN,01,01,D22CQCN01-B,09/01/2027,08g00,60`,
+  ].join('\n');
+
+  const parsedCsv = parseExamBatchCsv(csv, '20252_TX', 'ĐHTX HK2 2025-2026');
+  const preview = computeExamBatchReimportPreview({
+    batchCode: '20252_TX',
+    batchName: 'ĐHTX HK2 2025-2026',
+    fileName: 'room-migration.csv',
+    parsedCsv,
+    existingRecords,
+    existingStudentMaSVs: new Set(existingRecords.map((r) => r.maSV)),
+    existingExamRooms: [],
+    existingEnvelopeConfirmations,
+  });
+
+  assert.equal(preview.summary.affectedRoomWarningCount, 6);
+  assert.equal(preview.summary.autoMigratableRoomCount, 1);
+  assert.equal(preview.summary.manualReviewRoomCount, 5);
+
+  const r501 = preview.affectedRooms.find((r) => r.mapThi === '501-NT')!;
+  assert.equal(r501.migrationStatus, 'AUTO_MIGRATABLE');
+  assert.equal(r501.targetMapThi, '601-NT');
+  assert.equal(r501.newEnvelopeSessionId, `601-NT|09/01/2027|08g00|${subj}`);
+  assert.equal(r501.dateOrTimeChanged, false);
+
+  const r502 = preview.affectedRooms.find((r) => r.mapThi === '502-NT')!;
+  assert.equal(r502.migrationStatus, 'MANUAL_REVIEW');
+  assert.match(r502.migrationBlockedReason || '', /phòng cũ vẫn còn 1 SV/);
+
+  const r503 = preview.affectedRooms.find((r) => r.mapThi === '503-NT')!;
+  assert.equal(r503.migrationStatus, 'MANUAL_REVIEW');
+  assert.match(r503.migrationBlockedReason || '', /tách sang 2 phòng/);
+
+  const r504 = preview.affectedRooms.find((r) => r.mapThi === '504-NT')!;
+  assert.equal(r504.migrationStatus, 'MANUAL_REVIEW');
+  assert.match(r504.migrationBlockedReason || '', /D25TXCN99-K/);
+
+  const r505 = preview.affectedRooms.find((r) => r.mapThi === '505-NT')!;
+  const r506 = preview.affectedRooms.find((r) => r.mapThi === '506-NT')!;
+  assert.equal(r505.migrationStatus, 'MANUAL_REVIEW');
+  assert.equal(r506.migrationStatus, 'MANUAL_REVIEW');
+  assert.match(r505.migrationBlockedReason || '', /cùng gộp vào phòng đích/);
+});

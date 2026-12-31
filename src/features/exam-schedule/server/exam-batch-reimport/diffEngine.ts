@@ -1,15 +1,14 @@
 import {
   buildExamCompositeKey,
   normalizeCleanText,
-  normalizeLowerKeyPart,
   normalizeUpperKeyPart,
 } from './keyNormalizer';
+import { buildOperationalRoomWarningsAndMigrations } from './roomMigrationPlanner';
 import type {
   ExamBatchReimportPreview,
   ExamDiffInsertItem,
   ExamDiffUnchangedItem,
   ExamDiffUpdateItem,
-  ExamOperationalRoomWarning,
   ExamScheduleFieldName,
   ExamScheduleSnapshot,
   ExistingEnvelopeConfirmationEntity,
@@ -74,109 +73,6 @@ function detectChangedFields(
   }
 
   return changed;
-}
-
-function matchesRoomSlot(
-  slot: { mapThi: string | null; ngayThi: string | null; gioThi: string | null; maMH: string | null; tenMH: string | null },
-  target: { room: string | null; date: string | null; time: string | null; maMH: string | null; tenMH: string | null }
-): boolean {
-  const slotRoom = normalizeUpperKeyPart(slot.mapThi);
-  const targetRoom = normalizeUpperKeyPart(target.room);
-  if (!slotRoom || !targetRoom || slotRoom !== targetRoom) return false;
-
-  const targetDate = normalizeCleanText(target.date);
-  if (targetDate && normalizeCleanText(slot.ngayThi) !== targetDate) return false;
-
-  const targetTime = normalizeCleanText(target.time);
-  if (targetTime && normalizeCleanText(slot.gioThi) !== targetTime) return false;
-
-  const targetMaMH = normalizeUpperKeyPart(target.maMH);
-  const slotMaMH = normalizeUpperKeyPart(slot.maMH);
-  if (targetMaMH && slotMaMH && targetMaMH !== slotMaMH) return false;
-
-  const targetTenMH = normalizeLowerKeyPart(target.tenMH);
-  const slotTenMH = normalizeLowerKeyPart(slot.tenMH);
-  if (!targetMaMH && targetTenMH && slotTenMH && targetTenMH !== slotTenMH) return false;
-
-  return true;
-}
-
-function buildOperationalRoomWarnings(
-  updates: ExamDiffUpdateItem[],
-  existingExamRooms: ExistingExamRoomEntity[],
-  existingEnvelopeConfirmations: ExistingEnvelopeConfirmationEntity[]
-): ExamOperationalRoomWarning[] {
-  const warningMap = new Map<string, ExamOperationalRoomWarning>();
-
-  for (const update of updates) {
-    const scheduleLocationChanged =
-      update.changedFields.includes('mapThi') ||
-      update.changedFields.includes('ngayThi') ||
-      update.changedFields.includes('gioThi');
-
-    if (!scheduleLocationChanged || !update.before.mapThi) continue;
-
-    const slot = {
-      mapThi: update.before.mapThi,
-      ngayThi: update.before.ngayThi,
-      gioThi: update.before.gioThi,
-      maMH: update.maMH,
-      tenMH: update.tenMH,
-    };
-
-    const matchedRoom = existingExamRooms.find((room) =>
-      matchesRoomSlot(slot, {
-        room: room.mapThi,
-        date: room.ngayThi,
-        time: room.gioThi,
-        maMH: room.maMH,
-        tenMH: room.tenMH,
-      })
-    );
-
-    const matchedEnvelope = existingEnvelopeConfirmations.find((env) =>
-      matchesRoomSlot(slot, {
-        room: env.room,
-        date: env.date,
-        time: env.time,
-        maMH: env.subjectCode,
-        tenMH: env.subject,
-      })
-    );
-
-    if (!matchedRoom && !matchedEnvelope) continue;
-
-    const warningKey = [
-      normalizeUpperKeyPart(update.before.mapThi),
-      normalizeCleanText(update.before.ngayThi) || '',
-      normalizeCleanText(update.before.gioThi) || '',
-      normalizeUpperKeyPart(update.maMH) || normalizeLowerKeyPart(update.tenMH),
-    ].join('|');
-
-    const existingWarning = warningMap.get(warningKey);
-    if (existingWarning) {
-      existingWarning.affectedStudentCount += 1;
-    } else {
-      warningMap.set(warningKey, {
-        mapThi: update.before.mapThi,
-        ngayThi: update.before.ngayThi,
-        gioThi: update.before.gioThi,
-        maMH: update.maMH,
-        tenMH: update.tenMH,
-        hasCustomPrice: Boolean(matchedRoom || matchedEnvelope?.customPrice),
-        customPrice: matchedRoom?.customPrice ?? matchedEnvelope?.customPrice ?? null,
-        hasEnvelopeConfirmation: Boolean(matchedEnvelope),
-        assignedClass: matchedEnvelope?.assignedClass ?? null,
-        affectedStudentCount: 1,
-      });
-    }
-  }
-
-  return Array.from(warningMap.values()).sort((a, b) =>
-    `${a.ngayThi || ''}${a.gioThi || ''}${a.mapThi}`.localeCompare(
-      `${b.ngayThi || ''}${b.gioThi || ''}${b.mapThi}`
-    )
-  );
 }
 
 export function computeExamBatchReimportPreview({
@@ -309,11 +205,17 @@ export function computeExamBatchReimportPreview({
     }
   }
 
-  const affectedRooms = buildOperationalRoomWarnings(
+  const affectedRooms = buildOperationalRoomWarningsAndMigrations({
     updates,
+    existingRecords,
     existingExamRooms,
-    existingEnvelopeConfirmations
-  );
+    existingEnvelopeConfirmations,
+  });
+
+  const autoMigratableRoomCount = affectedRooms.filter(
+    (r) => r.migrationStatus === 'AUTO_MIGRATABLE'
+  ).length;
+  const manualReviewRoomCount = affectedRooms.length - autoMigratableRoomCount;
 
   return {
     batchCode: cleanBatchCode,
@@ -328,6 +230,8 @@ export function computeExamBatchReimportPreview({
       csvDuplicateCount: parsedCsv.totalCsvDuplicateRowsSkipped,
       legacyMergeCount,
       affectedRoomWarningCount: affectedRooms.length,
+      autoMigratableRoomCount,
+      manualReviewRoomCount,
     },
     updates,
     inserts,
