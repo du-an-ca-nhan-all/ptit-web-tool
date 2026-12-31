@@ -8,6 +8,7 @@ import { BatchHeaderAndStats } from './exam-batch-management/BatchHeaderAndStats
 import { BatchCard } from './exam-batch-management/BatchCard';
 import { BatchCreateEditModal } from './exam-batch-management/BatchCreateEditModal';
 import { BatchImportModal } from './exam-batch-management/BatchImportModal';
+import { BatchUpdatePreviewModal } from './exam-batch-management/BatchUpdatePreviewModal';
 import { BatchDeleteModal } from './exam-batch-management/BatchDeleteModal';
 
 export default function ExamBatchManagement({
@@ -38,6 +39,11 @@ export default function ExamBatchManagement({
     setImportMode,
     isImporting,
     importProgressText,
+    updatePreview,
+    includeInserts,
+    setIncludeInserts,
+    isApplyingUpdate,
+    applyUpdateError,
     deletingBatch,
     setDeletingBatch,
     deleteRecordsOption,
@@ -49,6 +55,9 @@ export default function ExamBatchManagement({
     handleDeleteBatch,
     handleDownloadSampleCSV,
     handleImportCSV,
+    handleBackFromPreview,
+    handleCancelUpdatePreview,
+    handleConfirmApplyUpdate,
     openCreateModal,
     openEditModal,
     openImportModal,
@@ -147,7 +156,7 @@ export default function ExamBatchManagement({
 
       {/* MODAL 2: IMPORT CSV SPECIFIC TO BATCH */}
       <BatchImportModal
-        importingBatch={importingBatch}
+        importingBatch={updatePreview ? null : importingBatch}
         selectedFile={selectedFile}
         importMode={importMode}
         isImporting={isImporting}
@@ -157,6 +166,18 @@ export default function ExamBatchManagement({
         onDownloadSampleCsv={handleDownloadSampleCSV}
         onClose={() => setImportingBatch(null)}
         onSubmit={handleImportCSV}
+      />
+
+      {/* MODAL 2B: BEFORE/AFTER PREVIEW MODAL FOR COMPOSITE-KEY UPDATE */}
+      <BatchUpdatePreviewModal
+        preview={updatePreview}
+        includeInserts={includeInserts}
+        isApplying={isApplyingUpdate}
+        error={applyUpdateError}
+        onToggleIncludeInserts={setIncludeInserts}
+        onBack={handleBackFromPreview}
+        onCancel={handleCancelUpdatePreview}
+        onConfirmApply={handleConfirmApplyUpdate}
       />
 
       {/* MODAL 3: DELETE BATCH CONFIRMATION */}

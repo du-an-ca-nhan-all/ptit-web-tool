@@ -11,6 +11,7 @@ import { handleSetActiveBatch, handleToggleBatch } from './route/statusActions';
 const examBatchPostSchema = z.object({
   action: z.string().optional(),
   code: z.unknown().optional(),
+  newCode: z.unknown().optional(),
   name: z.unknown().optional(),
   semester: z.unknown().optional(),
   academicYear: z.unknown().optional(),

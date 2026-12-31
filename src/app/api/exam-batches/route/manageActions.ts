@@ -64,29 +64,113 @@ export async function handleCreateBatch({ req, authUser, body }: ExamBatchAction
 }
 
 export async function handleUpdateBatch({ req, authUser, body }: ExamBatchActionContext) {
-  const { code, name, semester, academicYear, startDate, endDate, description, isActive } = body;
+  const { code, newCode, name, semester, academicYear, startDate, endDate, description, isActive } = body;
 
   if (!code) {
     return NextResponse.json({ error: 'Mã đợt thi (code) là bắt buộc' }, { status: 400 });
   }
 
-  const cleanCode = String(code).trim().toUpperCase();
+  const oldCode = String(code).trim().toUpperCase();
+  const requestedNewCode =
+    newCode !== undefined && newCode !== null ? String(newCode).trim().toUpperCase() : oldCode;
+  const targetCode = requestedNewCode || oldCode;
 
-  if (isActive) {
-    await prisma.examBatch.updateMany({ data: { isActive: false } });
+  const existingBatch = await prisma.examBatch.findUnique({ where: { code: oldCode } });
+  if (!existingBatch) {
+    return NextResponse.json({ error: `Không tìm thấy đợt thi ${oldCode}` }, { status: 404 });
   }
 
-  const updated = await prisma.examBatch.update({
-    where: { code: cleanCode },
-    data: {
-      name: name ? String(name).trim() : undefined,
-      semester: semester !== undefined ? String(semester).trim() : undefined,
-      academicYear: academicYear !== undefined ? String(academicYear).trim() : undefined,
-      startDate: startDate !== undefined ? String(startDate).trim() : undefined,
-      endDate: endDate !== undefined ? String(endDate).trim() : undefined,
-      description: description !== undefined ? String(description).trim() : undefined,
-      isActive: isActive !== undefined ? !!isActive : undefined,
-    },
+  const isRenamingCode = targetCode !== oldCode;
+  if (isRenamingCode) {
+    const conflict = await prisma.examBatch.findUnique({ where: { code: targetCode } });
+    if (conflict) {
+      return NextResponse.json(
+        { error: `Mã đợt thi "${targetCode}" đã tồn tại ở một đợt thi khác` },
+        { status: 400 }
+      );
+    }
+  }
+
+  const updateFields = {
+    ...(isRenamingCode ? { code: targetCode } : {}),
+    name: name ? String(name).trim() : undefined,
+    semester: semester !== undefined ? (semester ? String(semester).trim() : null) : undefined,
+    academicYear:
+      academicYear !== undefined ? (academicYear ? String(academicYear).trim() : null) : undefined,
+    startDate: startDate !== undefined ? (startDate ? String(startDate).trim() : null) : undefined,
+    endDate: endDate !== undefined ? (endDate ? String(endDate).trim() : null) : undefined,
+    description:
+      description !== undefined ? (description ? String(description).trim() : null) : undefined,
+    isActive: isActive !== undefined ? !!isActive : undefined,
+  };
+
+  const { updated, cascadedCounts } = await prisma.$transaction(async (tx) => {
+    if (isActive) {
+      await tx.examBatch.updateMany({
+        where: { code: { not: oldCode } },
+        data: { isActive: false },
+      });
+    }
+
+    // PostgreSQL FK ExamRecord.batchCode -> ExamBatch.code has ON UPDATE CASCADE
+    const updatedBatch = await tx.examBatch.update({
+      where: { code: oldCode },
+      data: updateFields,
+    });
+
+    const isRenamingName = updatedBatch.name !== existingBatch.name;
+
+    if (!isRenamingCode && !isRenamingName) {
+      return {
+        updated: updatedBatch,
+        cascadedCounts: null as null | {
+          examRecords: number;
+          examRooms: number;
+          envelopeConfirmations: number;
+          reviewRegistrations: number;
+        },
+      };
+    }
+
+    // Sync maDotThi / tenDotThi on ExamRecord + cascade batchCode to all related non-FK tables
+    const examRecordUpdateData: { maDotThi?: string; tenDotThi?: string } = {};
+    if (isRenamingCode) examRecordUpdateData.maDotThi = targetCode;
+    if (isRenamingName) examRecordUpdateData.tenDotThi = updatedBatch.name;
+
+    const [examRecordsRes, examRoomsRes, envelopeRes, reviewRegRes] = await Promise.all([
+      tx.examRecord.updateMany({
+        where: { batchCode: targetCode },
+        data: examRecordUpdateData,
+      }),
+      isRenamingCode
+        ? tx.examRoom.updateMany({
+            where: { batchCode: oldCode },
+            data: { batchCode: targetCode },
+          })
+        : Promise.resolve({ count: 0 }),
+      isRenamingCode
+        ? tx.roomEnvelopeConfirmation.updateMany({
+            where: { batchCode: oldCode },
+            data: { batchCode: targetCode },
+          })
+        : Promise.resolve({ count: 0 }),
+      isRenamingCode
+        ? tx.examReviewRegistration.updateMany({
+            where: { batchCode: oldCode },
+            data: { batchCode: targetCode },
+          })
+        : Promise.resolve({ count: 0 }),
+    ]);
+
+    return {
+      updated: updatedBatch,
+      cascadedCounts: {
+        examRecords: examRecordsRes.count,
+        examRooms: examRoomsRes.count,
+        envelopeConfirmations: envelopeRes.count,
+        reviewRegistrations: reviewRegRes.count,
+      },
+    };
   });
 
   await logActivity({
@@ -96,17 +180,30 @@ export async function handleUpdateBatch({ req, authUser, body }: ExamBatchAction
     userRole: authUser.role,
     action: 'UPDATE_BATCH',
     targetType: 'EXAM_BATCH',
-    targetId: cleanCode,
-    description: `Cập nhật thông tin đợt thi: ${updated.name} (${cleanCode})`,
-    metadata: { cleanCode, name, semester, academicYear, isActive },
+    targetId: targetCode,
+    description: isRenamingCode
+      ? `Cập nhật đợt thi ${updated.name} và đổi mã đợt ${oldCode} → ${targetCode} (đồng bộ ${cascadedCounts?.examRecords ?? 0} lịch thi, ${cascadedCounts?.examRooms ?? 0} phòng thi, ${cascadedCounts?.envelopeConfirmations ?? 0} xác nhận phong bì)`
+      : `Cập nhật thông tin đợt thi: ${updated.name} (${oldCode})`,
+    metadata: {
+      oldCode,
+      newCode: targetCode,
+      name,
+      semester,
+      academicYear,
+      isActive,
+      cascadedCounts,
+    },
   });
 
   revalidateExamBatchCaches();
 
   return NextResponse.json({
     success: true,
-    message: `Đã cập nhật thông tin đợt thi ${updated.name}`,
+    message: isRenamingCode
+      ? `Đã cập nhật đợt thi "${updated.name}" và đồng bộ mã đợt ${oldCode} → ${targetCode}`
+      : `Đã cập nhật thông tin đợt thi ${updated.name}`,
     batch: updated,
+    cascadedCounts,
   });
 }
 

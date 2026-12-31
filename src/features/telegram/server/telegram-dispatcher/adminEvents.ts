@@ -60,6 +60,11 @@ export async function dispatchExamBatchImportedToAdmin(params: {
   adminUsername: string;
   totalRecords: number;
   totalStudents: number;
+  mode?: string;
+  updatedCount?: number;
+  insertedCount?: number;
+  unchangedCount?: number;
+  affectedRoomWarningCount?: number;
 }) {
   try {
     const adminConfig = await getTelegramAdminConfig();
@@ -73,7 +78,19 @@ export async function dispatchExamBatchImportedToAdmin(params: {
     }
 
     const nowVN = getVietnamTime();
-    const messageHtml = `📥 <b>[THÔNG BÁO] IMPORT ĐỢT THI MỚI THÀNH CÔNG</b>\n━━━━━━━━━━━━━━━━━━━━━━━━━\n🏷️ Đợt thi: <b>${params.batchName}</b> (<code>${params.batchCode}</code>)\n👤 Người import: <b>${params.adminUsername}</b> (Admin)\n📊 Tổng số bản ghi thi: <b>${params.totalRecords.toLocaleString('vi-VN')}</b>\n👥 Tổng số sinh viên liên quan: <b>${params.totalStudents.toLocaleString('vi-VN')}</b> sinh viên\n━━━━━━━━━━━━━━━━━━━━━━━━━\n⏰ <i>Thời gian: ${nowVN.toLocaleTimeString('vi-VN')} - ${nowVN.toLocaleDateString('vi-VN')}</i>\n🛡️ <i>PTIT EduSync System Notice</i>`;
+    const isUpdateMode = params.mode === 'update';
+    const title = isUpdateMode
+      ? 'CẬP NHẬT LỊCH THI THEO KHÓA GỘP THÀNH CÔNG'
+      : 'IMPORT ĐỢT THI MỚI THÀNH CÔNG';
+    const breakdownLines = isUpdateMode
+      ? `\n🔄 Bản ghi cập nhật: <b>${(params.updatedCount ?? 0).toLocaleString('vi-VN')}</b>\n➕ Bản ghi thêm mới: <b>${(params.insertedCount ?? 0).toLocaleString('vi-VN')}</b>\n➖ Bản ghi giữ nguyên: <b>${(params.unchangedCount ?? 0).toLocaleString('vi-VN')}</b>${
+          (params.affectedRoomWarningCount ?? 0) > 0
+            ? `\n⚠️ Phòng thi có dữ liệu vận hành bị ảnh hưởng: <b>${params.affectedRoomWarningCount}</b>`
+            : ''
+        }`
+      : '';
+
+    const messageHtml = `📥 <b>[THÔNG BÁO] ${title}</b>\n━━━━━━━━━━━━━━━━━━━━━━━━━\n🏷️ Đợt thi: <b>${params.batchName}</b> (<code>${params.batchCode}</code>)\n👤 Người thực hiện: <b>${params.adminUsername}</b> (Admin)\n📊 Tổng số bản ghi xử lý: <b>${params.totalRecords.toLocaleString('vi-VN')}</b>${breakdownLines}\n👥 Sinh viên bị ảnh hưởng: <b>${params.totalStudents.toLocaleString('vi-VN')}</b> sinh viên\n━━━━━━━━━━━━━━━━━━━━━━━━━\n⏰ <i>Thời gian: ${nowVN.toLocaleTimeString('vi-VN')} - ${nowVN.toLocaleDateString('vi-VN')}</i>\n🛡️ <i>PTIT EduSync System Notice</i>`;
 
     const sendRes = await sendTelegramMessage({
       botToken: effectiveToken,

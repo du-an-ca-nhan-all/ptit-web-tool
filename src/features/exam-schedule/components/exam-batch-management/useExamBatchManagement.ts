@@ -1,8 +1,20 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { ExamBatchItem } from '../../types/exam.types';
 import { downloadExamBatchSampleCsv } from '../../utils/examSampleCsv';
-import { fetchExamBatchesApi, importExamBatchCsvApi, postExamBatchActionApi } from './batchApi';
-import { BatchFormData, BatchToast, EMPTY_BATCH_FORM_DATA, ImportMode } from './types';
+import {
+  applyExamBatchUpdateApi,
+  fetchExamBatchesApi,
+  importExamBatchCsvApi,
+  postExamBatchActionApi,
+  previewExamBatchUpdateApi,
+} from './batchApi';
+import {
+  BatchFormData,
+  BatchToast,
+  EMPTY_BATCH_FORM_DATA,
+  ExamBatchReimportPreview,
+  ImportMode,
+} from './types';
 
 interface UseExamBatchManagementParams {
   initialBatches?: ExamBatchItem[];
@@ -29,11 +41,15 @@ export function useExamBatchManagement({ initialBatches, onBatchChanged }: UseEx
   const [formData, setFormData] = useState<BatchFormData>(EMPTY_BATCH_FORM_DATA);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Form states for Import CSV
+  // Form states for Import CSV & Update Preview
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [importMode, setImportMode] = useState<ImportMode>('replace');
   const [isImporting, setIsImporting] = useState(false);
   const [importProgressText, setImportProgressText] = useState('');
+  const [updatePreview, setUpdatePreview] = useState<ExamBatchReimportPreview | null>(null);
+  const [includeInserts, setIncludeInserts] = useState(true);
+  const [isApplyingUpdate, setIsApplyingUpdate] = useState(false);
+  const [applyUpdateError, setApplyUpdateError] = useState<string | null>(null);
 
   const showToast = (text: string, type: 'success' | 'error' = 'success') => {
     setToast({ text, type });
@@ -137,12 +153,18 @@ export function useExamBatchManagement({ initialBatches, onBatchChanged }: UseEx
     setIsSubmitting(true);
     try {
       const isEdit = Boolean(editingBatch);
+      const cleanCode = formData.code.trim().toUpperCase();
       const data = await postExamBatchActionApi({
         action: isEdit ? 'UPDATE' : 'CREATE',
-        ...(isEdit && editingBatch ? { code: editingBatch.code } : {}),
+        ...(isEdit && editingBatch
+          ? {
+              code: editingBatch.code,
+              newCode: cleanCode || editingBatch.code,
+            }
+          : {
+              ...(cleanCode ? { code: cleanCode } : {}),
+            }),
         name: formData.name.trim(),
-        startDate: formData.startDate.trim() || null,
-        endDate: formData.endDate.trim() || null,
         description: formData.description.trim() || null,
         isActive: formData.isActive,
       });
@@ -152,6 +174,9 @@ export function useExamBatchManagement({ initialBatches, onBatchChanged }: UseEx
         setIsCreateModalOpen(false);
         setEditingBatch(null);
         fetchBatches();
+        if (onBatchChanged && data.batch) {
+          onBatchChanged(data.batch);
+        }
       } else {
         showToast(data.error || 'Không thể lưu đợt thi', 'error');
       }
@@ -194,7 +219,7 @@ export function useExamBatchManagement({ initialBatches, onBatchChanged }: UseEx
     showToast(`Đã tải xuống tệp mẫu "${fileName}"`);
   };
 
-  // Handle CSV Import
+  // Handle CSV Import (direct for replace/append, preview-first for update)
   const handleImportCSV = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!importingBatch || !selectedFile) {
@@ -203,9 +228,22 @@ export function useExamBatchManagement({ initialBatches, onBatchChanged }: UseEx
     }
 
     setIsImporting(true);
-    setImportProgressText('Đang tải tệp lên và phân tích lịch thi...');
+    setApplyUpdateError(null);
 
     try {
+      if (importMode === 'update') {
+        setImportProgressText('Đang phân tích và đối chiếu khóa gộp lịch thi (chưa ghi dữ liệu)...');
+        const previewRes = await previewExamBatchUpdateApi(selectedFile, importingBatch.code);
+        if (previewRes.ok && previewRes.success && previewRes.preview) {
+          setUpdatePreview(previewRes.preview);
+          setIncludeInserts(true);
+        } else {
+          showToast(previewRes.error || 'Không thể phân tích tệp CSV xem trước', 'error');
+        }
+        return;
+      }
+
+      setImportProgressText('Đang tải tệp lên và phân tích lịch thi...');
       const data = await importExamBatchCsvApi(selectedFile, importingBatch.code, importMode);
       if (data.ok && data.success) {
         showToast(data.message || `Đã nạp ${data.totalRecords} bản ghi thi vào đợt ${importingBatch.name}`);
@@ -215,11 +253,51 @@ export function useExamBatchManagement({ initialBatches, onBatchChanged }: UseEx
       } else {
         showToast(data.error || 'Có lỗi xảy ra khi nạp tệp CSV', 'error');
       }
-    } catch (err) {
+    } catch {
       showToast('Lỗi khi tải tệp CSV lên máy chủ', 'error');
     } finally {
       setIsImporting(false);
       setImportProgressText('');
+    }
+  };
+
+  const handleBackFromPreview = () => {
+    setUpdatePreview(null);
+    setApplyUpdateError(null);
+  };
+
+  const handleCancelUpdatePreview = () => {
+    setUpdatePreview(null);
+    setApplyUpdateError(null);
+    setImportingBatch(null);
+    setSelectedFile(null);
+  };
+
+  const handleConfirmApplyUpdate = async () => {
+    if (!importingBatch || !selectedFile || !updatePreview) return;
+    setIsApplyingUpdate(true);
+    setApplyUpdateError(null);
+
+    try {
+      const res = await applyExamBatchUpdateApi(selectedFile, importingBatch.code, includeInserts);
+      if (res.ok && res.success) {
+        const s = res.summary;
+        const detailSuffix =
+          s && s.affectedRoomWarningCount > 0
+            ? ` (Lưu ý: ${s.affectedRoomWarningCount} phòng có dữ liệu vận hành bị ảnh hưởng)`
+            : '';
+        showToast(`${res.message || 'Đã cập nhật lịch thi thành công'}${detailSuffix}`);
+        setUpdatePreview(null);
+        setImportingBatch(null);
+        setSelectedFile(null);
+        fetchBatches();
+      } else {
+        setApplyUpdateError(res.error || 'Không thể áp dụng cập nhật lịch thi');
+      }
+    } catch {
+      setApplyUpdateError('Lỗi kết nối máy chủ khi áp dụng cập nhật');
+    } finally {
+      setIsApplyingUpdate(false);
     }
   };
 
@@ -232,9 +310,8 @@ export function useExamBatchManagement({ initialBatches, onBatchChanged }: UseEx
   const openEditModal = (batch: ExamBatchItem) => {
     setEditingBatch(batch);
     setFormData({
+      code: batch.code,
       name: batch.name,
-      startDate: batch.startDate || '',
-      endDate: batch.endDate || '',
       description: batch.description || '',
       isActive: batch.isActive,
     });
@@ -244,6 +321,10 @@ export function useExamBatchManagement({ initialBatches, onBatchChanged }: UseEx
   const openImportModal = (batch: ExamBatchItem) => {
     setImportingBatch(batch);
     setSelectedFile(null);
+    setUpdatePreview(null);
+    setApplyUpdateError(null);
+    setIncludeInserts(true);
+    setImportMode((batch.totalRecords ?? 0) > 0 ? 'update' : 'replace');
   };
 
   const openDeleteModal = (batch: ExamBatchItem) => {
@@ -274,6 +355,11 @@ export function useExamBatchManagement({ initialBatches, onBatchChanged }: UseEx
     setImportMode,
     isImporting,
     importProgressText,
+    updatePreview,
+    includeInserts,
+    setIncludeInserts,
+    isApplyingUpdate,
+    applyUpdateError,
     deletingBatch,
     setDeletingBatch,
     deleteRecordsOption,
@@ -285,6 +371,9 @@ export function useExamBatchManagement({ initialBatches, onBatchChanged }: UseEx
     handleDeleteBatch,
     handleDownloadSampleCSV,
     handleImportCSV,
+    handleBackFromPreview,
+    handleCancelUpdatePreview,
+    handleConfirmApplyUpdate,
     openCreateModal,
     openEditModal,
     openImportModal,

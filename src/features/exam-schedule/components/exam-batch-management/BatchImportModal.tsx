@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Upload, Download, FileSpreadsheet, X } from 'lucide-react';
+import { Download, Eye, FileSpreadsheet, RefreshCw, Upload, X } from 'lucide-react';
 import { ExamBatchItem } from '../../types/exam.types';
 import { ImportMode } from './types';
 
@@ -11,7 +11,7 @@ interface BatchImportModalProps {
   importMode: ImportMode;
   isImporting: boolean;
   importProgressText: string;
-  onSelectFile: (file: File) => void;
+  onSelectFile: (file: File | null) => void;
   onImportModeChange: (mode: ImportMode) => void;
   onDownloadSampleCsv: (batch: ExamBatchItem) => void;
   onClose: () => void;
@@ -32,14 +32,16 @@ export function BatchImportModal({
 }: BatchImportModalProps) {
   if (!importingBatch) return null;
 
+  const isUpdateMode = importMode === 'update';
+
   return (
     <div
       className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in duration-200"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !isImporting) onClose();
       }}
     >
-      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200">
+      <div className="bg-white rounded-3xl shadow-2xl w-full max-w-xl overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200">
         {/* Header */}
         <div className="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 text-white flex items-center justify-between">
           <div>
@@ -51,8 +53,10 @@ export function BatchImportModal({
             </p>
           </div>
           <button
+            type="button"
+            disabled={isImporting}
             onClick={onClose}
-            className="p-1.5 text-white/80 hover:text-white hover:bg-white/20 rounded-full transition-colors cursor-pointer"
+            className="p-1.5 text-white/80 hover:text-white hover:bg-white/20 rounded-full transition-colors cursor-pointer disabled:opacity-40"
           >
             <X className="w-5 h-5" />
           </button>
@@ -84,7 +88,7 @@ export function BatchImportModal({
               <span className="text-xs text-slate-400 mt-1">
                 {selectedFile
                   ? `${(selectedFile.size / 1024).toFixed(1)} KB`
-                  : 'Định dạng chuẩn PTIT với các cột MaSV, MAPTHI, MaMH, TenMH, NgayThi...'}
+                  : 'Định dạng chuẩn PTIT với các cột MaSV, MAPTHI, MaMH, TenMH, NgayThi, GioThi...'}
               </span>
               <input
                 type="file"
@@ -99,57 +103,91 @@ export function BatchImportModal({
             </label>
           </div>
 
-          {/* Import Mode Radio */}
+          {/* Import Mode Selector (3 Modes) */}
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
               Chế độ nạp dữ liệu
             </label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col gap-2.5">
+              {/* Mode 3: Update by 9-field composite key with Before/After preview */}
               <label
                 className={`p-3.5 rounded-xl border flex flex-col gap-1 cursor-pointer transition-all ${
-                  importMode === 'replace'
-                    ? 'bg-blue-50/80 border-blue-400 text-blue-900 ring-2 ring-blue-400/20'
+                  importMode === 'update'
+                    ? 'bg-emerald-50/80 border-emerald-400 text-emerald-950 ring-2 ring-emerald-400/20'
                     : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                 }`}
               >
-                <div className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="importMode"
-                    value="replace"
-                    checked={importMode === 'replace'}
-                    onChange={() => onImportModeChange('replace')}
-                    className="text-blue-600"
-                  />
-                  <span className="text-xs font-black">Ghi Đè (Replace)</span>
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name="importMode"
+                      value="update"
+                      checked={importMode === 'update'}
+                      onChange={() => onImportModeChange('update')}
+                      className="text-emerald-600"
+                    />
+                    <RefreshCw className="w-3.5 h-3.5 text-emerald-600" />
+                    <span className="text-xs font-black">Cập Nhật Theo Khóa Gộp (Update)</span>
+                  </div>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                    <Eye className="w-3 h-3" /> Xem trước Trước → Sau
+                  </span>
                 </div>
-                <span className="text-[11px] text-slate-500 pl-5">
-                  Xóa toàn bộ lịch thi cũ của đợt này trước khi nạp
+                <span className="text-[11px] text-slate-600 pl-5 leading-relaxed">
+                  Đối chiếu theo khóa gộp (maSV, maMH, tenMH, maHTThi, nhomHoc, toThi, maLopMH) trong đợt thi đang chọn
+                  (giữ nguyên mã đợt thi đang cấu hình, không đối chiếu hay sửa batchCode/maDotThi từ file) để cập nhật
+                  ngày, giờ, phòng thi bị thay đổi và mở hộp thoại xem trước trước khi áp dụng.
                 </span>
               </label>
 
-              <label
-                className={`p-3.5 rounded-xl border flex flex-col gap-1 cursor-pointer transition-all ${
-                  importMode === 'append'
-                    ? 'bg-blue-50/80 border-blue-400 text-blue-900 ring-2 ring-blue-400/20'
-                    : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                }`}
-              >
-                <div className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="importMode"
-                    value="append"
-                    checked={importMode === 'append'}
-                    onChange={() => onImportModeChange('append')}
-                    className="text-blue-600"
-                  />
-                  <span className="text-xs font-black">Bổ Sung (Append)</span>
-                </div>
-                <span className="text-[11px] text-slate-500 pl-5">
-                  Giữ nguyên dữ liệu hiện có và thêm các bản ghi mới
-                </span>
-              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <label
+                  className={`p-3.5 rounded-xl border flex flex-col gap-1 cursor-pointer transition-all ${
+                    importMode === 'append'
+                      ? 'bg-blue-50/80 border-blue-400 text-blue-900 ring-2 ring-blue-400/20'
+                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name="importMode"
+                      value="append"
+                      checked={importMode === 'append'}
+                      onChange={() => onImportModeChange('append')}
+                      className="text-blue-600"
+                    />
+                    <span className="text-xs font-black">Bổ Sung (Append)</span>
+                  </div>
+                  <span className="text-[11px] text-slate-500 pl-5">
+                    Giữ nguyên dữ liệu hiện có và chỉ thêm các bản ghi chưa tồn tại
+                  </span>
+                </label>
+
+                <label
+                  className={`p-3.5 rounded-xl border flex flex-col gap-1 cursor-pointer transition-all ${
+                    importMode === 'replace'
+                      ? 'bg-rose-50/70 border-rose-400 text-rose-950 ring-2 ring-rose-400/20'
+                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="radio"
+                      name="importMode"
+                      value="replace"
+                      checked={importMode === 'replace'}
+                      onChange={() => onImportModeChange('replace')}
+                      className="text-rose-600"
+                    />
+                    <span className="text-xs font-black">Ghi Đè (Replace)</span>
+                  </div>
+                  <span className="text-[11px] text-slate-500 pl-5">
+                    Xóa toàn bộ lịch thi cũ của đợt này trước khi nạp mới
+                  </span>
+                </label>
+              </div>
             </div>
           </div>
 
@@ -167,17 +205,27 @@ export function BatchImportModal({
               type="button"
               disabled={isImporting}
               onClick={onClose}
-              className="px-4 py-2.5 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
+              className="px-4 py-2.5 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
             >
               Hủy
             </button>
             <button
               type="submit"
               disabled={!selectedFile || isImporting}
-              className="px-5 py-2.5 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors cursor-pointer shadow-md shadow-blue-200 disabled:opacity-50 flex items-center gap-1.5"
+              className={`px-5 py-2.5 text-xs font-bold text-white rounded-xl transition-colors cursor-pointer shadow-md disabled:opacity-50 flex items-center gap-1.5 ${
+                isUpdateMode
+                  ? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200'
+                  : 'bg-blue-600 hover:bg-blue-700 shadow-blue-200'
+              }`}
             >
-              <Upload className="w-4 h-4" />
-              {isImporting ? 'Đang Import...' : 'Bắt Đầu Import CSV'}
+              {isUpdateMode ? <Eye className="w-4 h-4" /> : <Upload className="w-4 h-4" />}
+              {isImporting
+                ? isUpdateMode
+                  ? 'Đang phân tích...'
+                  : 'Đang Import...'
+                : isUpdateMode
+                ? 'Phân Tích & Xem Trước Thay Đổi'
+                : 'Bắt Đầu Import CSV'}
             </button>
           </div>
         </form>
