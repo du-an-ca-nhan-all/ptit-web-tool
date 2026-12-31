@@ -150,6 +150,15 @@ export interface TelegramSyncStatus {
   botUsername?: string | null;
 }
 
+export interface ChatbotConnectionStatus {
+  hasActiveKey: boolean;
+  isConnected: boolean;
+  connectedPlatforms: Array<'TELEGRAM' | 'ZALO'>;
+  telegramConnected: boolean;
+  zaloConnected: boolean;
+  lastInteractionAt?: string | null;
+}
+
 export interface TimetableSubjectProgressSummary {
   subjectCode: string;
   subjectName: string;
@@ -259,6 +268,7 @@ export interface DashboardData {
   lmsAccountStatus?: ExternalAccountStatus;
   slinkAccountStatus?: ExternalAccountStatus;
   telegramStatus: TelegramSyncStatus;
+  chatbotStatus?: ChatbotConnectionStatus;
   activeAnnouncements: AnnouncementItem[];
   activeBatch?: ExamBatchItem | null;
 }

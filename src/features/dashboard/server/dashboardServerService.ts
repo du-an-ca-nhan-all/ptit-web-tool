@@ -40,6 +40,14 @@ export async function getDashboardData(
         slinkGradeRecord: true,
         telegramConfig: true,
         externalAccounts: true,
+        chatbotApiKeys: {
+          where: { status: 'ACTIVE' },
+          select: { id: true, status: true },
+        },
+        chatbotChannelLinks: {
+          where: { isActive: true },
+          select: { platform: true, isActive: true, lastInteractionAt: true },
+        },
       },
     }),
     prisma.examBatch.findFirst({
@@ -138,13 +146,20 @@ export async function getDashboardData(
     qldttxAccount,
   });
   const timetableSummary = buildTimetableSummary(timetableRes, now);
-  const { externalAccountStatus, lmsAccountStatus, slinkAccountStatus, telegramStatus } =
-    buildAccountStatuses({
-      qldttxAccount,
-      lmsAccount,
-      slinkAccount,
-      telConfig: user.telegramConfig,
-    });
+  const {
+    externalAccountStatus,
+    lmsAccountStatus,
+    slinkAccountStatus,
+    telegramStatus,
+    chatbotStatus,
+  } = buildAccountStatuses({
+    qldttxAccount,
+    lmsAccount,
+    slinkAccount,
+    telConfig: user.telegramConfig,
+    chatbotApiKeys: user.chatbotApiKeys,
+    chatbotChannelLinks: user.chatbotChannelLinks,
+  });
   const lmsSummary = buildLmsSummary(lmsAccount, lmsData);
 
   // Student Monitor Flow Summary (Nếu SV được cấu hình Flow theo Lớp trưởng)
@@ -180,6 +195,7 @@ export async function getDashboardData(
     lmsAccountStatus,
     slinkAccountStatus,
     telegramStatus,
+    chatbotStatus,
     activeAnnouncements,
     activeBatch: mapActiveBatch(activeBatch),
   };

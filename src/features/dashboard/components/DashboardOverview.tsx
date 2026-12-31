@@ -86,6 +86,7 @@ export default function DashboardOverview({
         lmsAccountStatus={data.lmsAccountStatus}
         slinkAccountStatus={data.slinkAccountStatus}
         telegramStatus={data.telegramStatus}
+        chatbotStatus={data.chatbotStatus}
         activeBatchName={data.activeBatch?.name}
         onRefresh={refresh}
         isLoading={isLoading}
