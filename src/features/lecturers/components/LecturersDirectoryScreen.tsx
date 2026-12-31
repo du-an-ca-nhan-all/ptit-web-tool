@@ -17,6 +17,7 @@ import {
   PhoneOff,
   RefreshCw,
   Search,
+  Trash2,
   UserCheck,
   Users,
 } from 'lucide-react';
@@ -28,6 +29,7 @@ import type {
   LecturerSortDir,
 } from '../types/lecturer.types';
 import { LecturerEditModal } from './LecturerEditModal';
+import { LecturerCleanupModal } from './LecturerCleanupModal';
 
 interface LecturersDirectoryScreenProps {
   isAdmin: boolean;
@@ -75,6 +77,8 @@ export default function LecturersDirectoryScreen({
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSyncingBackfill, setIsSyncingBackfill] = useState(false);
+  const [isCleaningGarbage, setIsCleaningGarbage] = useState(false);
+  const [showCleanupModal, setShowCleanupModal] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [editingLecturer, setEditingLecturer] = useState<LecturerRowDto | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
@@ -147,6 +151,28 @@ export default function LecturersDirectoryScreen({
       setErrorMsg(err?.message || 'Lỗi khi đồng bộ từ dữ liệu TKB đã lưu.');
     } finally {
       setIsSyncingBackfill(false);
+    }
+  };
+
+  const handleCleanupGarbage = async () => {
+    setIsCleaningGarbage(true);
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      const res = await fetch('/api/lecturers/cleanup-garbage', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Dọn bản ghi rác thất bại.');
+      setShowCleanupModal(false);
+      setSuccessMsg(data.message || 'Đã dọn sạch các bản ghi rác giảng viên.');
+      await fetchLecturers();
+    } catch (err: any) {
+      setShowCleanupModal(false);
+      setErrorMsg(err?.message || 'Lỗi khi dọn bản ghi rác giảng viên.');
+    } finally {
+      setIsCleaningGarbage(false);
     }
   };
 
@@ -225,6 +251,20 @@ export default function LecturersDirectoryScreen({
                 >
                   <DatabaseZap className={`w-3.5 h-3.5 ${isSyncingBackfill ? 'animate-pulse' : ''}`} />
                   <span>{isSyncingBackfill ? 'Đang đồng bộ...' : 'Đồng bộ từ TKB đã lưu'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCleanupModal(true)}
+                  disabled={isCleaningGarbage}
+                  className="px-3.5 py-2 rounded-xl bg-rose-500/90 hover:bg-rose-400 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Dọn bản ghi rác</span>
+                  {(stats.garbageCount ?? 0) > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-[10px] font-mono font-black">
+                      {stats.garbageCount}
+                    </span>
+                  )}
                 </button>
                 <button
                   type="button"
@@ -633,6 +673,16 @@ export default function LecturersDirectoryScreen({
             setSuccessMsg(`Đã cập nhật thông tin giảng viên "${updated.hoTen}".`);
             fetchLecturers();
           }}
+        />
+      )}
+
+      {/* Admin Garbage Cleanup Confirmation Modal */}
+      {showCleanupModal && isAdmin && (
+        <LecturerCleanupModal
+          garbageCount={stats.garbageCount ?? 0}
+          isCleaning={isCleaningGarbage}
+          onClose={() => setShowCleanupModal(false)}
+          onConfirm={handleCleanupGarbage}
         />
       )}
     </div>

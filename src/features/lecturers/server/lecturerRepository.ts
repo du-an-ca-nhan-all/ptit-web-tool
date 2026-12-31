@@ -4,6 +4,7 @@ import {
   buildLecturerDedupeKey,
   dedupeLecturerCandidates,
   extractLecturersFromStoredJson,
+  isGarbageCodeOnlyHoTen,
   mergeSubjectLists,
   normalizeVietnameseForSearch,
   parseSubjectsJson,
@@ -12,6 +13,7 @@ import {
 } from './lecturerSanitizer';
 import type {
   LecturerBackfillResult,
+  LecturerCleanupGarbageResult,
   LecturerPersistBatchResult,
   LecturerRowDto,
   NormalizedLecturerCandidate,
@@ -170,8 +172,14 @@ function computeLecturerSyncUpdate(
       }
       meaningfulChange = true;
     }
-    if (incoming.hoTen && incoming.hoTen.length > existing.hoTen.length) {
-      data.hoTen = incoming.hoTen;
+    const existingHoTenNfc = existing.hoTen.normalize('NFC');
+    const incomingHoTenNfc = incoming.hoTen.normalize('NFC');
+    if (
+      incomingHoTenNfc &&
+      (incomingHoTenNfc.length > existingHoTenNfc.length ||
+        (existing.hoTen !== existingHoTenNfc && existingHoTenNfc === incomingHoTenNfc))
+    ) {
+      data.hoTen = incomingHoTenNfc;
       data.hoTenNormalized = incoming.hoTenNormalized;
       meaningfulChange = true;
     }
@@ -299,6 +307,70 @@ export async function syncLecturersFromStoredTimetables(
     scannedTimetables: timetables.length,
     scannedCourseRegistrations: registrations.length,
   };
+}
+
+export interface LecturerCleanupCandidate {
+  id: number;
+  maGV: string | null;
+  hoTen: string;
+  soDienThoai: string | null;
+  isManuallyEdited: boolean;
+}
+
+export interface LecturerCleanupDeps {
+  findCandidates: () => Promise<LecturerCleanupCandidate[]>;
+  deleteByIds: (ids: number[]) => Promise<number>;
+  countRemaining: () => Promise<number>;
+}
+
+const DEFAULT_LECTURER_CLEANUP_DEPS: LecturerCleanupDeps = {
+  findCandidates: () =>
+    prisma.lecturer.findMany({
+      where: {
+        isManuallyEdited: false,
+        maGV: null,
+        soDienThoai: null,
+      },
+      select: {
+        id: true,
+        maGV: true,
+        hoTen: true,
+        soDienThoai: true,
+        isManuallyEdited: true,
+      },
+    }),
+  deleteByIds: async (ids) => {
+    if (ids.length === 0) return 0;
+    const res = await prisma.lecturer.deleteMany({
+      where: { id: { in: ids } },
+    });
+    return res.count;
+  },
+  countRemaining: () => prisma.lecturer.count(),
+};
+
+export function isLegacyGarbageLecturerRow(row: LecturerCleanupCandidate): boolean {
+  return (
+    !row.isManuallyEdited &&
+    !row.maGV &&
+    !row.soDienThoai &&
+    isGarbageCodeOnlyHoTen(row.hoTen)
+  );
+}
+
+/**
+ * Admin-only explicit cleanup of legacy code-only garbage lecturer rows
+ * (unedited rows with empty maGV & soDienThoai whose hoTen is a single token with no spaces).
+ */
+export async function cleanupGarbageLecturers(
+  deps?: Partial<LecturerCleanupDeps>
+): Promise<LecturerCleanupGarbageResult> {
+  const d: LecturerCleanupDeps = { ...DEFAULT_LECTURER_CLEANUP_DEPS, ...(deps || {}) };
+  const candidates = await d.findCandidates();
+  const garbageIds = candidates.filter(isLegacyGarbageLecturerRow).map((r) => r.id);
+  const deletedCount = garbageIds.length > 0 ? await d.deleteByIds(garbageIds) : 0;
+  const remainingCount = await d.countRemaining();
+  return { deletedCount, remainingCount };
 }
 
 export type UpdateLecturerByIdResult =

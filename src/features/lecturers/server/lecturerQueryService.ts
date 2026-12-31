@@ -1,6 +1,6 @@
 import { prisma } from '@/src/lib/prisma';
 import { mapLecturerDbToDto, type LecturerDbRecord } from './lecturerRepository';
-import { normalizeVietnameseForSearch } from './lecturerSanitizer';
+import { isGarbageCodeOnlyHoTen, normalizeVietnameseForSearch } from './lecturerSanitizer';
 import type {
   LecturerDirectoryStats,
   LecturerListQueryParams,
@@ -55,15 +55,20 @@ export function filterAndSortLecturers(
 } {
   let withPhone = 0;
   let withoutPhone = 0;
+  let garbageCount = 0;
   for (const row of allRows) {
     if (row.soDienThoai) withPhone++;
     else withoutPhone++;
+    if (!row.isManuallyEdited && !row.maGV && !row.soDienThoai && isGarbageCodeOnlyHoTen(row.hoTen)) {
+      garbageCount++;
+    }
   }
 
   const stats: LecturerDirectoryStats = {
     total: allRows.length,
     withPhone,
     withoutPhone,
+    garbageCount,
   };
 
   const normQuery = normalizeVietnameseForSearch(params.search);

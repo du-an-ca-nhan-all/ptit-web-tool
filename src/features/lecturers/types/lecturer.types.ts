@@ -27,6 +27,7 @@ export interface LecturerDirectoryStats {
   total: number;
   withPhone: number;
   withoutPhone: number;
+  garbageCount?: number;
 }
 
 export interface LecturerListQueryParams {
@@ -59,6 +60,11 @@ export interface LecturerPersistBatchResult {
 export interface LecturerBackfillResult extends LecturerPersistBatchResult {
   scannedTimetables: number;
   scannedCourseRegistrations: number;
+}
+
+export interface LecturerCleanupGarbageResult {
+  deletedCount: number;
+  remainingCount: number;
 }
 
 export interface UpdateLecturerInput {

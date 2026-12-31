@@ -15,6 +15,15 @@ export function normalizeVietnameseForSearch(input: string): string {
     .replace(/\s+/g, ' ');
 }
 
+/**
+ * Returns true when a trimmed string is a single token with no whitespace
+ * (e.g. lecturer codes like "KVT100285", "GV/N-20311", "OANHNT", "hungcq").
+ */
+export function isGarbageCodeOnlyHoTen(hoTen: string): boolean {
+  const trimmed = String(hoTen || '').trim();
+  return trimmed.length > 0 && !/\s/.test(trimmed);
+}
+
 export function sanitizeLecturerCode(raw: unknown): string | null {
   const cleaned = cleanProfileString(raw);
   if (!cleaned) return null;
@@ -27,8 +36,10 @@ export function sanitizeLecturerCode(raw: unknown): string | null {
 export function sanitizeLecturerName(raw: unknown): string | null {
   const cleaned = cleanProfileString(raw);
   if (!cleaned) return null;
-  const noHtml = cleaned.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const noHtml = cleaned.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().normalize('NFC');
   if (!noHtml || noHtml.length < 2) return null;
+  // Reject standalone single tokens without whitespace (prevents any lecturer code format from being saved as hoTen)
+  if (!noHtml.includes(' ')) return null;
   if (INVALID_NAME_TOKENS.has(normalizeVietnameseForSearch(noHtml))) return null;
   // Reject strings that are purely numbers/punctuation
   if (!/[a-zA-ZÀ-ỹ]/.test(noHtml)) return null;
@@ -119,8 +130,73 @@ function splitMultiValues(raw: string | null): string[] {
   return [normalized.trim()].filter(Boolean);
 }
 
+interface ParsedLecturerRawEntry {
+  inlineCode: string | null;
+  rawName: string;
+}
+
 /**
- * Parses inline patterns like "GV001 - Nguyễn Văn A" or "CB123: TS. Trần B".
+ * Format-first parser for raw QLDTTX lecturer strings.
+ * Handles multi-line "<CODE>\n<FULL NAME>" pairs (any code style such as KVT100285,
+ * GV/N-20311, OANHNT, hungcq), co-teaching pairs, semicolon/pipe-separated lists,
+ * and comma-separated multi-word names without splitting code and name into two records.
+ */
+function parseLecturerEntriesFromRawName(raw: string): ParsedLecturerRawEntry[] {
+  const normalized = raw.replace(/<br\s*\/?>/gi, '\n').replace(/\r\n?/g, '\n');
+  const chunks = normalized
+    .split(/[;|]+/)
+    .map((c) => c.trim())
+    .filter(Boolean);
+
+  const entries: ParsedLecturerRawEntry[] = [];
+
+  for (const chunk of chunks) {
+    const lines = chunk
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    let idx = 0;
+    while (idx < lines.length) {
+      const curr = lines[idx];
+      const next = lines[idx + 1];
+
+      // Two-line pair: line 1 is whitespace-free code token, line 2 is valid full name (>= 2 words)
+      if (
+        isGarbageCodeOnlyHoTen(curr) &&
+        next !== undefined &&
+        sanitizeLecturerName(next) !== null
+      ) {
+        entries.push({ inlineCode: sanitizeLecturerCode(curr), rawName: next });
+        idx += 2;
+        continue;
+      }
+
+      // Comma-separated multiple full names on a single line (each chunk has >= 2 words)
+      const commaParts = curr
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean);
+      if (commaParts.length > 1 && commaParts.every((p) => p.split(/\s+/).length >= 2)) {
+        for (const part of commaParts) {
+          entries.push({ inlineCode: null, rawName: part });
+        }
+        idx += 1;
+        continue;
+      }
+
+      if (sanitizeLecturerName(curr) !== null) {
+        entries.push({ inlineCode: null, rawName: curr });
+      }
+      idx += 1;
+    }
+  }
+
+  return entries;
+}
+
+/**
+ * Parses inline patterns like "GV001 - Nguyễn Văn A", "GV/N-20311 - Trần B", or "OANHNT: Nguyễn Thị Oanh".
  */
 function splitInlineCodeAndName(
   explicitCode: string | null,
@@ -130,15 +206,29 @@ function splitInlineCodeAndName(
     return { maGV: sanitizeLecturerCode(explicitCode), hoTen: sanitizeLecturerName(rawName) };
   }
 
-  const match = rawName.trim().match(/^([A-Za-z]{1,6}\d{2,10}|\d{4,10})\s*[-–:]\s*(.+)$/);
+  const match = rawName.trim().match(/^([A-Za-z0-9/_.-]{2,40})\s*[-–:]\s*(.+)$/);
   if (match) {
-    return {
-      maGV: sanitizeLecturerCode(match[1]),
-      hoTen: sanitizeLecturerName(match[2]),
-    };
+    const candidateCode = sanitizeLecturerCode(match[1]);
+    const candidateName = sanitizeLecturerName(match[2]);
+    if (candidateCode && candidateName) {
+      return { maGV: candidateCode, hoTen: candidateName };
+    }
   }
 
   return { maGV: null, hoTen: sanitizeLecturerName(rawName) };
+}
+
+function extractLecturerNamesFromTkbString(tkb: string): string | null {
+  const found: string[] = [];
+  const regex = /(?:^|[,;\n<\s])GV(?:\s*:\s*|\s+)([^,;\n<]+)/gi;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(tkb)) !== null) {
+    const candidate = match[1].replace(/\s+\d{1,2}\/\d{1,2}\/\d{2,4}.*$/, '').trim();
+    if (candidate && sanitizeLecturerName(candidate) !== null) {
+      found.push(candidate);
+    }
+  }
+  return found.length > 0 ? found.join('; ') : null;
 }
 
 function extractCandidatesFromSingleObject(
@@ -186,23 +276,35 @@ function extractCandidatesFromSingleObject(
 
   let fallbackNameFromTkb: string | null = null;
   if (!rawName && typeof obj.tkb === 'string') {
-    const tkbMatch = obj.tkb.match(/GV\s*:\s*([^<\n]+)/i);
-    if (tkbMatch?.[1]) fallbackNameFromTkb = tkbMatch[1].trim();
+    fallbackNameFromTkb = extractLecturerNamesFromTkbString(obj.tkb);
   }
 
   const effectiveRawName = rawName || fallbackNameFromTkb;
   if (!effectiveRawName) return [];
 
-  const names = splitMultiValues(effectiveRawName);
+  const parsedEntries = parseLecturerEntriesFromRawName(effectiveRawName);
+  if (parsedEntries.length === 0) return [];
+
   const codes = splitMultiValues(rawCode);
   const phones = splitMultiValues(rawPhone);
 
   const results: NormalizedLecturerCandidate[] = [];
-  for (let i = 0; i < names.length; i++) {
-    const explicitCode = codes.length === names.length ? codes[i] : codes.length === 1 && names.length === 1 ? codes[0] : null;
-    const rawPhoneItem = phones.length === names.length ? phones[i] : phones.length === 1 && names.length === 1 ? phones[0] : null;
+  for (let i = 0; i < parsedEntries.length; i++) {
+    const entry = parsedEntries[i];
+    const explicitCode =
+      codes.length === parsedEntries.length
+        ? codes[i]
+        : codes.length === 1 && parsedEntries.length === 1
+          ? codes[0]
+          : entry.inlineCode;
+    const rawPhoneItem =
+      phones.length === parsedEntries.length
+        ? phones[i]
+        : phones.length === 1 && parsedEntries.length === 1
+          ? phones[0]
+          : null;
 
-    const { maGV, hoTen } = splitInlineCodeAndName(explicitCode, names[i]);
+    const { maGV, hoTen } = splitInlineCodeAndName(explicitCode, entry.rawName);
     if (!hoTen) continue;
 
     results.push({
@@ -381,9 +483,18 @@ export function extractLecturersFromStoredJson(rawJson: string | null | undefine
       if (Array.isArray(parsed.rawList)) items.push(...parsed.rawList);
       if (Array.isArray(parsed.rawNhomTo)) items.push(...parsed.rawNhomTo);
       if (Array.isArray(parsed.courses)) items.push(...parsed.courses);
+      if (Array.isArray(parsed.allCourses)) items.push(...parsed.allCourses);
+      if (Array.isArray(parsed.semesters)) {
+        for (const sem of parsed.semesters) {
+          if (!sem || typeof sem !== 'object') continue;
+          if (Array.isArray(sem.rawNhomTo)) items.push(...sem.rawNhomTo);
+          if (Array.isArray(sem.courses)) items.push(...sem.courses);
+        }
+      }
       if (Array.isArray(parsed.ds_nhom_to)) items.push(...parsed.ds_nhom_to);
       if (Array.isArray(parsed.ds_kqdkmh)) items.push(...parsed.ds_kqdkmh);
       if (Array.isArray(parsed.data?.ds_kqdkmh)) items.push(...parsed.data.ds_kqdkmh);
+      if (Array.isArray(parsed.data?.data?.ds_kqdkmh)) items.push(...parsed.data.data.ds_kqdkmh);
       if (Array.isArray(parsed.data?.ds_nhom_to)) items.push(...parsed.data.ds_nhom_to);
       if (Array.isArray(parsed.events)) items.push(...parsed.events);
     }

@@ -266,3 +266,129 @@ test('US1 & US4: Job 7 extracts lecturers from semester schedule with zero extra
   assert.equal(agg.createdLecturersCount, 4);
   assert.equal(agg.updatedLecturersCount, 6);
 });
+
+test('US1 & US3: Job 7 with real QLDTTX 2-line gv + dt_gv extracts 1 coded lecturer per course and query stats count legacy garbage rows accurately', async () => {
+  const captured: any[] = [];
+  const res = await syncClassmateContactsForStudentAccount({
+    batchId: 'batch-real-qldttx',
+    username: 'K24DTQT103',
+    token: 'valid-token-1234567890',
+    delayBetweenRequestsMs: 0,
+    deps: {
+      fetchSemesters: async () => ({
+        currentSemester: 20262,
+        semesters: [{ hoc_ky: 20262, ten_hoc_ky: 'HK2 2026-2027' }],
+      }),
+      fetchSemesterCourses: async () => ({
+        hoc_ky: 20262,
+        ten_hoc_ky: 'HK2 2026-2027',
+        totalCourses: 2,
+        totalCredits: 6,
+        courses: [
+          {
+            id_to_hoc: 'grp-1',
+            ma_mon: 'FIA1332',
+            ten_mon: 'Kế toán quản trị',
+            nhom_to: '03',
+            gv: 'KTC100314\nNguyễn Văn Hậu',
+            dt_gv: '0933132286',
+          },
+          {
+            id_to_hoc: 'grp-2',
+            ma_mon: 'INT1313',
+            ten_mon: 'Cơ sở dữ liệu',
+            nhom_to: '01',
+            gv: 'GV/N-20311\nNguyễn Thị Oanh',
+            dt_gv: '0981368808',
+          },
+        ],
+        rawNhomTo: [
+          {
+            id_to_hoc: 'grp-1',
+            ma_mon: 'FIA1332',
+            ten_mon: 'Kế toán quản trị',
+            nhom_to: '03',
+            gv: 'KTC100314\nNguyễn Văn Hậu',
+            dt_gv: '0933132286',
+          },
+          {
+            id_to_hoc: 'grp-2',
+            ma_mon: 'INT1313',
+            ten_mon: 'Cơ sở dữ liệu',
+            nhom_to: '01',
+            gv: 'GV/N-20311\nNguyễn Thị Oanh',
+            dt_gv: '0981368808',
+          },
+        ],
+      }),
+      findScannedGroupIds: async () => new Set(['grp-1', 'grp-2']),
+      fetchCourseGroupStudents: async () => ({ students: [], rawCount: 0 }),
+      markGroupScanned: async () => {},
+      findStudentsByMaSV: async () => [],
+      createStudent: async () => {},
+      updateStudent: async () => {},
+      persistLecturers: async (list) => {
+        captured.push(...list);
+        return { totalSeen: list.length, createdCount: list.length, updatedCount: 0 };
+      },
+      persistRefreshedToken: async () => {},
+      delayMs: async () => {},
+    },
+  });
+
+  // 2 courses -> EXACTLY 2 lecturers (NOT 4!), both with maGV AND soDienThoai
+  assert.equal(res.lecturersSeenCount, 2);
+  assert.equal(res.createdLecturersCount, 2);
+  assert.equal(captured.length, 2);
+  assert.equal(captured.find((l) => l.maGV === 'KTC100314')?.soDienThoai, '0933132286');
+  assert.equal(captured.find((l) => l.maGV === 'GV/N-20311')?.soDienThoai, '0981368808');
+
+  // Verify stats.garbageCount counts only unedited single-token codeless/phoneless rows
+  const mixedRows: LecturerRowDto[] = [
+    ...SAMPLE_LECTURERS,
+    {
+      id: 10,
+      maGV: null,
+      hoTen: 'KVT100285',
+      soDienThoai: null,
+      subjects: [],
+      ghiChu: null,
+      isManuallyEdited: false,
+      lastEditedBy: null,
+      lastSyncedAt: null,
+      updatedAt: '2026-12-30T08:00:00.000Z',
+    },
+    {
+      id: 11,
+      maGV: null,
+      hoTen: 'GV/N-20311',
+      soDienThoai: null,
+      subjects: [],
+      ghiChu: null,
+      isManuallyEdited: false,
+      lastEditedBy: null,
+      lastSyncedAt: null,
+      updatedAt: '2026-12-30T08:00:00.000Z',
+    },
+    {
+      id: 12,
+      maGV: null,
+      hoTen: 'EDITEDCODE',
+      soDienThoai: null,
+      subjects: [],
+      ghiChu: 'Admin edited',
+      isManuallyEdited: true,
+      lastEditedBy: 'ADMIN01',
+      lastSyncedAt: null,
+      updatedAt: '2026-12-30T08:00:00.000Z',
+    },
+  ];
+  const { stats } = filterAndSortLecturers(mixedRows, {
+    search: '',
+    phoneFilter: 'all',
+    sortBy: 'hoTen',
+    sortDir: 'asc',
+  });
+  assert.equal(stats.total, 6);
+  assert.equal(stats.garbageCount, 2);
+});
