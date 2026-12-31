@@ -209,6 +209,28 @@ test('executeClassmateContactsWithDefaultPassword handles USING_DEFAULT, CHANGED
           classification: 'Giỏi',
         };
       },
+      syncProfile: async (p: any) => {
+        assert.equal(p.username, 'K23DTCN127');
+        assert.equal(p.token, 'Bearer secret_ephemeral_token');
+        return {
+          status: 'SYNCED',
+          filledFieldsCount: 8,
+          filledFields: ['Ngày sinh', 'Giới tính', 'SĐT', 'CMND', 'Email 1', 'Email 2', 'Nơi sinh', 'Quốc tịch'],
+          student: {
+            maSV: 'K23DTCN127',
+            hoTen: 'Nguyễn Văn A',
+            maLop: 'D23CQCN01',
+            ngaySinh: '31/12/1992',
+            gioiTinh: 'Nam',
+            soDienThoai: '0912345678',
+            soCMND: '001092000123',
+            email1: 'a@ptit.edu.vn',
+            email2: 'a@gmail.com',
+            noiSinh: 'Hà Nội',
+            quocTich: 'Việt Nam',
+          },
+        };
+      },
       updateStudentStatus: async (u) => {
         statusUpdates.push(u);
       },

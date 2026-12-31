@@ -32,6 +32,12 @@ export type Job7GradeSyncStatus =
   | 'SKIPPED_AUTH_CHANGED'
   | 'NOT_APPLICABLE';
 
+export type Job7ProfileSyncStatus =
+  | 'SYNCED'
+  | 'FAILED'
+  | 'SKIPPED_AUTH_CHANGED'
+  | 'NOT_APPLICABLE';
+
 export interface ClassmateContactsItemResultData {
   authSource?: Job7AuthSource;
   passwordChangedDetected?: boolean;
@@ -57,6 +63,10 @@ export interface ClassmateContactsItemResultData {
   gradeSyncPassedCredits?: number | null;
   gradeSyncTotalSubjects?: number | null;
   gradeSyncError?: string | null;
+  profileSyncStatus?: Job7ProfileSyncStatus;
+  profileSyncFieldsCount?: number | null;
+  profileSyncFields?: string[];
+  profileSyncError?: string | null;
   tkbScanError?: string | null;
 }
 

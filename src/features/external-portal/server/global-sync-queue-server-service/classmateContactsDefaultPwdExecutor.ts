@@ -3,13 +3,14 @@
  *
  * Security & correctness guarantees:
  * - Authenticates ephemerally via `probeQldttxDefaultPasswordLogin` (`maSV` + `ddmmyyyy`)
- * - Reuses the same ephemeral session to BOTH scan classmate contacts (`persistToken: false`)
- *   AND sync full QLDTTX grades (`StudentGradeRecord`) directly by `maSV` (zero password/token
- *   persistence, zero ExternalAccount/User creation)
- * - Isolates transient TKB scan errors and transient grade sync errors so neither discards the other
- * - Auto-syncs `Student.qldttxDefaultPwdStatus` -> `'CHANGED'` when portal rejects credentials
+ * - Reuses the same ephemeral session to:
+ *   (A) scan classmate contacts (`persistToken: false`),
+ *   (B) sync full QLDTTX grades (`StudentGradeRecord`) directly by `maSV`, and
+ *   (C) sync full Hồ Sơ SV QLHT (`Student` 8 fields + hoTen/maLop) with Job 6 merge semantics
+ *   (zero password/token persistence, zero ExternalAccount/User creation)
+ * - Isolates transient errors across all 3 steps (marks SUCCESS if ≥1 step succeeds; FAILED only if all 3 fail)
+ * - Auto-syncs `Student.qldttxDefaultPwdStatus` -> `'CHANGED'` when portal confirms credential rejection
  * - Auto-syncs `Student.qldttxDefaultPwdStatus` -> `'INVALID_DOB'` when DOB is missing/invalid
- * - Refreshes `Student.qldttxDefaultPwdCheckedAt` on valid login
  * - Isolates transient portal/network errors (NEVER marks as `'CHANGED'`) and trips the 5-error circuit breaker
  */
 
@@ -23,16 +24,27 @@ import {
   syncClassmateContactsForStudentAccount,
   type ClassmateContactsItemResultData,
   type Job7GradeSyncStatus,
+  type Job7ProfileSyncStatus,
 } from '../classmateContactsSyncService';
 import {
   syncStudentGradesWithEphemeralSession,
   type EphemeralQldttxGradeSyncResult,
 } from '../studentGradesServerService';
 import {
+  syncStudentProfileWithEphemeralSession,
+  type EphemeralQldttxProfileSyncResult,
+} from '../studentProfileSyncService';
+import {
   clearDefaultPasswordBatchFailureCount,
   recordDefaultPasswordPortalOutcome,
 } from '../defaultPasswordCheckService';
 import { normalizeDobToDefaultPassword } from '../../utils/defaultPasswordNormalizer';
+import {
+  buildContactScanMessagePart,
+  formatGradeSyncMessagePart,
+  formatProfileSyncMessagePart,
+  sanitizeJob7ErrorMessage,
+} from './classmateContactsMessageHelpers';
 
 export interface DefaultPwdJob7StudentInput {
   id: number;
@@ -51,6 +63,11 @@ export interface DefaultPwdJob7ExecutorDeps {
     token: string;
     password?: string;
   }) => Promise<EphemeralQldttxGradeSyncResult>;
+  syncProfile: (params: {
+    username: string;
+    token: string;
+    password?: string;
+  }) => Promise<EphemeralQldttxProfileSyncResult>;
   updateStudentStatus: (params: {
     studentId: number;
     status?: 'USING_DEFAULT' | 'CHANGED' | 'INVALID_DOB';
@@ -70,6 +87,7 @@ const DEFAULT_EXECUTOR_DEPS: DefaultPwdJob7ExecutorDeps = {
   probeLogin: probeQldttxDefaultPasswordLogin,
   scanClassmates: syncClassmateContactsForStudentAccount,
   syncGrades: syncStudentGradesWithEphemeralSession,
+  syncProfile: syncStudentProfileWithEphemeralSession,
   updateStudentStatus: async ({ studentId, status, checkedAt, error }) => {
     await prisma.student.update({
       where: { id: studentId },
@@ -106,7 +124,8 @@ const DEFAULT_EXECUTOR_DEPS: DefaultPwdJob7ExecutorDeps = {
 function buildZeroResultData(
   forceRescan: boolean,
   passwordChangedDetected = false,
-  gradeSyncStatus: Job7GradeSyncStatus = 'NOT_APPLICABLE'
+  gradeSyncStatus: Job7GradeSyncStatus = 'NOT_APPLICABLE',
+  profileSyncStatus: Job7ProfileSyncStatus = 'NOT_APPLICABLE'
 ): ClassmateContactsItemResultData {
   return {
     authSource: 'DEFAULT_PASSWORD',
@@ -125,46 +144,18 @@ function buildZeroResultData(
     emailsFilledCount: 0,
     groupErrors: [],
     gradeSyncStatus,
+    profileSyncStatus,
   };
 }
 
-function formatGradeSyncMessagePart(gradeRes: EphemeralQldttxGradeSyncResult): string {
-  if (gradeRes.status === 'SYNCED') {
-    if (gradeRes.gpa4 !== null || gradeRes.gpa10 !== null) {
-      const gpa4Str = gradeRes.gpa4 !== null ? gradeRes.gpa4.toFixed(2) : 'N/A';
-      const gpa10Str = gradeRes.gpa10 !== null ? gradeRes.gpa10.toFixed(2) : 'N/A';
-      return `Điểm QLDTTX: GPA4 ${gpa4Str} / GPA10 ${gpa10Str} (${gradeRes.totalPassedCredits} TC đạt)`;
-    }
-    return `Điểm QLDTTX: Đã đồng bộ (${gradeRes.totalSubjects} môn, chưa có GPA)`;
-  }
-
-  if (gradeRes.status === 'AUTH_REJECTED') {
-    return 'Điểm QLDTTX: Bị từ chối xác thực (đã cập nhật Đã đổi MK)';
-  }
-
-  return `Điểm QLDTTX: Lỗi đồng bộ (${gradeRes.errorMessage})`;
-}
-
-function buildContactScanMessagePart(res: ClassmateContactsItemResultData): string {
-  const extraParts: string[] = [];
-  if (res.emptyGroupsCount > 0) extraParts.push(`${res.emptyGroupsCount} rỗng`);
-  if (res.failedGroupsCount > 0) extraParts.push(`${res.failedGroupsCount} lỗi`);
-  const extraStr = extraParts.length > 0 ? `, ${extraParts.join(', ')}` : '';
-
+function hasCollectedContactsData(scanRes: ClassmateContactsItemResultData | null): boolean {
   return (
-    `Quét ${res.scannedGroupsCount}/${res.totalCourseGroups} tổ học ` +
-    `(bỏ qua ${res.skippedGroupsCount} đã quét${extraStr}) • ` +
-    `Tạo mới ${res.createdStudentsCount} SV, bổ sung ${res.phonesFilledCount} SĐT & ${res.emailsFilledCount} Email`
+    scanRes !== null &&
+    (scanRes.scannedGroupsCount > 0 ||
+      scanRes.createdStudentsCount > 0 ||
+      scanRes.phonesFilledCount > 0 ||
+      scanRes.emailsFilledCount > 0)
   );
-}
-
-function sanitizeTransientError(err: unknown, secretPassword?: string): string {
-  let msg = err instanceof Error && err.message ? err.message : 'Lỗi không xác định khi quét TKB';
-  if (secretPassword) {
-    msg = msg.split(secretPassword).join('***');
-  }
-  msg = msg.replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer ***');
-  return msg.length > 180 ? `${msg.slice(0, 177)}...` : msg;
 }
 
 export async function executeClassmateContactsWithDefaultPassword(params: {
@@ -174,7 +165,10 @@ export async function executeClassmateContactsWithDefaultPassword(params: {
   forceRescan: boolean;
   student: DefaultPwdJob7StudentInput;
   deps?: Partial<DefaultPwdJob7ExecutorDeps>;
-}): Promise<{ outcome: 'SCANNED' | 'PASSWORD_CHANGED' | 'INVALID_DOB' | 'ERROR'; circuitBreakerTripped?: boolean }> {
+}): Promise<{
+  outcome: 'SCANNED' | 'PASSWORD_CHANGED' | 'INVALID_DOB' | 'ERROR';
+  circuitBreakerTripped?: boolean;
+}> {
   const deps: DefaultPwdJob7ExecutorDeps = {
     ...DEFAULT_EXECUTOR_DEPS,
     ...(params.deps || {}),
@@ -196,7 +190,9 @@ export async function executeClassmateContactsWithDefaultPassword(params: {
       itemId,
       status: 'SKIPPED',
       resultMessage: `[MK mặc định] Bỏ qua: ${reason}`,
-      resultData: JSON.stringify(buildZeroResultData(forceRescan, false, 'NOT_APPLICABLE')),
+      resultData: JSON.stringify(
+        buildZeroResultData(forceRescan, false, 'NOT_APPLICABLE', 'NOT_APPLICABLE')
+      ),
     });
     return { outcome: 'INVALID_DOB' };
   }
@@ -220,7 +216,9 @@ export async function executeClassmateContactsWithDefaultPassword(params: {
       status: 'SKIPPED',
       resultMessage:
         '[MK mặc định] Bỏ qua: Sinh viên đã đổi mật khẩu cổng QLDTTX (đã tự động cập nhật trạng thái).',
-      resultData: JSON.stringify(buildZeroResultData(forceRescan, true, 'SKIPPED_AUTH_CHANGED')),
+      resultData: JSON.stringify(
+        buildZeroResultData(forceRescan, true, 'SKIPPED_AUTH_CHANGED', 'SKIPPED_AUTH_CHANGED')
+      ),
     });
     return { outcome: 'PASSWORD_CHANGED' };
   }
@@ -231,7 +229,9 @@ export async function executeClassmateContactsWithDefaultPassword(params: {
       itemId,
       status: 'FAILED',
       resultMessage: `[MK mặc định] ${probe.errorMessage}`,
-      resultData: JSON.stringify(buildZeroResultData(forceRescan, false, 'NOT_APPLICABLE')),
+      resultData: JSON.stringify(
+        buildZeroResultData(forceRescan, false, 'NOT_APPLICABLE', 'NOT_APPLICABLE')
+      ),
     });
 
     if (probe.isPortalOutage) {
@@ -249,7 +249,7 @@ export async function executeClassmateContactsWithDefaultPassword(params: {
     return { outcome: 'ERROR', circuitBreakerTripped: false };
   }
 
-  // 3. USING_DEFAULT: reset circuit breaker, refresh checkedAt, run TKB scan + QLDTTX grades sync
+  // 3. USING_DEFAULT: reset circuit breaker, refresh checkedAt, run Steps A + B + C
   // using the exact same ephemeral session.
   recordDefaultPasswordPortalOutcome(batchId, false);
   await deps.updateStudentStatus({
@@ -279,7 +279,7 @@ export async function executeClassmateContactsWithDefaultPassword(params: {
         activeEphemeralToken = freshToken;
       },
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (err instanceof QldttxAuthExpiredError) {
       await deps.updateStudentStatus({
         studentId: student.id,
@@ -292,15 +292,16 @@ export async function executeClassmateContactsWithDefaultPassword(params: {
         status: 'SKIPPED',
         resultMessage:
           '[MK mặc định] Bỏ qua: Phiên cổng QLDTTX bị từ chối trong lúc quét (đã tự động cập nhật trạng thái Đã đổi mật khẩu).',
-        resultData: JSON.stringify(buildZeroResultData(forceRescan, true, 'SKIPPED_AUTH_CHANGED')),
+        resultData: JSON.stringify(
+          buildZeroResultData(forceRescan, true, 'SKIPPED_AUTH_CHANGED', 'SKIPPED_AUTH_CHANGED')
+        ),
       });
       return { outcome: 'PASSWORD_CHANGED' };
     }
-    tkbScanError = sanitizeTransientError(err, dob.password);
+    tkbScanError = sanitizeJob7ErrorMessage(err, dob.password, 'Lỗi không xác định khi quét TKB');
   }
 
-  // 3b. Step B: Sync QLDTTX grades using the same ephemeral token (always runs on valid login,
-  // even if 0 new course groups were scanned or TKB scan had a transient non-auth error)
+  // 3b. Step B: Sync QLDTTX grades using the same ephemeral token
   let gradeRes: EphemeralQldttxGradeSyncResult;
   try {
     gradeRes = await deps.syncGrades({
@@ -308,7 +309,7 @@ export async function executeClassmateContactsWithDefaultPassword(params: {
       token: activeEphemeralToken,
       password: dob.password,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (err instanceof QldttxAuthExpiredError) {
       gradeRes = {
         status: 'AUTH_REJECTED',
@@ -317,13 +318,17 @@ export async function executeClassmateContactsWithDefaultPassword(params: {
     } else {
       gradeRes = {
         status: 'ERROR',
-        errorMessage: sanitizeTransientError(err, dob.password),
+        errorMessage: sanitizeJob7ErrorMessage(
+          err,
+          dob.password,
+          'Lỗi không xác định khi đồng bộ điểm QLDTTX'
+        ),
       };
     }
   }
 
   const baseData: ClassmateContactsItemResultData =
-    scanRes || buildZeroResultData(forceRescan, false, 'NOT_APPLICABLE');
+    scanRes || buildZeroResultData(forceRescan, false, 'NOT_APPLICABLE', 'NOT_APPLICABLE');
 
   if (gradeRes.status === 'AUTH_REJECTED') {
     await deps.updateStudentStatus({
@@ -333,14 +338,7 @@ export async function executeClassmateContactsWithDefaultPassword(params: {
       error: null,
     });
 
-    const hasScannedContacts =
-      scanRes !== null &&
-      (scanRes.scannedGroupsCount > 0 ||
-        scanRes.createdStudentsCount > 0 ||
-        scanRes.phonesFilledCount > 0 ||
-        scanRes.emailsFilledCount > 0);
-
-    if (hasScannedContacts && scanRes) {
+    if (hasCollectedContactsData(scanRes) && scanRes) {
       const msg = `[MK mặc định] ${buildContactScanMessagePart(scanRes)} • ${formatGradeSyncMessagePart(gradeRes)}`;
       await deps.updateQueueItem({
         itemId,
@@ -351,6 +349,7 @@ export async function executeClassmateContactsWithDefaultPassword(params: {
           authSource: 'DEFAULT_PASSWORD',
           passwordChangedDetected: true,
           gradeSyncStatus: 'SKIPPED_AUTH_CHANGED' as Job7GradeSyncStatus,
+          profileSyncStatus: 'SKIPPED_AUTH_CHANGED' as Job7ProfileSyncStatus,
         }),
       });
       return { outcome: 'PASSWORD_CHANGED' };
@@ -366,6 +365,7 @@ export async function executeClassmateContactsWithDefaultPassword(params: {
         authSource: 'DEFAULT_PASSWORD',
         passwordChangedDetected: true,
         gradeSyncStatus: 'SKIPPED_AUTH_CHANGED' as Job7GradeSyncStatus,
+        profileSyncStatus: 'SKIPPED_AUTH_CHANGED' as Job7ProfileSyncStatus,
         ...(tkbScanError ? { tkbScanError } : {}),
       }),
     });
@@ -389,15 +389,107 @@ export async function executeClassmateContactsWithDefaultPassword(params: {
 
   const gradeMsgPart = formatGradeSyncMessagePart(gradeRes);
 
-  // Both TKB scan and grade sync failed transiently -> mark queue item FAILED (NEVER mark CHANGED)
-  if (!scanRes && gradeRes.status === 'ERROR') {
+  // 3c. Step C: Sync full Hồ Sơ SV QLHT using the same ephemeral session (always runs on valid login,
+  // even if 0 new course groups were scanned or Steps A/B had transient non-auth errors)
+  let profileRes: EphemeralQldttxProfileSyncResult;
+  try {
+    profileRes = await deps.syncProfile({
+      username: normUsername,
+      token: activeEphemeralToken,
+      password: dob.password,
+    });
+  } catch (err: unknown) {
+    if (err instanceof QldttxAuthExpiredError) {
+      profileRes = {
+        status: 'AUTH_REJECTED',
+        errorMessage: 'Phiên cổng QLHT bị từ chối khi đồng bộ hồ sơ sinh viên.',
+      };
+    } else {
+      profileRes = {
+        status: 'ERROR',
+        errorMessage: sanitizeJob7ErrorMessage(
+          err,
+          dob.password,
+          'Lỗi không xác định khi đồng bộ hồ sơ QLHT'
+        ),
+      };
+    }
+  }
+
+  const profileMsgPart = formatProfileSyncMessagePart(profileRes);
+
+  if (profileRes.status === 'AUTH_REJECTED') {
+    await deps.updateStudentStatus({
+      studentId: student.id,
+      status: 'CHANGED',
+      checkedAt: new Date(),
+      error: null,
+    });
+
+    const hasPriorSuccess = hasCollectedContactsData(scanRes) || gradeRes.status === 'SYNCED';
+    if (hasPriorSuccess) {
+      const tkbMsgPart = scanRes
+        ? buildContactScanMessagePart(scanRes)
+        : `Lỗi quét TKB (${tkbScanError})`;
+      await deps.updateQueueItem({
+        itemId,
+        status: 'SUCCESS',
+        resultMessage: `[MK mặc định] ${tkbMsgPart} • ${gradeMsgPart} • ${profileMsgPart}`,
+        resultData: JSON.stringify({
+          ...baseData,
+          ...gradePayloadFields,
+          authSource: 'DEFAULT_PASSWORD',
+          passwordChangedDetected: true,
+          profileSyncStatus: 'SKIPPED_AUTH_CHANGED' as Job7ProfileSyncStatus,
+          ...(tkbScanError ? { tkbScanError } : {}),
+        }),
+      });
+      return { outcome: 'PASSWORD_CHANGED' };
+    }
+
     await deps.updateQueueItem({
       itemId,
-      status: 'FAILED',
-      resultMessage: `[MK mặc định] Lỗi quét TKB (${tkbScanError}) • ${gradeMsgPart}`,
+      status: 'SKIPPED',
+      resultMessage:
+        '[MK mặc định] Bỏ qua: Phiên cổng QLHT bị từ chối khi đồng bộ Hồ sơ SV (đã tự động cập nhật trạng thái Đã đổi mật khẩu).',
       resultData: JSON.stringify({
         ...baseData,
         ...gradePayloadFields,
+        authSource: 'DEFAULT_PASSWORD',
+        passwordChangedDetected: true,
+        profileSyncStatus: 'SKIPPED_AUTH_CHANGED' as Job7ProfileSyncStatus,
+        ...(tkbScanError ? { tkbScanError } : {}),
+      }),
+    });
+    return { outcome: 'PASSWORD_CHANGED' };
+  }
+
+  const profilePayloadFields: Partial<ClassmateContactsItemResultData> =
+    profileRes.status === 'SYNCED'
+      ? {
+          profileSyncStatus: 'SYNCED',
+          profileSyncFieldsCount: profileRes.filledFieldsCount,
+          profileSyncFields: profileRes.filledFields,
+          profileSyncError: null,
+        }
+      : {
+          profileSyncStatus: 'FAILED',
+          profileSyncError: profileRes.errorMessage,
+        };
+
+  // All 3 steps failed transiently -> mark queue item FAILED (NEVER mark CHANGED)
+  const hasAnySuccess =
+    scanRes !== null || gradeRes.status === 'SYNCED' || profileRes.status === 'SYNCED';
+
+  if (!hasAnySuccess) {
+    await deps.updateQueueItem({
+      itemId,
+      status: 'FAILED',
+      resultMessage: `[MK mặc định] Lỗi quét TKB (${tkbScanError}) • ${gradeMsgPart} • ${profileMsgPart}`,
+      resultData: JSON.stringify({
+        ...baseData,
+        ...gradePayloadFields,
+        ...profilePayloadFields,
         authSource: 'DEFAULT_PASSWORD',
         passwordChangedDetected: false,
         tkbScanError,
@@ -413,10 +505,11 @@ export async function executeClassmateContactsWithDefaultPassword(params: {
   await deps.updateQueueItem({
     itemId,
     status: 'SUCCESS',
-    resultMessage: `[MK mặc định] ${tkbMsgPart} • ${gradeMsgPart}`,
+    resultMessage: `[MK mặc định] ${tkbMsgPart} • ${gradeMsgPart} • ${profileMsgPart}`,
     resultData: JSON.stringify({
       ...baseData,
       ...gradePayloadFields,
+      ...profilePayloadFields,
       authSource: 'DEFAULT_PASSWORD',
       passwordChangedDetected: false,
       ...(tkbScanError ? { tkbScanError } : {}),

@@ -236,9 +236,10 @@ export function QuickActionTriggerCards({
             <PhoneCall className="w-4 h-4 text-teal-600 shrink-0" />
             <span>Job 7: SĐT &amp; Email TKB</span>
           </h4>
-          <p className="text-[11px] sm:text-xs text-slate-500 mt-1 line-clamp-2">
+          <p className="text-[11px] sm:text-xs text-slate-500 mt-1 line-clamp-3">
             Quét SĐT &amp; Email TKB từ <strong>TK liên kết QLDT</strong> &amp;{' '}
-            <strong>TK dùng MK mặc định</strong> (đồng bộ thêm <strong>Điểm QLDTTX</strong> cho nhóm MK mặc định).
+            <strong>TK dùng MK mặc định</strong>, đồng bộ <strong>Hồ Sơ SV QLHT</strong> (cả 2 nguồn) &amp;{' '}
+            <strong>Điểm QLDTTX</strong> (nhóm MK mặc định).
           </p>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-teal-800">
             <span

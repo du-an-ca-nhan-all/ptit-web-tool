@@ -4,13 +4,16 @@ import { getStudentGrades } from '../studentGradesServerService';
 import { getOrFetchStudentLmsOverview } from '../lmsServerService';
 import { getStudentQldtExamSchedule } from '../studentExamScheduleServerService';
 import { getStudentSlinkGrades } from '../slinkGradesServerService';
-import { syncStudentProfileFromQLDTTX } from '../studentProfileSyncService';
-import { syncClassmateContactsForStudentAccount } from '../classmateContactsSyncService';
+import {
+  collectFilledProfileFields,
+  syncStudentProfileFromQLDTTX,
+} from '../studentProfileSyncService';
 import {
   checkDefaultPasswordForStudent,
   recordDefaultPasswordPortalOutcome,
   clearDefaultPasswordBatchFailureCount,
 } from '../defaultPasswordCheckService';
+export { executeClassmateContactsSync } from './classmateContactsLinkedExecutor';
 export { executeClassmateContactsWithDefaultPassword } from './classmateContactsDefaultPwdExecutor';
 import { GlobalJobType } from '../../types/globalSyncQueue.types';
 
@@ -184,16 +187,7 @@ export async function executeProfileSync(
   });
 
   if (res.synced && res.student) {
-    const filledFields = [
-      res.student.ngaySinh ? 'Ngày sinh' : null,
-      res.student.gioiTinh ? 'Giới tính' : null,
-      res.student.soDienThoai ? 'SĐT' : null,
-      res.student.soCMND ? 'CMND' : null,
-      res.student.email1 ? 'Email 1' : null,
-      res.student.email2 ? 'Email 2' : null,
-      res.student.noiSinh ? 'Nơi sinh' : null,
-      res.student.quocTich ? 'Quốc tịch' : null,
-    ].filter(Boolean);
+    const filledFields = collectFilledProfileFields(res.student);
 
     const msg = `Đã đồng bộ hồ sơ QLHT (${filledFields.length}/8 trường có dữ liệu: ${filledFields.join(', ') || 'trống'})`;
 
@@ -223,52 +217,6 @@ export async function executeProfileSync(
       },
     });
   }
-}
-
-export async function executeClassmateContactsSync(params: {
-  itemId: string;
-  batchId: string;
-  normUsername: string;
-  forceRescan: boolean;
-  extAcc: { id?: number; token: string | null; extUsername: string; extPassword: string | null };
-}) {
-  const { itemId, batchId, normUsername, forceRescan, extAcc } = params;
-
-  const res = await syncClassmateContactsForStudentAccount({
-    batchId,
-    username: normUsername,
-    extAccountId: extAcc.id ?? null,
-    token: extAcc.token,
-    extUsername: extAcc.extUsername,
-    extPassword: extAcc.extPassword || undefined,
-    forceRescan,
-    persistToken: true,
-    authSource: 'LINKED_QLDTTX',
-  });
-
-  const extraParts: string[] = [];
-  if (res.emptyGroupsCount > 0) extraParts.push(`${res.emptyGroupsCount} rỗng`);
-  if (res.failedGroupsCount > 0) extraParts.push(`${res.failedGroupsCount} lỗi`);
-  const extraStr = extraParts.length > 0 ? `, ${extraParts.join(', ')}` : '';
-
-  const msg =
-    `[TK liên kết] Quét ${res.scannedGroupsCount}/${res.totalCourseGroups} tổ học ` +
-    `(bỏ qua ${res.skippedGroupsCount} đã quét${extraStr}) • ` +
-    `Tạo mới ${res.createdStudentsCount} SV, bổ sung ${res.phonesFilledCount} SĐT & ${res.emailsFilledCount} Email`;
-
-  await prisma.globalSyncQueueItem.update({
-    where: { id: itemId },
-    data: {
-      status: 'SUCCESS',
-      resultMessage: msg,
-      resultData: JSON.stringify({
-        ...res,
-        authSource: 'LINKED_QLDTTX',
-        passwordChangedDetected: false,
-      }),
-      finishedAt: new Date(),
-    },
-  });
 }
 
 export async function executeDefaultPasswordCheck(params: {

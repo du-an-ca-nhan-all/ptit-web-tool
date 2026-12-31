@@ -10,27 +10,77 @@ import {
   mergeProfileField,
   normalizeGenderValue,
 } from './qldttx-server-service/profileSanitizer';
+import {
+  isConfirmedDefaultPwdPortalAuthRejection,
+  sanitizeJob7ErrorMessage,
+} from './global-sync-queue-server-service/classmateContactsMessageHelpers';
+
+export interface StudentProfileSnapshot {
+  maSV: string;
+  hoTen?: string | null;
+  maLop?: string | null;
+  ngaySinh: string | null;
+  gioiTinh: string | null;
+  soDienThoai: string | null;
+  soCMND: string | null;
+  email1: string | null;
+  email2: string | null;
+  noiSinh: string | null;
+  quocTich: string | null;
+}
 
 export interface SyncStudentProfileResult {
   synced: boolean;
   reason?: string;
   profile?: QldttxStudentProfileInfo;
-  student?: {
-    maSV: string;
-    hoTen?: string | null;
-    maLop?: string | null;
-    ngaySinh: string | null;
-    gioiTinh: string | null;
-    soDienThoai: string | null;
-    soCMND: string | null;
-    email1: string | null;
-    email2: string | null;
-    noiSinh: string | null;
-    quocTich: string | null;
-  };
+  student?: StudentProfileSnapshot;
+}
+
+export type EphemeralQldttxProfileSyncResult =
+  | {
+      status: 'SYNCED';
+      filledFieldsCount: number;
+      filledFields: string[];
+      student: StudentProfileSnapshot;
+    }
+  | {
+      status: 'AUTH_REJECTED';
+      errorMessage: string;
+    }
+  | {
+      status: 'ERROR';
+      errorMessage: string;
+    };
+
+export interface StudentProfilePersistenceDeps {
+  findExistingStudent: (
+    maSV: string
+  ) => Promise<(StudentProfileSnapshot & { id: number }) | null>;
+  createStudent: (
+    data: Omit<StudentProfileSnapshot, 'hoTen' | 'maLop'> & {
+      hoTen: string | null;
+      maLop: string | null;
+    }
+  ) => Promise<StudentProfileSnapshot>;
+  updateStudent: (
+    id: number,
+    data: Omit<StudentProfileSnapshot, 'maSV' | 'hoTen' | 'maLop'> & {
+      hoTen: string | null;
+      maLop: string | null;
+    }
+  ) => Promise<StudentProfileSnapshot>;
+}
+
+export interface EphemeralProfileSyncDeps {
+  fetchProfile: typeof fetchStudentInfoFromQLDTTX;
+  upsertStudent: (
+    normalizedUsername: string,
+    profile: QldttxStudentProfileInfo
+  ) => Promise<StudentProfileSnapshot>;
 }
 
 const STUDENT_SYNC_SELECT = {
+  id: true,
   maSV: true,
   hoTen: true,
   maLop: true,
@@ -43,6 +93,170 @@ const STUDENT_SYNC_SELECT = {
   noiSinh: true,
   quocTich: true,
 } as const;
+
+const STUDENT_PUBLIC_SELECT = {
+  maSV: true,
+  hoTen: true,
+  maLop: true,
+  ngaySinh: true,
+  gioiTinh: true,
+  soDienThoai: true,
+  soCMND: true,
+  email1: true,
+  email2: true,
+  noiSinh: true,
+  quocTich: true,
+} as const;
+
+const DEFAULT_PROFILE_PERSISTENCE_DEPS: StudentProfilePersistenceDeps = {
+  findExistingStudent: async (maSV) =>
+    prisma.student.findFirst({
+      where: { maSV: { equals: maSV, mode: 'insensitive' } },
+      select: STUDENT_SYNC_SELECT,
+    }),
+  createStudent: async (data) =>
+    prisma.student.create({
+      data,
+      select: STUDENT_PUBLIC_SELECT,
+    }),
+  updateStudent: async (id, data) =>
+    prisma.student.update({
+      where: { id },
+      data,
+      select: STUDENT_PUBLIC_SELECT,
+    }),
+};
+
+/**
+ * Returns the Vietnamese labels of the 8 QLHT personal profile fields that currently
+ * contain non-empty values on a synced Student record (shared by Job 6 and Job 7).
+ */
+export function collectFilledProfileFields(student: StudentProfileSnapshot): string[] {
+  return [
+    student.ngaySinh ? 'Ngày sinh' : null,
+    student.gioiTinh ? 'Giới tính' : null,
+    student.soDienThoai ? 'SĐT' : null,
+    student.soCMND ? 'CMND' : null,
+    student.email1 ? 'Email 1' : null,
+    student.email2 ? 'Email 2' : null,
+    student.noiSinh ? 'Nơi sinh' : null,
+    student.quocTich ? 'Quốc tịch' : null,
+  ].filter((label): label is string => Boolean(label));
+}
+
+/**
+ * Single source of truth for Job 6 & Job 7 Student profile upsert:
+ * - Overwrites all 8 personal fields with valid latest QLHT values while preserving
+ *   valid existing values whenever QLHT returns empty/placeholder values.
+ * - Fills hoTen & maLop when currently empty.
+ * - Auto-creates the Student record keyed by maSV if absent.
+ */
+export async function upsertStudentProfileFromQldttxInfo(
+  normalizedUsername: string,
+  profile: QldttxStudentProfileInfo,
+  deps?: Partial<StudentProfilePersistenceDeps>
+): Promise<StudentProfileSnapshot> {
+  const store: StudentProfilePersistenceDeps = {
+    ...DEFAULT_PROFILE_PERSISTENCE_DEPS,
+    ...(deps || {}),
+  };
+
+  const existingStudent = await store.findExistingStudent(normalizedUsername);
+
+  if (!existingStudent) {
+    return store.createStudent({
+      maSV: normalizedUsername,
+      hoTen: cleanProfileString(profile.hoTen),
+      maLop: cleanProfileString(profile.maLop),
+      ngaySinh: cleanProfileString(profile.ngaySinh),
+      gioiTinh: normalizeGenderValue(profile.gioiTinh),
+      soDienThoai: cleanProfileString(profile.soDienThoai),
+      soCMND: cleanProfileString(profile.soCMND),
+      email1: cleanProfileString(profile.email1),
+      email2: cleanProfileString(profile.email2),
+      noiSinh: cleanProfileString(profile.noiSinh),
+      quocTich: cleanProfileString(profile.quocTich),
+    });
+  }
+
+  return store.updateStudent(existingStudent.id, {
+    hoTen: cleanProfileString(existingStudent.hoTen) ?? cleanProfileString(profile.hoTen) ?? null,
+    maLop: cleanProfileString(existingStudent.maLop) ?? cleanProfileString(profile.maLop) ?? null,
+    ngaySinh: mergeProfileField(profile.ngaySinh, existingStudent.ngaySinh),
+    gioiTinh: mergeGenderField(profile.gioiTinh, existingStudent.gioiTinh),
+    soDienThoai: mergeProfileField(profile.soDienThoai, existingStudent.soDienThoai),
+    soCMND: mergeProfileField(profile.soCMND, existingStudent.soCMND),
+    email1: mergeProfileField(profile.email1, existingStudent.email1),
+    email2: mergeProfileField(profile.email2, existingStudent.email2),
+    noiSinh: mergeProfileField(profile.noiSinh, existingStudent.noiSinh),
+    quocTich: mergeProfileField(profile.quocTich, existingStudent.quocTich),
+  });
+}
+
+const DEFAULT_EPHEMERAL_PROFILE_SYNC_DEPS: EphemeralProfileSyncDeps = {
+  fetchProfile: fetchStudentInfoFromQLDTTX,
+  upsertStudent: (normalizedUsername, profile) =>
+    upsertStudentProfileFromQldttxInfo(normalizedUsername, profile),
+};
+
+export function isConfirmedDefaultPwdProfileAuthRejection(err: unknown): boolean {
+  return isConfirmedDefaultPwdPortalAuthRejection(err);
+}
+
+/**
+ * Đồng bộ Hồ Sơ SV QLHT bằng phiên xác thực tạm thời cho tài khoản dùng mật khẩu mặc định (Job 7).
+ * - Dùng đúng bộ 8 trường & quy tắc chuẩn hóa/hợp nhất của Job 6.
+ * - Tuyệt đối KHÔNG đọc/ghi ExternalAccount, KHÔNG tạo User, KHÔNG lưu token/mật khẩu.
+ */
+export async function syncStudentProfileWithEphemeralSession(params: {
+  username: string;
+  token: string;
+  password?: string;
+  deps?: Partial<EphemeralProfileSyncDeps>;
+}): Promise<EphemeralQldttxProfileSyncResult> {
+  const deps: EphemeralProfileSyncDeps = {
+    ...DEFAULT_EPHEMERAL_PROFILE_SYNC_DEPS,
+    ...(params.deps || {}),
+  };
+  const cleanUsername = String(params.username || '').trim().toUpperCase();
+  if (!cleanUsername) {
+    return { status: 'ERROR', errorMessage: 'Thiếu mã sinh viên để đồng bộ hồ sơ QLHT.' };
+  }
+
+  try {
+    const { profile } = await deps.fetchProfile({
+      username: cleanUsername,
+      token: params.token,
+      password: params.password,
+    });
+
+    const student = await deps.upsertStudent(cleanUsername, profile);
+    const filledFields = collectFilledProfileFields(student);
+
+    return {
+      status: 'SYNCED',
+      filledFieldsCount: filledFields.length,
+      filledFields,
+      student,
+    };
+  } catch (err: unknown) {
+    if (isConfirmedDefaultPwdProfileAuthRejection(err)) {
+      return {
+        status: 'AUTH_REJECTED',
+        errorMessage: 'Phiên cổng QLHT bị từ chối khi đồng bộ hồ sơ sinh viên.',
+      };
+    }
+
+    return {
+      status: 'ERROR',
+      errorMessage: sanitizeJob7ErrorMessage(
+        err,
+        params.password,
+        'Không thể đồng bộ hồ sơ sinh viên từ cổng QLHT'
+      ),
+    };
+  }
+}
 
 /**
  * Đồng bộ thông tin cá nhân sinh viên từ QLHT (w-locsinhvieninfo) vào bảng Student.
@@ -124,55 +338,11 @@ export async function syncStudentProfileFromQLDTTX(params: {
     }
   }
 
-  const existingStudent = await prisma.student.findFirst({
-    where: { maSV: { equals: normalizedUsername, mode: 'insensitive' } },
-  });
-
-  if (!existingStudent) {
-    const created = await prisma.student.create({
-      data: {
-        maSV: normalizedUsername,
-        hoTen: cleanProfileString(profile.hoTen),
-        maLop: cleanProfileString(profile.maLop),
-        ngaySinh: cleanProfileString(profile.ngaySinh),
-        gioiTinh: normalizeGenderValue(profile.gioiTinh),
-        soDienThoai: cleanProfileString(profile.soDienThoai),
-        soCMND: cleanProfileString(profile.soCMND),
-        email1: cleanProfileString(profile.email1),
-        email2: cleanProfileString(profile.email2),
-        noiSinh: cleanProfileString(profile.noiSinh),
-        quocTich: cleanProfileString(profile.quocTich),
-      },
-      select: STUDENT_SYNC_SELECT,
-    });
-
-    return {
-      synced: true,
-      profile,
-      student: created,
-    };
-  }
-
-  const updated = await prisma.student.update({
-    where: { id: existingStudent.id },
-    data: {
-      hoTen: cleanProfileString(existingStudent.hoTen) ?? cleanProfileString(profile.hoTen) ?? null,
-      maLop: cleanProfileString(existingStudent.maLop) ?? cleanProfileString(profile.maLop) ?? null,
-      ngaySinh: mergeProfileField(profile.ngaySinh, existingStudent.ngaySinh),
-      gioiTinh: mergeGenderField(profile.gioiTinh, existingStudent.gioiTinh),
-      soDienThoai: mergeProfileField(profile.soDienThoai, existingStudent.soDienThoai),
-      soCMND: mergeProfileField(profile.soCMND, existingStudent.soCMND),
-      email1: mergeProfileField(profile.email1, existingStudent.email1),
-      email2: mergeProfileField(profile.email2, existingStudent.email2),
-      noiSinh: mergeProfileField(profile.noiSinh, existingStudent.noiSinh),
-      quocTich: mergeProfileField(profile.quocTich, existingStudent.quocTich),
-    },
-    select: STUDENT_SYNC_SELECT,
-  });
+  const student = await upsertStudentProfileFromQldttxInfo(normalizedUsername, profile);
 
   return {
     synced: true,
     profile,
-    student: updated,
+    student,
   };
 }

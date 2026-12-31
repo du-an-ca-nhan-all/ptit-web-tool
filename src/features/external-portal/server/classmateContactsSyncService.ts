@@ -21,6 +21,7 @@ export type {
   CourseGroupCandidate,
   Job7AuthSource,
   Job7GradeSyncStatus,
+  Job7ProfileSyncStatus,
 } from './classmate-contacts-sync-service/repository';
 
 // Per-batch in-memory set of claimed `idToHoc` to prevent duplicate scans across

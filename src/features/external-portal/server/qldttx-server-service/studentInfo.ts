@@ -3,6 +3,7 @@
  */
 
 import { QLDTTX_STUDENT_INFO_API_URL } from './constants';
+import { QldttxAuthExpiredError } from './courseGroupStudents';
 import { isQldttxAuthError, postQldttxWithAuth } from './httpClient';
 import { cleanProfileString, normalizeGenderValue } from './profileSanitizer';
 import type { QldttxAccountInput, QldttxStudentProfileInfo } from './types';
@@ -87,7 +88,7 @@ export async function fetchStudentInfoFromQLDTTX(account: QldttxAccountInput): P
   });
 
   if (isQldttxAuthError(response, parsed)) {
-    throw new Error(
+    throw new QldttxAuthExpiredError(
       'Phiên đăng nhập Cổng QLHT đã hết hạn hoặc mật khẩu QLHT đã thay đổi. Vui lòng cập nhật lại tài khoản tại mục Tài khoản liên kết.'
     );
   }

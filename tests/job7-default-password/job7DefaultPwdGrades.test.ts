@@ -245,6 +245,24 @@ test('US1 & US3: Job 7 default-password executor reuses ephemeral session even w
           classification: 'Giỏi',
         };
       },
+      syncProfile: async () => ({
+        status: 'SYNCED',
+        filledFieldsCount: 6,
+        filledFields: ['Ngày sinh', 'Giới tính', 'SĐT', 'CMND', 'Email 1', 'Quốc tịch'],
+        student: {
+          maSV: 'K23DTCN601',
+          hoTen: 'SV 601',
+          maLop: 'D23',
+          ngaySinh: '15/05/1995',
+          gioiTinh: 'Nam',
+          soDienThoai: '0901112223',
+          soCMND: '012345678901',
+          email1: 'sv601@ptit.edu.vn',
+          email2: null,
+          noiSinh: null,
+          quocTich: 'Việt Nam',
+        },
+      }),
       updateStudentStatus: async (u) => {
         statusUpdates.push(u);
       },
@@ -296,6 +314,24 @@ test('US1 & US3: Job 7 default-password executor reuses ephemeral session even w
         status: 'ERROR',
         errorMessage: 'Cổng QLDTTX phản hồi lỗi (502)',
       }),
+      syncProfile: async () => ({
+        status: 'SYNCED',
+        filledFieldsCount: 5,
+        filledFields: ['Ngày sinh', 'Giới tính', 'SĐT', 'Email 1', 'Quốc tịch'],
+        student: {
+          maSV: 'K23DTCN602',
+          hoTen: 'SV 602',
+          maLop: 'D23',
+          ngaySinh: '10/10/1996',
+          gioiTinh: 'Nữ',
+          soDienThoai: '0902223334',
+          soCMND: null,
+          email1: 'sv602@ptit.edu.vn',
+          email2: null,
+          noiSinh: null,
+          quocTich: 'Việt Nam',
+        },
+      }),
       updateStudentStatus: async (u) => {
         statusUpdates.push(u);
       },
@@ -339,6 +375,24 @@ test('US1 & US3: Job 7 default-password executor reuses ephemeral session even w
         totalCreditsRegistered: 24,
         totalSubjects: 8,
         classification: 'Khá',
+      }),
+      syncProfile: async () => ({
+        status: 'SYNCED',
+        filledFieldsCount: 4,
+        filledFields: ['Ngày sinh', 'Giới tính', 'SĐT', 'Email 1'],
+        student: {
+          maSV: 'K23DTCN603',
+          hoTen: 'SV 603',
+          maLop: 'D23',
+          ngaySinh: '12/12/1997',
+          gioiTinh: 'Nam',
+          soDienThoai: '0903334445',
+          soCMND: null,
+          email1: 'sv603@ptit.edu.vn',
+          email2: null,
+          noiSinh: null,
+          quocTich: null,
+        },
       }),
       updateStudentStatus: async (u) => {
         statusUpdates.push(u);
@@ -678,6 +732,24 @@ test('US1: Job 7 passes refreshed in-memory ephemeral token from scanClassmates 
           classification: 'Giỏi',
         };
       },
+      syncProfile: async () => ({
+        status: 'SYNCED',
+        filledFieldsCount: 4,
+        filledFields: ['Ngày sinh', 'Giới tính', 'SĐT', 'Email 1'],
+        student: {
+          maSV: 'K23DTCN902',
+          hoTen: 'SV 902',
+          maLop: 'D23',
+          ngaySinh: '02/03/1999',
+          gioiTinh: 'Nam',
+          soDienThoai: '0909998887',
+          soCMND: null,
+          email1: 'sv902@ptit.edu.vn',
+          email2: null,
+          noiSinh: null,
+          quocTich: null,
+        },
+      }),
       updateStudentStatus: async () => {},
       updateQueueItem: async () => {},
       cancelRemainingBatchItems: async () => {},

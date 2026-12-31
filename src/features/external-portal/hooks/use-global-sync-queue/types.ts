@@ -63,6 +63,8 @@ export interface ClassmateContactsBatchSummary {
   passwordChangedDetectedCount?: number;
   gradesSyncedCount?: number;
   gradesFailedCount?: number;
+  profilesSyncedCount?: number;
+  profilesFailedCount?: number;
 }
 
 export interface DefaultPasswordBatchSummary {

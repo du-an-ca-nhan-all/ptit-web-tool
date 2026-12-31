@@ -28,6 +28,8 @@ export interface ClassmateContactsBatchSummary {
   passwordChangedDetectedCount: number;
   gradesSyncedCount: number;
   gradesFailedCount: number;
+  profilesSyncedCount: number;
+  profilesFailedCount: number;
 }
 
 export interface DefaultPasswordBatchSummary {
@@ -113,6 +115,8 @@ export function aggregateClassmateContactsSummaryFromRows(
     passwordChangedDetectedCount: 0,
     gradesSyncedCount: 0,
     gradesFailedCount: 0,
+    profilesSyncedCount: 0,
+    profilesFailedCount: 0,
   };
 
   for (const row of rows) {
@@ -141,6 +145,11 @@ export function aggregateClassmateContactsSummaryFromRows(
         totals.gradesSyncedCount += 1;
       } else if (parsed?.gradeSyncStatus === 'FAILED') {
         totals.gradesFailedCount += 1;
+      }
+      if (parsed?.profileSyncStatus === 'SYNCED') {
+        totals.profilesSyncedCount += 1;
+      } else if (parsed?.profileSyncStatus === 'FAILED') {
+        totals.profilesFailedCount += 1;
       }
     } catch {
       // Ignore unparseable resultData rows

@@ -248,6 +248,9 @@ export function BatchSelectorHeader({
                 <span className="bg-violet-50 border border-violet-200 text-violet-700 rounded-md px-2 py-0.5 font-semibold">
                   Đồng bộ Điểm QLDTTX: <strong>{activeBatchContactsSummary.gradesSyncedCount ?? 0}</strong>
                 </span>
+                <span className="bg-sky-50 border border-sky-200 text-sky-700 rounded-md px-2 py-0.5 font-semibold">
+                  Hồ sơ SV QLHT: <strong>{activeBatchContactsSummary.profilesSyncedCount ?? 0}</strong>
+                </span>
                 <span className="bg-cyan-50 border border-cyan-200 text-cyan-800 rounded-md px-2 py-0.5 font-semibold">
                   Giảng viên mới / cập nhật:{' '}
                   <strong>
@@ -258,6 +261,11 @@ export function BatchSelectorHeader({
                 {(activeBatchContactsSummary.gradesFailedCount ?? 0) > 0 && (
                   <span className="bg-amber-50 border border-amber-200 text-amber-800 rounded-md px-2 py-0.5 font-semibold">
                     Lỗi điểm QLDTTX: <strong>{activeBatchContactsSummary.gradesFailedCount}</strong>
+                  </span>
+                )}
+                {(activeBatchContactsSummary.profilesFailedCount ?? 0) > 0 && (
+                  <span className="bg-amber-50 border border-amber-200 text-amber-800 rounded-md px-2 py-0.5 font-semibold">
+                    Lỗi hồ sơ QLHT: <strong>{activeBatchContactsSummary.profilesFailedCount}</strong>
                   </span>
                 )}
                 {(activeBatchContactsSummary.passwordChangedDetectedCount ?? 0) > 0 && (
