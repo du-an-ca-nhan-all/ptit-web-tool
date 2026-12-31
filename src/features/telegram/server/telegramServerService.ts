@@ -10,6 +10,11 @@ export type {
 export { formatTelegramError } from './telegram-server-service/utils';
 
 export {
+  isTelegramDryRunEnabled,
+  maskTelegramBotToken,
+} from './telegram-server-service/dryRun';
+
+export {
   verifyTelegramBot,
   sendRawTelegramMessage,
   sendRawTelegramDocument,

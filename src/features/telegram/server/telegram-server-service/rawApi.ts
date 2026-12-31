@@ -1,4 +1,10 @@
 import { cleanHtml } from '@/src/lib/htmlUtils';
+import {
+  isTelegramDryRunEnabled,
+  logDryRunTelegramDocument,
+  logDryRunTelegramMessage,
+  nextDryRunMessageId,
+} from './dryRun';
 import type { TelegramBotInfo, TelegramSendResult } from './types';
 import { formatTelegramError } from './utils';
 
@@ -79,6 +85,33 @@ export async function sendRawTelegramMessage(
   }
   if (!text || !text.trim()) {
     return { success: false, error: 'Nội dung tin nhắn không được để trống' };
+  }
+
+  if (isTelegramDryRunEnabled()) {
+    const parseMode = options?.parseMode || 'HTML';
+    const disableWebPagePreview = options?.disableWebPagePreview ?? true;
+    const messageId = nextDryRunMessageId();
+
+    logDryRunTelegramMessage({
+      source: 'rawApi',
+      botToken: token,
+      chatId: chat,
+      text,
+      threadId: options?.threadId,
+      parseMode,
+      disableWebPagePreview,
+    });
+
+    return {
+      success: true,
+      messageId,
+      rawResponse: {
+        dryRun: true,
+        message_id: messageId,
+        chat: { id: chat },
+        text,
+      },
+    };
   }
 
   try {
@@ -186,6 +219,35 @@ export async function sendRawTelegramDocument(
   }
   if (!fileBuffer || fileBuffer.length === 0) {
     return { success: false, error: 'Dữ liệu file trống' };
+  }
+
+  if (isTelegramDryRunEnabled()) {
+    const messageId = nextDryRunMessageId();
+
+    logDryRunTelegramDocument({
+      botToken: token,
+      chatId: chat,
+      filename,
+      sizeBytes: fileBuffer.length,
+      threadId: options?.threadId,
+      caption: options?.caption,
+      parseMode: options?.parseMode || 'HTML',
+    });
+
+    return {
+      success: true,
+      messageId,
+      rawResponse: {
+        dryRun: true,
+        message_id: messageId,
+        chat: { id: chat },
+        document: {
+          file_name: filename,
+          file_size: fileBuffer.length,
+        },
+        caption: options?.caption,
+      },
+    };
   }
 
   try {

@@ -1,5 +1,10 @@
 import crypto from 'crypto';
 import { cleanHtml } from '@/src/lib/htmlUtils';
+import {
+  isTelegramDryRunEnabled,
+  logDryRunTelegramCallbackAnswer,
+  logDryRunTelegramMessage,
+} from '@/src/features/telegram/server/telegram-server-service/dryRun';
 import { splitMessageText } from './messageChunker';
 import type { ChatbotButton, ChatbotReply, NormalizedChatbotEvent } from './types';
 
@@ -100,6 +105,15 @@ export async function answerTelegramCallbackQuery(params: {
   callbackQueryId: string;
   text?: string;
 }): Promise<void> {
+  if (isTelegramDryRunEnabled()) {
+    logDryRunTelegramCallbackAnswer({
+      botToken: params.botToken,
+      callbackQueryId: params.callbackQueryId,
+      text: params.text,
+    });
+    return;
+  }
+
   try {
     await fetch(`https://api.telegram.org/bot${params.botToken}/answerCallbackQuery`, {
       method: 'POST',
@@ -139,6 +153,25 @@ export async function sendTelegramChatbotReply(params: {
   }
 
   const replyMarkup = buildTelegramInlineKeyboard(reply.buttons);
+
+  if (isTelegramDryRunEnabled()) {
+    for (let i = 0; i < chunks.length; i++) {
+      const isLast = i === chunks.length - 1;
+      logDryRunTelegramMessage({
+        source: 'chatbot',
+        botToken,
+        chatId,
+        text: chunks[i],
+        parseMode: reply.parseMode === 'PLAIN' ? 'PLAIN' : 'HTML',
+        disableWebPagePreview: true,
+        chunkIndex: i,
+        chunkTotal: chunks.length,
+        replyMarkup: isLast ? replyMarkup : undefined,
+      });
+    }
+    return { ok: true, sentCount: chunks.length };
+  }
+
   let sentCount = 0;
 
   for (let i = 0; i < chunks.length; i++) {
